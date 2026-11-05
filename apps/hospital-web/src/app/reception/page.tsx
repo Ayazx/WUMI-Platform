@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Nav } from "@/components/nav";
 
 type Patient = Record<string, unknown>;
 
@@ -35,6 +36,7 @@ export default function ReceptionPage() {
 
   return (
     <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+      <Nav />
       <p className="text-xs font-medium uppercase tracking-[0.2em] text-teal-400">
         Reception · js {hydrated ? "ready" : "off"}
       </p>

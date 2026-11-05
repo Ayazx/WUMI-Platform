@@ -1,5 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { serverClaims } from "@/lib/auth/claims";
+import { Nav } from "@/components/nav";
 
 export const instant = false;
 
@@ -29,6 +30,7 @@ export default async function Home() {
 
   return (
     <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+      <Nav />
       <header className="mb-8 flex items-start justify-between">
         <div>
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-teal-400">
@@ -41,11 +43,6 @@ export default async function Home() {
             {claims.permVersion !== undefined && <> · perms v{claims.permVersion}</>}
           </p>
         </div>
-        <form action="/auth/signout" method="post">
-          <button className="rounded-lg border border-slate-700 px-3 py-1.5 text-sm text-slate-300 hover:bg-slate-800">
-            Sign out
-          </button>
-        </form>
       </header>
 
       <section className="grid gap-4 sm:grid-cols-3">
