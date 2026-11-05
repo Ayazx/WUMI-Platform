@@ -23,15 +23,24 @@ export default async function PatientPage({
   const { id } = await params;
   const supabase = await createServerSupabase();
 
-  const [{ data: record }, { data: summary }] = await Promise.all([
-    supabase.rpc("api_get_patient_record", { p_patient_id: id }),
-    supabase.rpc("api_get_clinician_summary", { p_patient_id: id }),
-  ]);
+  const [{ data: record }, { data: summary }, { data: encounters }] =
+    await Promise.all([
+      supabase.rpc("api_get_patient_record", { p_patient_id: id }),
+      supabase.rpc("api_get_clinician_summary", { p_patient_id: id }),
+      supabase.rpc("api_list_patient_encounters", { p_patient_id: id }),
+    ]);
 
   const patient = (record ?? {}) as Record<string, string>;
   const view = (summary ?? {}) as Summary;
   const access = view.access ?? {};
   const s = view.summary ?? {};
+  const visits = (encounters ?? []) as {
+    id: string;
+    status: string;
+    period_start: string | null;
+    reason: string | null;
+    note: string | null;
+  }[];
 
   return (
     <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
@@ -59,6 +68,33 @@ export default async function PatientPage({
         <Panel title="Current medications" rows={s.current_medications} nameKey="code_display" />
         <Panel title="Recent results" rows={s.recent_results} nameKey="code_display" />
       </div>
+
+      <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+          Encounter history · {visits.length}
+        </h2>
+        <ul className="divide-y divide-slate-800">
+          {visits.slice(0, 8).map((v) => (
+            <li key={v.id} className="py-3 text-sm">
+              <div className="flex items-center gap-3">
+                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs uppercase text-slate-400">
+                  {v.status}
+                </span>
+                <span className="text-slate-200">{v.reason ?? "—"}</span>
+                <span className="ml-auto text-xs text-slate-500">
+                  {v.period_start?.slice(0, 16).replace("T", " ")}
+                </span>
+              </div>
+              {v.note && (
+                <p className="mt-1 line-clamp-2 text-slate-400">{v.note}</p>
+              )}
+            </li>
+          ))}
+          {visits.length === 0 && (
+            <li className="py-3 text-sm text-slate-500">No encounters yet.</li>
+          )}
+        </ul>
+      </section>
 
       <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
