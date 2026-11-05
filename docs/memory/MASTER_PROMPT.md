@@ -55,9 +55,14 @@ Definition of done for a slice:
 
 ## Current state (update each slice)
 
-- Monorepo `Ayazx/WUMI-Platform`: docs, ADR-0001, `apps/hospital-web` scaffold.
-- Workstation: server-action sign-in, TOTP gate to aal2, middleware MFA gate,
-  home with JWT role claims and RLS counts. Verified in browser as `clinic.admin`.
+- Monorepo `Ayazx/WUMI-Platform`: docs, ADR-0001, master prompt, `apps/hospital-web`.
+- Workstation verified in a real browser against the local stack:
+  - sign-in (server action) → TOTP → aal2, middleware gate blocks typed URLs
+  - home: role/perm claims + RLS counts
+  - reception: CNIC/health-card lookup via `api_lookup_patient`
+  - worklist: counts + open orders, today's patients, draft encounters
+- API layer: `/api/v1/patients/lookup`, `/api/v1/worklist` (thin wrappers).
+- Verified authorization: clinic_admin → `not_authorized`; doctor → record.
 - Mobile app untouched in `Ayazx/WUMI-V1.01` (999 tests, 1192 pgTAP assertions).
 - Local stack: `npx supabase@3.0.0 start` in the mobile repo; API `127.0.0.1:64321`.
 
