@@ -24,6 +24,14 @@ app (`apps/hospital-web`) is being scaffolded.
 
 ## Known gotchas
 
+- **Next 16 workstation, dev mode:** client components do not hydrate under `next dev`
+  on this machine (HMR websocket fails, no hydration, forms fall back to native GET).
+  Verify UI behaviour against `npm run build && npx next start -p 3001`.
+- Pages that read cookies need `export const instant = false;` (`dynamic` is rejected
+  when `cacheComponents` is on).
+- The workstation API layer must call the `api_*` RPCs; role checks live there.
+  A clinic admin calling `api_lookup_patient` correctly returns `not_authorized` —
+  use a clinician account to exercise lookup.
 - Emulator on this Intel Mac: API 36 image never boots; use AVD `wumi34` (API 34, 4 GB, 6 cores). Debug builds ANR under load — use release/profile for demos.
 - Android emulator reaches the host stack at `10.0.2.2:64321`, not `127.0.0.1`.
 - Local GoTrue stores TOTP secrets in `auth.mfa_factors.secret` (dev only, never in a hosted project).

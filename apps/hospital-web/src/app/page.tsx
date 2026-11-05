@@ -1,6 +1,8 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { serverClaims } from "@/lib/auth/claims";
 
+export const instant = false;
+
 /**
  * Workstation home. Server-rendered: role and counts come from the
  * server-verified session and RLS, never from client state.
