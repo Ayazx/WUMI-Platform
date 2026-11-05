@@ -61,7 +61,16 @@ export default async function WorklistPage() {
                     <tr key={i} className="border-t border-slate-800">
                       {Object.keys(rows[0]).map((k) => (
                         <td key={k} className="px-3 py-2 text-slate-300">
-                          {String(row[k] ?? "—")}
+                          {k === "patient_id" && row[k] ? (
+                            <a
+                              href={`/patients/${row[k]}`}
+                              className="text-teal-400 underline-offset-2 hover:underline"
+                            >
+                              open
+                            </a>
+                          ) : (
+                            String(row[k] ?? "—")
+                          )}
                         </td>
                       ))}
                     </tr>
