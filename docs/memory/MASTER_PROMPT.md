@@ -67,23 +67,25 @@ Definition of done for a slice:
   - schedule: open slots for the facility-local day, patient resolved by
     `api_lookup_patient`, booked through `api_book_appointment`
   - queue: merged per-provider day board, arrive / no-show / cancel through
-    `api_arrive_appointment` / `api_mark_noshow` / `api_cancel_appointment`
+    `api_arrive_appointment` / `api_mark_noshow` / `api_cancel_appointment`,
+    plus Bill → draft invoice for the visit
+  - billing (Engine 1): invoice list with outstanding/collected, detail with
+    price-list lines, issue (freezes lines), payments, void
+- Playwright smoke suite (`npm run test:e2e`): password + dev TOTP, 7 tests.
 - API layer: `/api/v1/patients/lookup`, `/api/v1/worklist` (thin wrappers).
 - Verified authorization: clinic_admin → `not_authorized` on patient lookup; doctor → record.
 - Mobile app untouched in `Ayazx/WUMI-V1.01` (999 tests, 1195 pgTAP assertions).
 
 ## Next slices, in order
 
-1. Playwright smoke: login → lookup → schedule → queue, so slices stop needing
-   manual browser proof.
-2. Billing (Engine 1): invoices, payments, receipts on the encounter and
-   appointment events already written.
-3. Clinical writes from the workstation: orders (`api_create_service_request`),
+1. Clinical writes from the workstation: orders (`api_create_service_request`),
    e-Rx (`api_create_medication_request`), diagnoses.
-4. Lab and pharmacy inboxes: `api_get_lab_inbox`, `api_get_pharmacy_inbox`.
-5. Rails ledger (Engine 2): fee accrual per lab order and dispense.
-6. Offline: durable queue + sync states in the workstation.
-7. AI gateway: draft notes, record summary, provenance.
+2. Lab and pharmacy inboxes: `api_get_lab_inbox`, `api_get_pharmacy_inbox`.
+3. Rails ledger (Engine 2): accrue the 2.5% take on `payments` + lab/pharmacy
+   lines into an append-only ledger with a payout statement per facility.
+4. Receipts: printable/PDF receipt per payment (needs a print surface).
+5. Offline: durable queue + sync states in the workstation.
+6. AI gateway: draft notes, record summary, provenance.
 
 ## Environment facts
 

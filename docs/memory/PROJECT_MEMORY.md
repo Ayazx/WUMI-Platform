@@ -6,8 +6,8 @@ Last updated: 2026-11-05
 
 - **Mobile app:** `Ayazx/WUMI-V1.01` — Flutter 3.44.2, Supabase, 9 seeded roles, staff roles require TOTP (`scripts/dev_totp_codes.sh` prints live codes).
 - **Local stack:** `npx supabase@3.0.0 start` in that repo; API `127.0.0.1:64321`, Studio `64323`, Mailpit `64324`.
-- **Measured baseline:** 130 migrations · 54 tables all under RLS · 96 policies · 27 audited tables · 999 Dart tests · 1195 pgTAP assertions.
-- **Gap analysis:** `WUMI-V1.01/docs/PRODUCT_GAP_ANALYSIS.md` — what the deck promises vs what the code does. Headline: no billing, no payment rails, no research consent, no market adapters, no AI.
+- **Measured baseline:** 131 migrations · 58 tables all under RLS · 100 policies · 27 audited tables · 999 Dart tests · 1211 pgTAP assertions.
+- **Gap analysis:** `WUMI-V1.01/docs/PRODUCT_GAP_ANALYSIS.md` — what the deck promises vs what the code does. Billing (Engine 1) now exists in `…0131`; still missing: payment rails take (Engine 2), research consent/de-identification, market adapters, AI.
 
 ## This repo
 
@@ -48,4 +48,12 @@ app (`apps/hospital-web`) is being scaffolded.
   (09:00–13:00 + 17:00–20:00 here), so render one ordered grid instead of buckets.
 - `api_get_provider_schedule` defaults its window to the **facility-local day**, which is
   what a front desk means by "today" — do not compute `from`/`to` in UTC yourself.
+- `api_lookup_patient` is clinician-only, so the front desk cannot resolve a patient by
+  CNIC. Billing therefore opens from the queue's **Bill** action (patient + appointment
+  come from the visit), not from a CNIC box on the billing screen.
+- `auth.mfa_factors` is seeded by `supabase/seed.sql` with fixed dev TOTP secrets, so a
+  `supabase db reset` no longer leaves staff unable to reach aal2. Codes:
+  `wumi-health/scripts/dev_totp_codes.sh` or `apps/hospital-web/scripts/dev-totp.mjs <email>`.
+- Billing RPCs gate on `billing.manage`; only `clinic_admin`, `hospital_admin` and
+  `super_admin` hold it. A doctor may read a patient's invoice, never the org ledger.
 
