@@ -7,6 +7,7 @@ const links = [
   { href: "/schedule", label: "Schedule" },
   { href: "/worklist", label: "Worklist" },
   { href: "/billing", label: "Billing" },
+  { href: "/rails", label: "Rails" },
 ];
 
 export function Nav() {
