@@ -1,0 +1,102 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createServerSupabase } from "@/lib/supabase/server";
+
+async function facility() {
+  const supabase = await createServerSupabase();
+  const { data } = await supabase.from("facilities").select("id").limit(1);
+  const organizationId = (data?.[0]?.id as string) ?? null;
+  if (!organizationId) throw new Error("no facility in scope for this account");
+  return { supabase, organizationId };
+}
+
+const reason = (data: unknown, error: { message: string } | null) =>
+  error?.message ?? (data as { reason?: string })?.reason ?? "failed";
+
+/** Opens a draft invoice for the patient on an appointment, then lands on it. */
+export async function billAppointment(formData: FormData) {
+  const { supabase, organizationId } = await facility();
+
+  const { data, error } = await supabase.rpc("api_create_invoice", {
+    p_patient_id: String(formData.get("patientId") ?? ""),
+    p_organization_id: organizationId,
+    p_appointment_id: String(formData.get("appointmentId") ?? "") || null,
+  });
+  if (error) redirect(`/queue?err=${encodeURIComponent(error.message)}`);
+
+  revalidatePath("/billing");
+  redirect(`/billing/${(data as { id: string }).id}`);
+}
+
+export async function addInvoiceLine(formData: FormData) {
+  const { supabase } = await facility();
+  const invoiceId = String(formData.get("invoiceId") ?? "");
+
+  const { data, error } = await supabase.rpc("api_add_invoice_line", {
+    p_invoice_id: invoiceId,
+    p_service_id: String(formData.get("serviceId") ?? "") || null,
+    p_quantity: Number(formData.get("quantity") ?? 1),
+    p_description: String(formData.get("description") ?? "") || null,
+    p_unit_price: formData.get("unitPrice") ? Number(formData.get("unitPrice")) : null,
+  });
+
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (!(data as { added?: boolean })?.added) {
+    redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
+  }
+
+  revalidatePath(`/billing/${invoiceId}`);
+  redirect(`/billing/${invoiceId}?ok=line`);
+}
+
+export async function issueInvoice(formData: FormData) {
+  const { supabase } = await facility();
+  const invoiceId = String(formData.get("invoiceId") ?? "");
+
+  const { data, error } = await supabase.rpc("api_issue_invoice", { p_invoice_id: invoiceId });
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (!(data as { issued?: boolean })?.issued) {
+    redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
+  }
+
+  revalidatePath(`/billing/${invoiceId}`);
+  redirect(`/billing/${invoiceId}?ok=issued`);
+}
+
+export async function recordPayment(formData: FormData) {
+  const { supabase } = await facility();
+  const invoiceId = String(formData.get("invoiceId") ?? "");
+
+  const { data, error } = await supabase.rpc("api_record_payment", {
+    p_invoice_id: invoiceId,
+    p_amount: Number(formData.get("amount") ?? 0),
+    p_method: String(formData.get("method") ?? "cash"),
+    p_reference: String(formData.get("reference") ?? "") || null,
+  });
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (!(data as { recorded?: boolean })?.recorded) {
+    redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
+  }
+
+  revalidatePath(`/billing/${invoiceId}`);
+  redirect(`/billing/${invoiceId}?ok=paid`);
+}
+
+export async function voidInvoice(formData: FormData) {
+  const { supabase } = await facility();
+  const invoiceId = String(formData.get("invoiceId") ?? "");
+
+  const { data, error } = await supabase.rpc("api_void_invoice", {
+    p_invoice_id: invoiceId,
+    p_reason: String(formData.get("voidReason") ?? ""),
+  });
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (!(data as { voided?: boolean })?.voided) {
+    redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
+  }
+
+  revalidatePath(`/billing/${invoiceId}`);
+  redirect(`/billing/${invoiceId}?ok=voided`);
+}

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
 import { arriveAppointment, cancelAppointment, markNoShow } from "./actions";
+import { billAppointment } from "@/app/billing/actions";
 
 export const instant = false;
 
@@ -188,6 +189,15 @@ export default async function QueuePage({
                         <span className="px-1 py-1.5 text-xs text-teal-400">
                           in waiting room
                         </span>
+                      )}
+                      {(arrived || a.status === "fulfilled") && (
+                        <form action={billAppointment}>
+                          <input type="hidden" name="appointmentId" value={a.id} />
+                          <input type="hidden" name="patientId" value={a.patient_id} />
+                          <button className="rounded-lg border border-teal-800 px-3 py-1.5 text-xs font-semibold text-teal-300 hover:bg-teal-950">
+                            Bill
+                          </button>
+                        </form>
                       )}
                     </div>
                   </td>
