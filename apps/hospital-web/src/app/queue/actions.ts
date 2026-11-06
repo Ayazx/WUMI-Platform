@@ -1,0 +1,45 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { createServerSupabase } from "@/lib/supabase/server";
+
+/** Runs a reception-desk appointment transition and reports the refusal reason. */
+async function transition(
+  rpc: "api_arrive_appointment" | "api_mark_noshow" | "api_cancel_appointment",
+  formData: FormData,
+) {
+  const supabase = await createServerSupabase();
+  const id = String(formData.get("appointmentId") ?? "");
+  const args: Record<string, unknown> =
+    rpc === "api_cancel_appointment"
+      ? { p_appointment_id: id, p_reason: String(formData.get("reason") ?? "") || null }
+      : { p_appointment_id: id };
+
+  const { data, error } = await supabase.rpc(rpc, args);
+  const result = (data ?? {}) as Record<string, unknown>;
+
+  if (error) redirect(`/queue?err=${encodeURIComponent(error.message)}`);
+
+  // Each RPC reports success under its own verb; anything else is a refusal with a reason.
+  const ok = Object.values(result).some((v) => v === true);
+  if (!ok) {
+    const reason = String(result.reason ?? "refused");
+    redirect(`/queue?err=${encodeURIComponent(reason)}`);
+  }
+
+  revalidatePath("/queue");
+  redirect("/queue?ok=1");
+}
+
+export async function arriveAppointment(formData: FormData) {
+  await transition("api_arrive_appointment", formData);
+}
+
+export async function markNoShow(formData: FormData) {
+  await transition("api_mark_noshow", formData);
+}
+
+export async function cancelAppointment(formData: FormData) {
+  await transition("api_cancel_appointment", formData);
+}

@@ -19,12 +19,14 @@ export default function ReceptionPage() {
     setError(null);
     setResult(null);
 
-    // A WMH- token is a health-card QR value; anything else is treated as CNIC.
+    // A 13-digit value is a CNIC; anything else is a scanned card's opaque token.
     const q = query.trim();
-    const param = q.toUpperCase().startsWith("WMH-") ? "card" : "cnic";
-    const res = await fetch(
-      `/api/v1/patients/lookup?${param}=${encodeURIComponent(q)}`,
-    );
+    const digits = q.replace(/\D/g, "");
+    const param =
+      digits.length === 13
+        ? `cnic=${digits}`
+        : `card=${encodeURIComponent(q)}`;
+    const res = await fetch(`/api/v1/patients/lookup?${param}`);
     const body = await res.json();
 
     if (!res.ok) setError(body.error ?? "Lookup failed");
