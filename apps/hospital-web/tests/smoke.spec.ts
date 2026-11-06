@@ -1,0 +1,42 @@
+import { expect, test } from "@playwright/test";
+
+// Seeded dev fixtures (wumi-health/supabase/seed.sql).
+const PATIENT_ID = "e0000000-0000-0000-0000-0000000000d1";
+const CNIC = "35201-1222333-4";
+
+test("queue renders the day board", async ({ page }) => {
+  await page.goto("/queue");
+  await expect(page.getByRole("heading", { name: "Front desk queue" })).toBeVisible();
+  await expect(page.getByText(/on the board/)).toBeVisible();
+});
+
+test("schedule offers bookable slots", async ({ page }) => {
+  await page.goto("/schedule?date=2026-11-09");
+  await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Open slots/ })).toBeVisible();
+  await expect(page.getByText(/^\d{2}:\d{2}–\d{2}:\d{2}$/).first()).toBeVisible();
+});
+
+test("schedule resolves a patient by CNIC", async ({ page }) => {
+  await page.goto(`/schedule?date=2026-11-09&q=${encodeURIComponent(CNIC)}`);
+  await expect(page.getByText("Dev Patient")).toBeVisible();
+});
+
+test("patient workspace shows the encounter form", async ({ page }) => {
+  await page.goto(`/patients/${PATIENT_ID}`);
+  await expect(page.getByRole("heading", { name: "Dev Patient" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save encounter" })).toBeVisible();
+  await expect(page.getByText(/Encounter history/)).toBeVisible();
+});
+
+test("reception looks a patient up by CNIC", async ({ page }) => {
+  await page.goto("/reception");
+  await page.getByPlaceholder(/CNIC/).fill(CNIC);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText("WMH-SH36G8PD")).toBeVisible();
+});
+
+test("unknown identifier reports no record", async ({ page }) => {
+  await page.goto("/schedule?date=2026-11-09&q=99999-9999999-9");
+  await expect(page.getByText("No record found for that identifier.")).toBeVisible();
+});

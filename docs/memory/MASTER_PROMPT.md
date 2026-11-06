@@ -59,22 +59,31 @@ Definition of done for a slice:
 - Workstation verified in a real browser against the local stack:
   - sign-in (server action) → TOTP → aal2, middleware gate blocks typed URLs
   - home: role/perm claims + RLS counts
-  - reception: CNIC/health-card lookup via `api_lookup_patient`
+  - reception: CNIC (13 digits, dashes stripped) / opaque card-token lookup
   - worklist: counts + open orders, today's patients, draft encounters
+  - patient workspace: consent-gated clinician summary, draft encounter write,
+    encounter history via `api_list_patient_encounters` (new audited RPC in the
+    mobile repo, `db78410`)
+  - schedule: open slots for the facility-local day, patient resolved by
+    `api_lookup_patient`, booked through `api_book_appointment`
+  - queue: merged per-provider day board, arrive / no-show / cancel through
+    `api_arrive_appointment` / `api_mark_noshow` / `api_cancel_appointment`
 - API layer: `/api/v1/patients/lookup`, `/api/v1/worklist` (thin wrappers).
-- Verified authorization: clinic_admin → `not_authorized`; doctor → record.
-- Mobile app untouched in `Ayazx/WUMI-V1.01` (999 tests, 1192 pgTAP assertions).
-- Local stack: `npx supabase@3.0.0 start` in the mobile repo; API `127.0.0.1:64321`.
+- Verified authorization: clinic_admin → `not_authorized` on patient lookup; doctor → record.
+- Mobile app untouched in `Ayazx/WUMI-V1.01` (999 tests, 1195 pgTAP assertions).
 
 ## Next slices, in order
 
-1. Domain API surface in the database: `/api/v1` contracts served by Supabase RPCs
-   plus a thin Next.js route layer; OpenAPI in `packages/api-contracts`.
-2. Reception workspace: patient search, register, book, queue — real RPCs.
-3. Clinical workspace: cork board, encounter, orders, results, e-Rx.
-4. Financial: invoices, payments, receipts (Engine 1), then rails ledger (Engine 2).
-5. Offline: durable queue + sync states in the workstation.
-6. AI gateway: draft notes, record summary, provenance.
+1. Playwright smoke: login → lookup → schedule → queue, so slices stop needing
+   manual browser proof.
+2. Billing (Engine 1): invoices, payments, receipts on the encounter and
+   appointment events already written.
+3. Clinical writes from the workstation: orders (`api_create_service_request`),
+   e-Rx (`api_create_medication_request`), diagnoses.
+4. Lab and pharmacy inboxes: `api_get_lab_inbox`, `api_get_pharmacy_inbox`.
+5. Rails ledger (Engine 2): fee accrual per lab order and dispense.
+6. Offline: durable queue + sync states in the workstation.
+7. AI gateway: draft notes, record summary, provenance.
 
 ## Environment facts
 

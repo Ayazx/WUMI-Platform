@@ -6,7 +6,7 @@ Last updated: 2026-11-05
 
 - **Mobile app:** `Ayazx/WUMI-V1.01` — Flutter 3.44.2, Supabase, 9 seeded roles, staff roles require TOTP (`scripts/dev_totp_codes.sh` prints live codes).
 - **Local stack:** `npx supabase@3.0.0 start` in that repo; API `127.0.0.1:64321`, Studio `64323`, Mailpit `64324`.
-- **Measured baseline:** 129 migrations · 54 tables all under RLS · 96 policies · 27 audited tables · 999 Dart tests · 1192 pgTAP assertions.
+- **Measured baseline:** 130 migrations · 54 tables all under RLS · 96 policies · 27 audited tables · 999 Dart tests · 1195 pgTAP assertions.
 - **Gap analysis:** `WUMI-V1.01/docs/PRODUCT_GAP_ANALYSIS.md` — what the deck promises vs what the code does. Headline: no billing, no payment rails, no research consent, no market adapters, no AI.
 
 ## This repo
@@ -35,3 +35,17 @@ app (`apps/hospital-web`) is being scaffolded.
 - Emulator on this Intel Mac: API 36 image never boots; use AVD `wumi34` (API 34, 4 GB, 6 cores). Debug builds ANR under load — use release/profile for demos.
 - Android emulator reaches the host stack at `10.0.2.2:64321`, not `127.0.0.1`.
 - Local GoTrue stores TOTP secrets in `auth.mfa_factors.secret` (dev only, never in a hosted project).
+- **`public.encounters` and `appointments` are not clinician-readable by table RLS**
+  (`p_encounters_select` is patient-self only; appointments select is gated on
+  `is_patient_self` / `is_patient_proxy` / `provider_sees_appointment`), and the
+  narrative columns are `*_cipher`. Clinician surfaces read through RPCs:
+  `api_get_clinician_summary`, `api_list_patient_encounters`, `api_get_provider_schedule`.
+- **`api_lookup_patient` returns `{found, patient_id, app_id, given_name, …}`** — not a
+  patient row, and `patient_id` (not `id`) is the key. A 13-digit CNIC must be digits
+  only (dashes return `found:false`); the `WMH-…` health-card number is a record id,
+  while `card_token` is an opaque scanned value.
+- Slot grouping by clock time is wrong: availability windows are contiguous blocks
+  (09:00–13:00 + 17:00–20:00 here), so render one ordered grid instead of buckets.
+- `api_get_provider_schedule` defaults its window to the **facility-local day**, which is
+  what a front desk means by "today" — do not compute `from`/`to` in UTC yourself.
+
