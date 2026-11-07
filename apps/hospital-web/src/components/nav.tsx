@@ -8,6 +8,8 @@ const links = [
   { href: "/worklist", label: "Worklist" },
   { href: "/billing", label: "Billing" },
   { href: "/rails", label: "Rails" },
+  { href: "/lab", label: "Lab" },
+  { href: "/pharmacy", label: "Pharmacy" },
 ];
 
 export function Nav() {
