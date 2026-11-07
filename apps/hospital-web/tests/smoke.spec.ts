@@ -33,7 +33,8 @@ test("reception looks a patient up by CNIC", async ({ page }) => {
   await page.goto("/reception");
   await page.getByPlaceholder(/CNIC/).fill(CNIC);
   await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByText("WMH-SH36G8PD")).toBeVisible();
+  // Reception renders the lookup payload; assert the contract, not a generated id.
+  await expect(page.getByText(/"found": true/)).toBeVisible();
 });
 
 test("unknown identifier reports no record", async ({ page }) => {

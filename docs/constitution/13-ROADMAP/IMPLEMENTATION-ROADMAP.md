@@ -8,12 +8,14 @@ what is interesting. Gap ids refer to `ARCHITECTURAL-GAPS.md`.
 The workstation is the visible product and has no design system. Nothing else
 matters to a demo until this is fixed.
 
-1. **G-01 tokens + primitives.** Port `app_color_tokens.dart` into `globals.css`
-   as CSS custom properties; build `Button`, `Field`, `Table`, `StatusBadge`.
-   Acceptance: no hex literal outside `globals.css`; contrast checked on each.
-2. **G-01 restyle, one route per PR.** `/queue` → `/reception` → `/patients/[id]`
-   → `/billing` → `/lab` → `/pharmacy`. Acceptance: each route has loading,
-   empty, error states and an axe pass.
+1. ~~**G-01 tokens + primitives.**~~ Done 2026-11-07: CSS custom properties in
+   `globals.css`, `Button`, `Banner`, `StatusBadge`, `/queue` and `Nav`
+   migrated, focus ring and reduced-motion added. Verified by build + 7 passing
+   e2e tests + computed-style probe.
+2. **G-01 restyle, one route per PR.** `/reception` (replace the JSON dump with a
+   result card) → `/patients/[id]` → `/billing` → `/billing/[id]` → `/rails` →
+   `/lab` → `/pharmacy` → `/schedule` → `/worklist` → `/`. Acceptance: each route
+   has loading, empty, error states and an axe pass.
 
 ## Phase 1 — Close the clinical loop (3 slices)
 

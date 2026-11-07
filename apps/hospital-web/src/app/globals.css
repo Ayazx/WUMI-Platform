@@ -1,26 +1,95 @@
 @import "tailwindcss";
 
+/* Wumi workstation design tokens — the single source of colour.
+ * Values are the slate/teal palette the app already uses, promoted to tokens so
+ * a change happens here and nowhere else. Brand anchors (teal #3db598, navy
+ * #073651, accent #34f6c5) are mobile-side; this surface is the dark desk theme
+ * and must stay legible for an 8-hour shift.
+ * Rule: no hex literal outside this file (DESIGN-CONSTITUTION D-01/D-04).
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --surface-base: #020617;
+  --surface-raised: #0f172a;
+  --surface-sunken: #0b1220;
+  --border: #1e293b;
+  --border-strong: #334155;
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --text-subtle: #64748b;
+
+  --accent: #0d9488;
+  --accent-hover: #0f766e;
+  --accent-text: #2dd4bf;
+  --accent-surface: #042f2e;
+
+  --success: #34d399;
+  --success-surface: #022c22;
+  --warn: #fbbf24;
+  --warn-surface: #451a03;
+  --danger: #f87171;
+  --danger-surface: #450a0a;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+
+  --ring: var(--accent-text);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-surface: var(--surface-base);
+  --color-raised: var(--surface-raised);
+  --color-sunken: var(--surface-sunken);
+  --color-line: var(--border);
+  --color-line-strong: var(--border-strong);
+
+  --color-ink: var(--text-primary);
+  --color-ink-2: var(--text-secondary);
+  --color-ink-3: var(--text-muted);
+  --color-ink-4: var(--text-subtle);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-ink: var(--accent-text);
+  --color-accent-surface: var(--accent-surface);
+
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warn: var(--warn);
+  --color-warn-surface: var(--warn-surface);
+  --color-danger: var(--danger);
+  --color-danger-surface: var(--danger-surface);
+
+  --radius-token-sm: var(--radius-sm);
+  --radius-token-md: var(--radius-md);
+  --radius-token-lg: var(--radius-lg);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* No light-mode flip: this is a dark desk theme. The starter's
+ * prefers-color-scheme block made the body background disagree with every page. */
+body {
+  background: var(--surface-base);
+  color: var(--text-primary);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-feature-settings: "tnum" 1;
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Keyboard users must always see where they are (WCAG 2.2 AA). */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

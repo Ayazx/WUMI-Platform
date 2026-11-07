@@ -87,21 +87,33 @@ QUAL-01, WCAG 2.2 AA.
 
 ## 7. The workstation gap
 
-Measured 2026-11-07: `apps/hospital-web` has 15 `.tsx` files and the default Next
-scaffold palette (`#0a0a0a`, `#ededed`, `#ffffff`, `#171717`) with Geist fonts.
-There is no token file, no shared component layer, no status mapping.
+Measured 2026-11-07, corrected after inspecting the rendered app: the workstation
+already has a consistent dark slate/teal palette (301 `slate`, 54 `teal`, 37
+`amber` Tailwind usages across 13 routes). What it lacked was a token layer, a
+shared component layer, and a status mapping — plus a real defect: `globals.css`
+overrode the loaded Geist font with `Arial` and carried unused starter
+light/dark variables that disagreed with every page.
 
-This is gap **G-01** and it is the largest visible gap between the pitch and the
-product. Until it is closed, the workstation MUST NOT be shown to a customer as
-a designed product; it may be shown as a working prototype with that stated.
+Closed on 2026-11-07:
 
-Sequence to close it (no new design invention required):
+- tokens in `app/globals.css` (CSS custom properties + `@theme inline`), no hex
+  literal outside that file;
+- `Button` (primary/secondary/ghost/danger), `Banner` (success/warn/danger,
+  `role="status"`), `StatusBadge` (one status → label + tone map);
+- `/queue` and `Nav` migrated to tokens and primitives; `:focus-visible` ring and
+  `prefers-reduced-motion` added globally;
+- verified: build clean, 7 Playwright tests pass, computed styles show
+  `#020617` surface, `#f1f5f9` ink, Geist body font, and every token utility is
+  present in the built CSS.
 
-1. Port tokens from `app_color_tokens.dart` into `globals.css` as CSS vars.
-2. Build four primitives: `Button`, `Field`, `Table`, `StatusBadge`.
-3. Build three composites: `PatientHeader`, `RefusalBanner`, `MoneyCell`.
-4. Restyle the ten existing routes against those, one route per PR.
-5. Add axe checks to the Playwright suite for each route.
+Still open (G-01 remainder): the other 12 routes use raw Tailwind literals;
+`/reception` still renders its lookup payload as raw JSON; no axe pass.
+
+Sequence to finish it (no new design invention required):
+
+1. Migrate the remaining routes to tokens and primitives, one route per PR.
+2. Replace `/reception`'s JSON dump with a patient result card.
+3. Add axe checks to the Playwright suite for each route.
 
 ## 8. Design acceptance
 

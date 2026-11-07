@@ -6,16 +6,19 @@ Doc ID: WUMI-ENG-003 · v1.0 · Scope: `apps/hospital-web`.
 
 | Fact | Value |
 |---|---|
-| `.tsx` files under `app/` + `components/` | 15 |
+| `.tsx` files under `app/` + `components/` | 15 + 3 UI primitives |
 | Runtime dependencies | 5 |
-| Hard-coded colours | the Next starter set (`#0a0a0a`, `#ededed`, `#ffffff`, `#171717`) |
-| Font | Geist / Geist Mono via `next/font` |
-| Design system in use | **none** — default scaffold styling |
+| Palette | dark desk theme expressed as Tailwind literals — 301 `slate`, 54 `teal`, 37 `amber` usages across 13 pages |
+| Token layer | `app/globals.css` CSS custom properties + `@theme inline`, since 2026-11-07 |
+| Font | Geist / Geist Mono via `next/font` (the starter's `font-family: Arial` override was removed — Geist was loaded but unused) |
+| Design system in use | tokens + 3 primitives (`Button`, `Banner`, `StatusBadge`); 12 of 13 routes still on raw Tailwind literals |
 | CI | **none** in either repo |
 
-The workstation is a correct, tested *skeleton*, not a designed product. This is
-the single largest gap between the deck and the code and is tracked as
-`13-ROADMAP/ARCHITECTURAL-GAPS.md` G-01.
+Correction to an earlier version of this document: the palette is **not** the
+Next scaffold default. The app already had a consistent slate/teal dark theme;
+what it lacked was a token layer, a component layer, and a status mapping. The
+starter leftovers were `globals.css`'s unused light/dark variables and an
+`Arial` body font that overrode Geist.
 
 ## 2. What the workstation must become
 

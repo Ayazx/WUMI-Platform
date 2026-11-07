@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { Banner } from "@/components/ui/banner";
+import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { arriveAppointment, cancelAppointment, markNoShow } from "./actions";
 import { billAppointment } from "@/app/billing/actions";
 
@@ -81,34 +84,26 @@ export default async function QueuePage({
   const booked = appointments.filter((a) => a.status === "booked").length;
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
 
       <div className="mb-6 flex items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl font-semibold">Front desk queue</h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-ink-3">
             {facility?.name ?? "No facility"} · {facility?.timezone ?? "—"}
           </p>
         </div>
         <Link
           href="/schedule"
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+          className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
         >
           Book a visit →
         </Link>
       </div>
 
-      {sp.ok && (
-        <p className="mb-5 rounded-lg border border-teal-900 bg-teal-950/40 px-3 py-2 text-sm text-teal-300">
-          {sp.ok === "booked" ? "Appointment booked." : "Updated."}
-        </p>
-      )}
-      {sp.err && (
-        <p className="mb-5 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
-          {sp.err}
-        </p>
-      )}
+      {sp.ok && <Banner>{sp.ok === "booked" ? "Appointment booked." : "Updated."}</Banner>}
+      {sp.err && <Banner tone="warn">{sp.err}</Banner>}
 
       <section className="mb-8 grid gap-4 sm:grid-cols-3">
         {[
@@ -116,16 +111,16 @@ export default async function QueuePage({
           ["still expected", booked],
           ["on the board", appointments.length],
         ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div key={String(label)} className="rounded-[var(--radius-md)] border border-line bg-raised p-5">
             <p className="text-3xl font-semibold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">{label}</p>
+            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">{label}</p>
           </div>
         ))}
       </section>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-800">
+      <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
             <tr>
               {["Local", "Patient", "Provider", "Status", "Visit", "Actions"].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -137,66 +132,53 @@ export default async function QueuePage({
               const open = a.status === "booked";
               const arrived = a.status === "arrived";
               return (
-                <tr key={a.id} className="border-t border-slate-800 align-top">
-                  <td className="px-3 py-2 tabular-nums text-slate-200">
+                <tr key={a.id} className="border-t border-line align-top">
+                  <td className="px-3 py-2 tabular-nums text-ink-2">
                     {localTime(a.start_time_local ?? a.start_time)}
                   </td>
                   <td className="px-3 py-2">
                     <Link
                       href={`/patients/${a.patient_id}`}
-                      className="text-teal-400 underline-offset-2 hover:underline"
+                      className="text-accent-ink underline-offset-2 hover:underline"
                     >
                       {labelFor(a.id)}
                     </Link>
                     {a.is_overbook && (
-                      <span className="ml-2 rounded bg-amber-950 px-1.5 py-0.5 text-[10px] uppercase text-amber-400">
+                      <span className="ml-2 rounded border border-warn/40 bg-warn-surface px-1.5 py-0.5 text-[10px] uppercase text-warn">
                         overbook
                       </span>
                     )}
                   </td>
-                  <td className="px-3 py-2 text-slate-300">{who(a.practitioner_id)}</td>
-                  <td className="px-3 py-2 uppercase text-xs tracking-wide text-slate-400">
-                    {a.status}
+                  <td className="px-3 py-2 text-ink-2">{who(a.practitioner_id)}</td>
+                  <td className="px-3 py-2">
+                    <StatusBadge status={a.status} />
                   </td>
-                  <td className="px-3 py-2 text-slate-400">{a.description ?? "—"}</td>
+                  <td className="px-3 py-2 text-ink-3">{a.description ?? "—"}</td>
                   <td className="px-3 py-2">
                     <div className="flex flex-wrap gap-2">
                       {open && (
                         <>
                           <form action={arriveAppointment}>
                             <input type="hidden" name="appointmentId" value={a.id} />
-                            <button className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold">
-                              Arrive
-                            </button>
+                            <Button type="submit" variant="primary">Arrive</Button>
                           </form>
                           <form action={markNoShow}>
                             <input type="hidden" name="appointmentId" value={a.id} />
-                            <button className="rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300 hover:bg-slate-800">
-                              No-show
-                            </button>
+                            <Button type="submit">No-show</Button>
                           </form>
                         </>
                       )}
                       {(open || arrived) && (
                         <form action={cancelAppointment}>
                           <input type="hidden" name="appointmentId" value={a.id} />
-                          <button className="rounded-lg px-3 py-1.5 text-xs text-slate-500 hover:text-amber-400">
-                            Cancel
-                          </button>
+                          <Button type="submit" variant="ghost">Cancel</Button>
                         </form>
-                      )}
-                      {arrived && (
-                        <span className="px-1 py-1.5 text-xs text-teal-400">
-                          in waiting room
-                        </span>
                       )}
                       {(arrived || a.status === "fulfilled") && (
                         <form action={billAppointment}>
                           <input type="hidden" name="appointmentId" value={a.id} />
                           <input type="hidden" name="patientId" value={a.patient_id} />
-                          <button className="rounded-lg border border-teal-800 px-3 py-1.5 text-xs font-semibold text-teal-300 hover:bg-teal-950">
-                            Bill
-                          </button>
+                          <Button type="submit" variant="secondary">Bill</Button>
                         </form>
                       )}
                     </div>
@@ -205,9 +187,9 @@ export default async function QueuePage({
               );
             })}
             {appointments.length === 0 && (
-              <tr className="border-t border-slate-800">
-                <td colSpan={6} className="px-3 py-6 text-sm text-slate-500">
-                  Nothing on the board for this day.
+              <tr className="border-t border-line">
+                <td colSpan={6} className="px-3 py-6 text-sm text-ink-4">
+                  Nothing scheduled for this day yet. Book a visit to add the first patient.
                 </td>
               </tr>
             )}

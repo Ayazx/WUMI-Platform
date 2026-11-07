@@ -9,7 +9,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
-| G-01 | Workstation has no design system | 15 `.tsx` files, Next scaffold palette, no token file | Port tokens → 4 primitives → restyle 10 routes (DESIGN §7) |
+| G-01 | Workstation design system incomplete | tokens + `Button`/`Banner`/`StatusBadge` shipped 2026-11-07; 12 of 13 routes still raw Tailwind literals, `/reception` dumps JSON | migrate one route per PR; replace the JSON dump |
 | G-02 | `/lab` and `/pharmacy` untested in a browser | 7 e2e tests, none for those routes | per-role storage states + 2 tests |
 | G-03 | Pharmacy cannot dispense a blocked prescription | `contraindicated_blocked` needs the per-interaction ack payload; `shortcut:` note in `pharmacy/actions.ts` | port the ack shape from the Flutter app |
 | G-04 | No receipt or invoice print | no receipts table, no print route | receipt view + print CSS, then PDF |
