@@ -25,7 +25,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 |---|---|---|---|
 | G-10 | Lab result entry missing in workstation | `api_get_or_create_lab_diagnostic_report`, `api_upsert_result_observation` exist, no UI | claim → enter → sign screen |
 | G-11 | No rails payout/settlement | `rails_entries` accrues only; no periods | payout periods `invoiced`/`settled` + reconciliation report |
-| G-12 | Offline write queue not durable | `outbox_entries` exists; app has no `local → syncing → confirmed → conflict` surface | define state machine, then implement |
+| G-12 | No staff-facing queue surface; no conflict detection | outbox is durable for 4 safe ops (backoff, dead-letter) but nothing shows pending writes on the desk | see G-26/G-27 and `02-ARCHITECTURE/OFFLINE-FIRST-ARCHITECTURE.md` §4 |
 | G-13 | No AI gateway | absent; AI Constitution is design only | gateway skeleton + one non-clinical task (summarise a public guideline) as the proof |
 | G-14 | No FHIR export | absent | map Patient/Encounter/Observation, validate in CI |
 | G-15 | No WhatsApp | absent | after Meta verification (WA-01…WA-08) |
@@ -44,6 +44,8 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | G-23 | Two UI stacks, one design language, no shared token artifact | mobile tokens in Dart, web has none | generate CSS vars from the Dart token file |
 | G-24 | Urdu/RTL not exercised on the workstation | mobile has localization; web is English-only | decide scope, then implement |
 | G-25 | No `provenance` write from the workstation | table exists, only mobile writes | write on encounter create |
+| G-26 | Queued offline payloads are not encrypted at rest on the device | drift DB is plaintext; only 4 safe ops queued, but a stolen phone exposes them | SQLCipher or equivalent keyed from the device keystore |
+| G-27 | No offline conflict detection | replay is last-write-wins; two devices editing one fact silently overwrite | version column + explicit resolution UI |
 
 ## How this register is maintained
 

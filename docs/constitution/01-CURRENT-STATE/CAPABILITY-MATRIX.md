@@ -26,7 +26,7 @@ Legend: ✅ verified end-to-end · 🟡 implemented, not exercised in this pass 
 | Payments | ⬜ | ✅ | cash/card/transfer/wallet |
 | Rails take (2.5%) | ⬜ | ✅ | Engine 2 ledger |
 | Receipts / print | ⬜ | ⬜ | |
-| Offline write queue | 🟠 | ⬜ | `outbox_entries` exists |
+| Offline write queue | ✅ 4 eligible ops, backoff, dead-letter | ⬜ | clinical writes deliberately never queued (OFF-01) |
 | AI anything | ⬜ | ⬜ | |
 | WhatsApp / NADRA / FHIR | ⬜ | ⬜ | |
 

@@ -46,8 +46,11 @@ matters to a demo until this is fixed.
 
 ## Phase 4 — Durability (2 slices)
 
-10. **G-12 offline queue state machine** (`local → syncing → confirmed →
-    conflict`) surfaced in the app, not just in `outbox_entries`.
+10. **G-26/G-27 offline hardening.** Encrypt the drift queue from the device
+    keystore; add a version column and an explicit conflict-resolution path.
+    Acceptance: a queued payload is unreadable from a filesystem copy of the
+    database; a two-device edit produces a visible conflict, not a silent
+    overwrite.
 11. **G-05 retention + rehearsed restore.** Acceptance: a restore into a scratch
     database is performed and timed, with RTO/RPO recorded.
 

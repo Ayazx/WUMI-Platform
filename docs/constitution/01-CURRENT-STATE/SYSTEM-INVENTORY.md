@@ -42,5 +42,7 @@ tests, not exercised in this inventory), **partial**, **absent**.
 ## What is absent
 
 Billing receipts/print, payout settlement, lab result entry, pharmacy dispense
-past the interaction gate, offline write queue, AI gateway, WhatsApp, NADRA,
-FHIR export/import, insurance/claims, procurement, inventory, research engine.
+past the interaction gate, offline write queue for clinical actions (deliberate
+— see `02-ARCHITECTURE/OFFLINE-FIRST-ARCHITECTURE.md`), AI gateway, WhatsApp,
+NADRA, FHIR export/import, insurance/claims, procurement, inventory, research
+engine.

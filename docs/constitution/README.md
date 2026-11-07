@@ -36,7 +36,7 @@ marketing and are never used as engineering evidence.
 |---|---|
 | `00-FOUNDATION/` | engineering rules R-01…R-20, mission and ranked principles, governance and decision rights |
 | `01-CURRENT-STATE/` | measured inventory, exact table list, capability matrix per surface |
-| `02-ARCHITECTURE/` | system shape, boundaries, why three surfaces |
+| `02-ARCHITECTURE/` | system shape, boundaries, why three surfaces, offline-first rules (what may and may never be queued) |
 | `03-ENGINEERING/` | software standards (TS/Dart/SQL), web frontend standards, database standards, API contract standards |
 | `04-DESIGN/` | design constitution — inherits `wumi-health/docs/DESIGN-SYSTEM.md`, records the workstation gap |
 | `05-HEALTHCARE/` | domain model with real table names, patient identity, duplicate/NADRA status |
