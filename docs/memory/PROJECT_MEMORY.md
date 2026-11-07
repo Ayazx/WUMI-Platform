@@ -6,7 +6,7 @@ Last updated: 2026-11-05
 
 - **Mobile app:** `Ayazx/WUMI-V1.01` — Flutter 3.44.2, Supabase, 9 seeded roles, staff roles require TOTP (`scripts/dev_totp_codes.sh` prints live codes).
 - **Local stack:** `npx supabase@3.0.0 start` in that repo; API `127.0.0.1:64321`, Studio `64323`, Mailpit `64324`.
-- **Measured baseline:** 131 migrations · 58 tables all under RLS · 100 policies · 27 audited tables · 999 Dart tests · 1211 pgTAP assertions.
+- **Measured baseline:** 132 migrations · 60 tables all under RLS · 102 policies · 27 audited tables · 999 Dart tests · 1218 pgTAP assertions.
 - **Gap analysis:** `WUMI-V1.01/docs/PRODUCT_GAP_ANALYSIS.md` — what the deck promises vs what the code does. Billing (Engine 1) now exists in `…0131`; still missing: payment rails take (Engine 2), research consent/de-identification, market adapters, AI.
 
 ## This repo
@@ -56,4 +56,9 @@ app (`apps/hospital-web`) is being scaffolded.
   `wumi-health/scripts/dev_totp_codes.sh` or `apps/hospital-web/scripts/dev-totp.mjs <email>`.
 - Billing RPCs gate on `billing.manage`; only `clinic_admin`, `hospital_admin` and
   `super_admin` hold it. A doctor may read a patient's invoice, never the org ledger.
+- `api_dispense_medication` requires (a) a step-up password, (b) a unit that matches the
+  prescription (`dose_unit` when `dispense_unit` is null) and (c) for blocked
+  interactions, the full per-interaction ack payload — a bare note is refused with
+  `contraindicated_blocked`. Lab/pharmacy inbox RPCs scope to the caller's own facility,
+  so `p_organization_id` on accept is a courtesy, not the gate.
 

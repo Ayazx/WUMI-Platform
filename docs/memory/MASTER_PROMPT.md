@@ -71,6 +71,9 @@ Definition of done for a slice:
     plus Bill → draft invoice for the visit
   - billing (Engine 1): invoice list with outstanding/collected, detail with
     price-list lines, issue (freezes lines), payments, void
+  - rails (Engine 2): take rate, volume, accrued fees, ledger entries
+  - lab inbox: claim orders; pharmacy inbox: claim prescriptions, dispense with
+    step-up password
 - Playwright smoke suite (`npm run test:e2e`): password + dev TOTP, 7 tests.
 - API layer: `/api/v1/patients/lookup`, `/api/v1/worklist` (thin wrappers).
 - Verified authorization: clinic_admin → `not_authorized` on patient lookup; doctor → record.
@@ -78,12 +81,12 @@ Definition of done for a slice:
 
 ## Next slices, in order
 
-1. Clinical writes from the workstation: orders (`api_create_service_request`),
-   e-Rx (`api_create_medication_request`), diagnoses.
-2. Lab and pharmacy inboxes: `api_get_lab_inbox`, `api_get_pharmacy_inbox`.
-3. Rails ledger (Engine 2): accrue the 2.5% take on `payments` + lab/pharmacy
-   lines into an append-only ledger with a payout statement per facility.
-4. Receipts: printable/PDF receipt per payment (needs a print surface).
+1. Lab result entry: `api_get_or_create_lab_diagnostic_report` +
+   `api_upsert_result_observation` so a claimed order can be resulted and signed.
+2. Pharmacy dispense: port the interaction-ack payload from the Flutter app so a
+   `contraindicated_blocked` prescription can be released with a reason.
+3. Receipts: printable/PDF receipt per payment.
+4. Rails payouts: mark entries `invoiced`/`settled` per period.
 5. Offline: durable queue + sync states in the workstation.
 6. AI gateway: draft notes, record summary, provenance.
 
