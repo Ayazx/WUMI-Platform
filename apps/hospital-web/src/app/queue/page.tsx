@@ -4,6 +4,7 @@ import { Nav } from "@/components/nav";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { refusal } from "@/lib/errors";
 import { arriveAppointment, cancelAppointment, markNoShow } from "./actions";
 import { billAppointment } from "@/app/billing/actions";
 
@@ -103,7 +104,7 @@ export default async function QueuePage({
       </div>
 
       {sp.ok && <Banner>{sp.ok === "booked" ? "Appointment booked." : "Updated."}</Banner>}
-      {sp.err && <Banner tone="warn">{sp.err}</Banner>}
+      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
 
       <section className="mb-8 grid gap-4 sm:grid-cols-3">
         {[

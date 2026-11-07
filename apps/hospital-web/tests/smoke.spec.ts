@@ -31,10 +31,11 @@ test("patient workspace shows the encounter form", async ({ page }) => {
 
 test("reception looks a patient up by CNIC", async ({ page }) => {
   await page.goto("/reception");
-  await page.getByPlaceholder(/CNIC/).fill(CNIC);
+  await page.getByLabel("CNIC or card").fill(CNIC);
   await page.getByRole("button", { name: "Search" }).click();
-  // Reception renders the lookup payload; assert the contract, not a generated id.
-  await expect(page.getByText(/"found": true/)).toBeVisible();
+  // The result card names the patient; never assert on a generated record id.
+  await expect(page.getByRole("heading", { name: /Dev/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open chart/ })).toBeVisible();
 });
 
 test("unknown identifier reports no record", async ({ page }) => {

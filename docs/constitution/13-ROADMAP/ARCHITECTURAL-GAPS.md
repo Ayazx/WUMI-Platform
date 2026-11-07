@@ -46,6 +46,8 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | G-25 | No `provenance` write from the workstation | table exists, only mobile writes | write on encounter create |
 | G-26 | Queued offline payloads are not encrypted at rest on the device | drift DB is plaintext; only 4 safe ops queued, but a stolen phone exposes them | SQLCipher or equivalent keyed from the device keystore |
 | G-27 | No offline conflict detection | replay is last-write-wins; two devices editing one fact silently overwrite | version column + explicit resolution UI |
+| G-28 | Reception lookup is clinician-only | `api_lookup_patient` requires `encounter.write`, so a clinic admin gets `not_authorized` on `/reception` (verified 2026-11-07) | decide: front-desk identity RPC (ADR-0005 reversal condition) or hide `/reception` for non-clinicians |
+| G-29 | Raw refusal codes rendered on some screens | `/billing`, `/billing/[id]`, `/schedule`, `/lab`, `/pharmacy` still print the code (`not_authorized`) instead of a sentence; `/queue` and `/reception` now use `lib/errors.ts` | one-line `refusal(err)` per render site during each route's restyle |
 
 ## How this register is maintained
 
