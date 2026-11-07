@@ -54,3 +54,37 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 A gap is closed only by a merged change with evidence in the PR. Removing a row
 without evidence is how a register becomes fiction. New gaps are added in the
 same PR that discovers them.
+
+## Security and privacy gaps (G-30…G-54)
+
+Added with the security constitution set. Detail lives in
+`08-SECURITY-AND-PRIVACY/`; severity here matches the risk register.
+
+| ID | Gap | Sev | Fix |
+|---|---|---|---|
+| G-30 | No platform-wide rate limiting (only 3 search RPCs + break-glass) | High | edge/gateway limit, 429 verified under load |
+| G-31 | No automated PHI-in-logs check | High | log linter or a redaction test on the logger |
+| G-32 | No idempotency key on `api_record_payment` | Medium | key + pgTAP duplicate replay |
+| G-33 | No time-bound role (locum, agency staff) | High | membership `expires_at` |
+| G-34 | No periodic access-review artefact | Medium | quarterly report, signed off |
+| G-35 | Rate limiting is per-feature, not platform-wide | High | same as G-30 |
+| G-36 | No "who can do what" view | Low | permission matrix screen |
+| G-37 | No schema gate against a cross-facility RPC missing `p_organization_id` | High | migration lint test |
+| G-38 | Membership writes are policy-governed, not RPC-governed | High | audited RPC |
+| G-39 | No cross-tenant read report | Medium | monthly query + review |
+| G-40 | No per-tenant key separation | High | envelope encryption (E-06) |
+| G-41 | Super-admin blast radius unbounded | High | scoped break-glass for admin, not standing global |
+| G-42 | No retention policy | Critical | legal input, then a job with dry-run |
+| G-43 | No export/portability path | Medium | signed export bundle |
+| G-44 | No deletion/anonymisation workflow | High | request → review → audited job |
+| G-45 | Accepted notice version not visible to the patient | Low | show `pdpb_consents` history |
+| G-46 | No processor register | High | register + per-release review |
+| G-47 | No de-identification → research blocked | High | de-identification pipeline |
+| G-48 | No archive tier for old encounters | Medium | partitioning + archive job |
+| G-49 | No data lineage for derived data | Medium | lineage record per export/dataset |
+| G-50 | No legal-hold mechanism | High | hold flag honoured by the retention job |
+| G-51 | Operational logs have no owner (they do not exist) | Medium | with OBS §3 |
+| G-52 | No kill switch to freeze writes per facility | High | admin flag checked in write RPCs |
+| G-53 | No on-call or alerting | High | with OBS §3 |
+| G-54 | No incident log store | Medium | incidents table or a linked doc |
+| E-06…E-12 | Encryption weaknesses (single DEK, no AAD binding, no rotation, no KMS, plaintext envelope, local TLS, no plaintext-column gate) | High | `08-SECURITY-AND-PRIVACY/ENCRYPTION.md` §5 |

@@ -42,7 +42,7 @@ marketing and are never used as engineering evidence.
 | `05-HEALTHCARE/` | domain model with real table names, patient identity, duplicate/NADRA status |
 | `06-ARTIFICIAL-INTELLIGENCE/` | AI constitution: gateway responsibilities, draft-until-signed |
 | `07-INTEGRATIONS/` | adapter rule, WhatsApp, payments, lab, insurance, FHIR status |
-| `08-SECURITY-AND-PRIVACY/` | threat model, existing controls, S/P rules, known gaps |
+| `08-SECURITY-AND-PRIVACY/` | top-level policy + threat model, access control, encryption, tenant isolation, privacy, data governance, incident response |
 | `09-QUALITY-ASSURANCE/` | the five-part gate, measured and proposed thresholds, clinical blockers |
 | `10-OPERATIONS/` | observability: what exists (almost nothing), minimum bar, incidents |
 | `11-RELEASE-AND-GOVERNANCE/` | ADR-0001…ADR-0008 and the ADR template |

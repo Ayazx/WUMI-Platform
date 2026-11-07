@@ -1,6 +1,18 @@
 # Security and Privacy Constitution
 
-Doc ID: WUMI-SEC-001 · v1.0 · Owner: security function.
+Doc ID: WUMI-SEC-001 · v1.1 · Owner: security function.
+
+**Document set.** This file is the top-level policy. Detail lives in:
+
+| File | Covers |
+|---|---|
+| `THREAT-MODEL.md` | adversaries, trust boundaries, STRIDE per subsystem, attack trees, risk register |
+| `ACCESS-CONTROL.md` | roles, permissions, evaluation order, deny-wins, break-glass, step-up |
+| `ENCRYPTION.md` | key hierarchy, the 18 encrypted columns, what is *not* encrypted, weaknesses E-06…E-12 |
+| `TENANT-ISOLATION.md` | facility scoping, verified negatives, why the record is patient-scoped |
+| `PRIVACY.md` | consent model, notice versions, legal questions `[PENDING LEGAL]` |
+| `DATA-GOVERNANCE.md` | ownership, lifecycle, retention (draft), residency |
+| `INCIDENT-RESPONSE.md` | severities, four runbooks, postmortem template |
 
 ## Threat model in one paragraph
 
@@ -61,6 +73,57 @@ over-read and session theft are in scope and already have controls.
 | No secret scanning in CI | leaked key | enable on both repos |
 | No dependency audit job | CVE drift | `npm audit`/`flutter pub outdated` gate |
 | Local dev uses publishable key in `.env.local` | low (local) | keep out of hosted envs |
-| No rate limiting on RPCs | abuse | PostgREST-level limit or gateway |
+| No platform-wide rate limiting | abuse | only 3 search RPCs and break-glass have limits; add an edge/gateway limit (G-30) |
 | No session revocation UI | stale device | admin action in `staff.manage` |
 | No HIPAA determination | market claim | legal review before US sales |
+
+## Healthcare-specific security requirements
+
+Generic web security is not sufficient for clinical software. These are the
+additional requirements, each tied to a failure mode that harms a patient.
+
+- **HS-01 Wrong-patient prevention.** Every write that takes a patient id
+  re-resolves access for that patient inside the same transaction. A UI that
+  carries a patient id across screens is not evidence of identity.
+- **HS-02 Safety checks cannot be bypassed silently.** An allergy or interaction
+  refusal requires an actor, a timestamp, and a non-empty reason, stored
+  encrypted (`medication_dispenses.interaction_override_reason_cipher`).
+- **HS-03 A signed clinical fact is immutable.** Corrections are addenda
+  (`encounter_addenda`), never UPDATEs. A schema change that allows rewriting a
+  signed note is rejected.
+- **HS-04 Step-up for high-risk actions.** Dispensing requires a password
+  re-entry; `authz.security_events` records requested/granted/denied.
+- **HS-05 Break-glass is loud.** Reason ≥ 10 chars, ≤ 3 per actor per hour,
+  audited, and visible to the patient. No silent emergency access.
+- **HS-06 Result provenance.** A result that is imported, calculated, or
+  AI-suggested must be distinguishable from a human-entered, signed result
+  (`provenance`).
+- **HS-07 Minimum data on a shared desk.** Full CNIC is never rendered on a
+  workstation (WF-10); a list never shows a bare name without an identifier
+  suffix.
+- **HS-08 No PHI in logs, error text, or analytics.** Log a record id, never a
+  name, note, result value, or medication name (OBS-02).
+- **HS-09 Offline queues never carry clinical decisions.** Only four safe,
+  idempotent operations are eligible (OFF-01); a queued dispense or encounter
+  would replay a stale safety decision.
+- **HS-10 Device loss is a clinical event.** A stolen device with a live session
+  can read charts; session revocation must exist before scale (G-19), and the
+  offline queue must be encrypted at rest (G-26).
+- **HS-11 De-identification is a precondition for research use.** Until it
+  exists, no clinical data leaves the tenant for research or model training
+  (P-10).
+- **HS-12 Security controls are tested negatively.** A control without a test
+  asserting the denial is an intention (AC §7).
+
+## Verification of this document set
+
+| Claim | How it was verified |
+|---|---|
+| 18 `*_cipher` columns | `information_schema.columns` query, 2026-11-07 |
+| 3 vault secrets | `select name from vault.secrets` |
+| 9 roles / 13 permissions | `authz.valid_roles`, `authz.permissions` |
+| audit log append-only | `audit_log_no_mutate` + `audit_log_no_truncate` triggers |
+| break-glass limit | `api_break_glass_access` body: 3 per rolling hour, reason ≥ 10 |
+| deny wins | `authz.has_permission` body, deny branch |
+| suspension fails closed | `authz.is_active` returns `status = 'active'`, default `pending` |
+| 8 isolation negatives | named test files in `TENANT-ISOLATION.md` §4 |
