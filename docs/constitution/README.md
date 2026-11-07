@@ -1,6 +1,7 @@
 # Wumi Engineering Constitution
 
-Status: v0.1 · in force for new work · gaps tracked in `13-ROADMAP/ARCHITECTURAL-GAPS.md`
+Status: v0.2 · in force for new work · gaps tracked in
+`13-ROADMAP/ARCHITECTURAL-GAPS.md`
 Owner: Founder & CEO (Muhammed Musa) · Engineering executes
 Scope: every Wumi surface — Flutter app (`WUMI-V1.01`), workstation
 (`WUMI-Platform`), website (`wumi-health-launchpad`), and the database that all
@@ -16,7 +17,7 @@ and versioned.
 ## How to use it
 
 1. Read `00-FOUNDATION/ENGINEERING-CONSTITUTION.md` before writing code.
-2. Find your domain's document under `03-` to `10-`.
+2. Find your domain's document below.
 3. Any decision that changes an interface, a data model, a security boundary, or
    a user-visible behaviour gets an ADR (`11-RELEASE-AND-GOVERNANCE/ARCHITECTURE-DECISIONS.md`).
 4. If reality contradicts a document, the document is wrong until proven
@@ -26,5 +27,46 @@ and versioned.
 
 Every factual claim about the current system carries a source: a migration
 filename, a file path, a test file, or a measured command output. Claims without
-evidence are marked `[UNVERIFIED]`. Numbers in pitch decks are marketing and are
-never used as engineering evidence.
+evidence are marked `[UNVERIFIED]` or `[PENDING]`. Numbers in pitch decks are
+marketing and are never used as engineering evidence.
+
+## Map
+
+| Path | Contents |
+|---|---|
+| `00-FOUNDATION/` | engineering rules R-01…R-20, mission and ranked principles, governance and decision rights |
+| `01-CURRENT-STATE/` | measured inventory, exact table list, capability matrix per surface |
+| `02-ARCHITECTURE/` | system shape, boundaries, why three surfaces |
+| `03-ENGINEERING/` | software standards (TS/Dart/SQL), web frontend standards, database standards, API contract standards |
+| `04-DESIGN/` | design constitution — inherits `wumi-health/docs/DESIGN-SYSTEM.md`, records the workstation gap |
+| `05-HEALTHCARE/` | domain model with real table names, patient identity, duplicate/NADRA status |
+| `06-ARTIFICIAL-INTELLIGENCE/` | AI constitution: gateway responsibilities, draft-until-signed |
+| `07-INTEGRATIONS/` | adapter rule, WhatsApp, payments, lab, insurance, FHIR status |
+| `08-SECURITY-AND-PRIVACY/` | threat model, existing controls, S/P rules, known gaps |
+| `09-QUALITY-ASSURANCE/` | the five-part gate, measured and proposed thresholds, clinical blockers |
+| `10-OPERATIONS/` | observability: what exists (almost nothing), minimum bar, incidents |
+| `11-RELEASE-AND-GOVERNANCE/` | ADR-0001…ADR-0008 and the ADR template |
+| `12-TEST-REGISTRY/` | test layers, rule coverage by file, browser coverage, the healthcare test set we owe |
+| `13-ROADMAP/` | gap register (S1/S2/S3) and phased implementation roadmap |
+
+## Deliberately not created yet
+
+Empty documents are worse than absent ones. These directories exist only when
+there is something true to put in them:
+
+- `05-HEALTHCARE/FHIR-R4-STANDARDS.md` — waiting on the export interface (G-14).
+- `05-HEALTHCARE/NADRA-NISHAN-INTEGRATION.md` — waiting on official docs and
+  sandbox (G-07).
+- `06-ARTIFICIAL-INTELLIGENCE/AI-SCRIBE.md`, `RESEARCH-ENGINE.md`,
+  `EVALUATION-FRAMEWORK.md` — no numbers exist, and a specification without
+  thresholds would imply a safety claim.
+- `07-INTEGRATIONS/WHATSAPP-META-API.md` — the rules are in
+  `INTEGRATION-STANDARDS.md` §2; a full document lands with the adapter.
+- `08-SECURITY-AND-PRIVACY/THREAT-MODEL.md` — the paragraph-level model is in
+  `SECURITY-CONSTITUTION.md`; a STRIDE pass per subsystem lands with each
+  subsystem.
+
+## The one-line version
+
+The database owns the rules, every surface renders them, every change is audited,
+and nothing is claimed that a command cannot prove.

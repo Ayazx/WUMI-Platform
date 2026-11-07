@@ -1,0 +1,138 @@
+# Architecture Decision Records
+
+Doc ID: WUMI-GOV-001 · v1.0 · One entry per decision that changed an interface,
+a data model, a security boundary, or a user-visible behaviour.
+
+Format: id · title · status · context · decision · rejected alternatives ·
+consequences · reversal condition.
+
+---
+
+## ADR-0001 — Three surfaces, not one framework
+
+**Status:** accepted (in force)
+**Context:** patient handset, staff handset, desk workstation, marketing site.
+**Decision:** Flutter for mobile/desktop-hardware; Next.js for the desk; static
+site for marketing. One database behind all of them.
+**Rejected:** (a) Flutter Web for the workstation — poor dense-table and print
+behaviour, heavy first load on a clinic PC; (b) React Native for mobile —
+discards 398 files and 999 passing tests; (c) one web app for everything — loses
+offline, camera, QR, biometrics, and the APK already in distribution.
+**Consequences:** two UI stacks must share one design language; that cost is
+paid in `04-DESIGN/DESIGN-CONSTITUTION.md`.
+**Reverse if:** a desk feature genuinely needs native hardware and Flutter
+Desktop is chosen for that screen only.
+
+---
+
+## ADR-0002 — Business rules live in PostgreSQL; the API layer is thin
+
+**Status:** accepted
+**Context:** rules existed in Dart and would have been reimplemented in
+TypeScript for the workstation.
+**Decision:** every rule that can refuse an operation is a `SECURITY DEFINER`
+`api_*` function. Flutter and Next both call it. No FastAPI/Node service exists.
+**Rejected:** a service tier that owns validation — duplicates 127 RPCs and
+creates two truths.
+**Consequences:** Postgres is a hard dependency for every feature; a rule change
+is a migration; RPC signatures are public contract (`API-01`).
+**Reverse if:** a workload appears that Postgres cannot serve (long-running
+media processing, third-party orchestration with fan-out) — then a service is
+added as an adapter, not as a second rule owner.
+
+---
+
+## ADR-0003 — Schema is canonical in the mobile repo
+
+**Status:** accepted
+**Context:** two repos, one database.
+**Decision:** all migrations and pgTAP tests live in
+`wumi-health/supabase/`. The workstation consumes them and never defines schema.
+**Consequences:** the workstation cannot ship a schema change alone; local reset
+is run from `wumi-health`. Head is
+`20261106000132_rails_ledger.sql`.
+**Reverse if:** the platform grows its own non-clinical schema (analytics,
+marketing) — that gets its own migration folder and its own database, not this
+one.
+
+---
+
+## ADR-0004 — Enforce TOTP, do not bypass it
+
+**Status:** accepted
+**Context:** staff could not complete MFA in the workstation; the easy path was
+to skip the challenge in dev.
+**Decision:** the workstation performs a real `challenge` → `verify` to reach
+`aal2`, middleware blocks typed URLs, and dev codes are generated locally
+(`scripts/dev-totp.mjs`) from fixed seed factors. Bypassing MFA would have made
+every later security claim false.
+**Consequences:** a `db reset` no longer locks staff out because `seed.sql` writes
+fixed dev factors; those secrets are dev-only and marked so.
+**Reverse if:** never for bypass. Production factors are real enrolments.
+
+---
+
+## ADR-0005 — Billing starts from the queue, not a CNIC box
+
+**Status:** accepted
+**Context:** reception needs to bill; `api_lookup_patient` is clinician-gated.
+**Decision:** billing opens from the queue's **Bill** action on an already-known
+patient. The lookup RPC is not widened.
+**Rejected:** giving reception the clinical lookup RPC — a privacy regression for
+a UI convenience.
+**Consequences:** a walk-in with no appointment must be registered/arrived first.
+That is the correct real-world order.
+**Reverse if:** a dedicated, minimal front-desk identity RPC exists that returns
+only name + record id + balance, audited as a front-desk read.
+
+---
+
+## ADR-0006 — Rails accrue only on collected money
+
+**Status:** accepted, revisit at settlement build
+**Context:** the 2.5% take could be modelled on invoiced, collected, or settled
+amounts.
+**Decision:** accrue inside `api_record_payment`, on the amount actually
+collected. `rails_entries.source` already allows `lab` and `dispense` later.
+**Rejected:** accruing at issue — books revenue that may never arrive.
+**Consequences:** an unpaid invoice contributes nothing; refunds must produce a
+negative entry (PAY-04).
+**Reverse if:** a partner contract prices on invoiced GMV instead.
+
+---
+
+## ADR-0007 — pgTAP is the schema acceptance gate
+
+**Status:** accepted
+**Context:** migrations were verified by "it ran".
+**Decision:** `supabase db reset` + `supabase test db` green is the only accepted
+proof for schema work. 53 files / 1218 assertions today; no decrease allowed.
+**Consequences:** every new rule ships with a test asserting both the success and
+the refusal.
+**Reverse if:** never. Add more layers, never fewer.
+
+---
+
+## ADR-0008 — The database refuses money and clinical writes from clients
+
+**Status:** accepted
+**Context:** RLS policies alone allowed a determined client to attempt writes.
+**Decision:** money and PHI tables have SELECT policies only; every write is an
+RPC that re-checks authority and writes an audit row.
+**Consequences:** a client-side bug cannot corrupt a ledger. A missing RPC is a
+hard blocker rather than a workaround.
+**Reverse if:** never.
+
+---
+
+## ADR template
+
+```
+## ADR-NNNN — <title>
+Status: proposed | accepted | superseded by ADR-MMMM
+Context:
+Decision:
+Rejected alternatives:
+Consequences:
+Reverse if:
+```

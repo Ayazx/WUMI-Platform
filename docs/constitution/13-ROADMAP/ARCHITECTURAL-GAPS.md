@@ -1,0 +1,52 @@
+# Architectural Gaps Register
+
+Doc ID: WUMI-RM-001 · v1.0 · Measured 2026-11-07. Severity: **S1** blocks a
+paying facility · **S2** blocks scale or a claim we make · **S3** quality debt.
+
+Every gap names evidence and the next concrete step. Nothing here is a wish.
+
+## S1 — blocks a facility going live
+
+| ID | Gap | Evidence | Next step |
+|---|---|---|---|
+| G-01 | Workstation has no design system | 15 `.tsx` files, Next scaffold palette, no token file | Port tokens → 4 primitives → restyle 10 routes (DESIGN §7) |
+| G-02 | `/lab` and `/pharmacy` untested in a browser | 7 e2e tests, none for those routes | per-role storage states + 2 tests |
+| G-03 | Pharmacy cannot dispense a blocked prescription | `contraindicated_blocked` needs the per-interaction ack payload; `shortcut:` note in `pharmacy/actions.ts` | port the ack shape from the Flutter app |
+| G-04 | No receipt or invoice print | no receipts table, no print route | receipt view + print CSS, then PDF |
+| G-05 | No retention policy, no rehearsed restore | no data-class retention table; backup never restored locally | define retention per class; rehearse restore, record RTO/RPO |
+| G-06 | No patient merge / duplicate detection | absent (see PATIENT-IDENTITY §4) | design + ADR before code |
+| G-07 | No NADRA verification | absent | founder obtains sandbox + docs |
+| G-08 | No CI in either repo | no `.github/workflows` in `wumi-health` or `wumi-platform` | workflow: build, analyze, test db, playwright, secret scan |
+| G-09 | No secret scanning, no dependency audit | same | add to the same workflow |
+
+## S2 — blocks scale or a product claim
+
+| ID | Gap | Evidence | Next step |
+|---|---|---|---|
+| G-10 | Lab result entry missing in workstation | `api_get_or_create_lab_diagnostic_report`, `api_upsert_result_observation` exist, no UI | claim → enter → sign screen |
+| G-11 | No rails payout/settlement | `rails_entries` accrues only; no periods | payout periods `invoiced`/`settled` + reconciliation report |
+| G-12 | Offline write queue not durable | `outbox_entries` exists; app has no `local → syncing → confirmed → conflict` surface | define state machine, then implement |
+| G-13 | No AI gateway | absent; AI Constitution is design only | gateway skeleton + one non-clinical task (summarise a public guideline) as the proof |
+| G-14 | No FHIR export | absent | map Patient/Encounter/Observation, validate in CI |
+| G-15 | No WhatsApp | absent | after Meta verification (WA-01…WA-08) |
+| G-16 | No claims/insurance | absent | ADR, then schema |
+| G-17 | No procurement/inventory | absent | ADR, then schema |
+| G-18 | No rate limiting on RPCs | no gateway, no per-actor limit | PostgREST-level or gateway limit |
+| G-19 | No session revocation UI | suspension works via `authz.is_active`; no staff-facing control | admin action under `staff.manage` |
+
+## S3 — quality debt
+
+| ID | Gap | Evidence | Next step |
+|---|---|---|---|
+| G-20 | Performance budgets are intentions | no `Server-Timing`, no p95 measurement | instrument one RPC, then set numbers |
+| G-21 | No a11y automated check | Playwright suite has no axe pass | add `@axe-core/playwright` to each route test |
+| G-22 | Deck numbers stale vs code | deck lists billing/rails as future; both ship | regenerate the two slides after the design work |
+| G-23 | Two UI stacks, one design language, no shared token artifact | mobile tokens in Dart, web has none | generate CSS vars from the Dart token file |
+| G-24 | Urdu/RTL not exercised on the workstation | mobile has localization; web is English-only | decide scope, then implement |
+| G-25 | No `provenance` write from the workstation | table exists, only mobile writes | write on encounter create |
+
+## How this register is maintained
+
+A gap is closed only by a merged change with evidence in the PR. Removing a row
+without evidence is how a register becomes fiction. New gaps are added in the
+same PR that discovers them.
