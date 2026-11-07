@@ -62,3 +62,22 @@ app (`apps/hospital-web`) is being scaffolded.
   `contraindicated_blocked`. Lab/pharmacy inbox RPCs scope to the caller's own facility,
   so `p_organization_id` on accept is a courtesy, not the gate.
 
+- **Design tokens live in `apps/hospital-web/src/app/globals.css`** as CSS custom
+  properties exposed through Tailwind's `@theme inline` (`bg-surface`, `text-ink-3`,
+  `border-line`, `bg-warn-surface`, …). No hex literal outside that file. Three
+  primitives: `components/ui/button.tsx`, `banner.tsx`, `status-badge.tsx`.
+- **Refusal codes are rendered as sentences by `src/lib/errors.ts`.** The RPC raises
+  `P0001` with a stable snake_case code (`not_authorized`, `invalid_argument`,
+  `contraindicated_blocked`, …); the UI shows a human sentence plus the code in
+  parentheses. Never print the bare code.
+- **Stale chunk = 500 on `/_next/static/chunks/*.js` → `ChunkLoadError` → no hydration.**
+  A `next start` left running from an older build makes every client component look
+  dead (a form submit silently reloads the page). Fix: `pkill -f "next start"`, delete
+  `.next`, rebuild. Symptom seen 2026-11-07: a client form's submit button stayed
+  disabled and Playwright timed out clicking it.
+- **Client forms must gate their submit until hydrated** (`useEffect` → `ready`), or an
+  unhydrated click reloads the page instead of running the handler. Playwright's
+  `click()` waits for `enabled`, so the same guard makes the test stable.
+- `/reception` lookup is clinician-only (`api_lookup_patient` needs `encounter.write`),
+  so `clinic.admin` gets `not_authorized` there — verified in a browser 2026-11-07.
+  That is gap G-28, not a bug to paper over.

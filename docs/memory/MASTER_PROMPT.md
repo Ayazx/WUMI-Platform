@@ -79,16 +79,45 @@ Definition of done for a slice:
 - Verified authorization: clinic_admin → `not_authorized` on patient lookup; doctor → record.
 - Mobile app untouched in `Ayazx/WUMI-V1.01` (999 tests, 1195 pgTAP assertions).
 
+
+## Constitution track (2026-11-07)
+
+`docs/constitution/` is now the rule set every slice runs under: 25 documents,
+v0.2. Read `README.md` for the map, then `00-FOUNDATION/ENGINEERING-CONSTITUTION.md`
+(R-01…R-20). Gap register: `13-ROADMAP/ARCHITECTURAL-GAPS.md` (S1/S2/S3, G-01…G-29).
+Phased plan: `13-ROADMAP/IMPLEMENTATION-ROADMAP.md`.
+
+Two rules that change how slices are written:
+- A claim about the current system needs evidence (a path, a migration, a command).
+  The workstation was once described as "Next scaffold palette" from a hex grep; it
+  actually had a consistent slate/teal theme. Measure the rendered thing, not a grep.
+- A refusal code shown raw to a user is a defect (WF-09). Use `src/lib/errors.ts`.
+
+## Design system progress (2026-11-07)
+
+- Tokens + `Button` / `Banner` / `StatusBadge` shipped (`32a1226`); `/queue` and
+  `Nav` migrated. Fixed two starter leftovers: an `Arial` body font overriding Geist,
+  and unused light/dark vars that disagreed with every page.
+- `/reception` is a real result card now (`63e4653`): name, app id, masked CNIC, sex,
+  age, claim state, Open chart / Book a visit. No more JSON dump.
+- Remaining: 11 routes still on raw Tailwind literals; no axe pass.
+
 ## Next slices, in order
 
-1. Lab result entry: `api_get_or_create_lab_diagnostic_report` +
+1. Finish the design pass: `/patients/[id]` → `/billing` → `/billing/[id]` →
+   `/rails` → `/lab` → `/pharmacy` → `/schedule` → `/worklist` → `/` (one per PR,
+   tokens + primitives + `refusal()`).
+2. Lab result entry: `api_get_or_create_lab_diagnostic_report` +
    `api_upsert_result_observation` so a claimed order can be resulted and signed.
-2. Pharmacy dispense: port the interaction-ack payload from the Flutter app so a
+3. Pharmacy dispense: port the interaction-ack payload from the Flutter app so a
    `contraindicated_blocked` prescription can be released with a reason.
-3. Receipts: printable/PDF receipt per payment.
-4. Rails payouts: mark entries `invoiced`/`settled` per period.
-5. Offline: durable queue + sync states in the workstation.
-6. AI gateway: draft notes, record summary, provenance.
+4. Receipts: printable/PDF receipt per payment.
+5. Rails payouts: mark entries `invoiced`/`settled` per period.
+6. Offline hardening: the queue is durable for 4 safe ops; what is missing is
+   conflict detection (G-27), at-rest encryption (G-26) and a staff-facing view.
+7. CI in both repos (G-08): build, analyze, `supabase test db`, Playwright,
+   secret scan. Until it exists, "tests pass" depends on someone remembering.
+8. AI gateway: draft notes, record summary, provenance.
 
 ## Environment facts
 
