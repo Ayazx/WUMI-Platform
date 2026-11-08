@@ -20,11 +20,11 @@ const money = (amount: number, currency: string) =>
   `${currency} ${Number(amount).toLocaleString("en-PK", { minimumFractionDigits: 0 })}`;
 
 const tone: Record<string, string> = {
-  draft: "bg-slate-800 text-slate-300",
-  issued: "bg-teal-950 text-teal-300",
-  partially_paid: "bg-amber-950 text-amber-300",
+  draft: "bg-raised text-ink-2",
+  issued: "bg-accent-surface text-accent-ink",
+  partially_paid: "bg-warn-surface text-warn",
   paid: "bg-emerald-950 text-emerald-300",
-  void: "bg-slate-900 text-slate-500 line-through",
+  void: "bg-raised text-ink-4 line-through",
 };
 
 export default async function BillingPage({
@@ -54,22 +54,22 @@ export default async function BillingPage({
     .reduce((sum, i) => sum + Number(i.amount_paid), 0);
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
 
       <h1 className="mb-1 text-2xl font-semibold">Billing</h1>
-      <p className="mb-6 text-sm text-slate-400">
+      <p className="mb-6 text-sm text-ink-3">
         {facility?.name ?? "No facility"} · every invoice is a draft until issued, and
         issued invoices never change — corrections are a void and a new invoice.
       </p>
 
       {sp.err && (
-        <p className="mb-6 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           {sp.err}
         </p>
       )}
       {error && (
-        <p className="mb-6 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           {error.message}
         </p>
       )}
@@ -80,25 +80,25 @@ export default async function BillingPage({
           ["collected", money(collected, "PKR")],
           ["invoices", String(invoices.length)],
         ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div key={label} className="rounded-xl border border-line bg-raised p-5">
             <p className="text-2xl font-semibold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">{label}</p>
+            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">{label}</p>
           </div>
         ))}
       </section>
 
-      <p className="mb-8 rounded-xl border border-slate-800 bg-slate-900 p-4 text-sm text-slate-400">
+      <p className="mb-8 rounded-xl border border-line bg-raised p-4 text-sm text-ink-3">
         Invoices open from the{" "}
-        <Link href="/queue" className="text-teal-400 underline-offset-2 hover:underline">
+        <Link href="/queue" className="text-accent-ink underline-offset-2 hover:underline">
           front desk queue
         </Link>
         : bill the visit that actually happened, so a line always traces to a patient
         and an appointment.
       </p>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-800">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
             <tr>
               {["Invoice", "Patient", "Status", "Total", "Paid", "Outstanding", ""].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -107,27 +107,27 @@ export default async function BillingPage({
           </thead>
           <tbody>
             {invoices.map((i) => (
-              <tr key={i.id} className="border-t border-slate-800">
-                <td className="px-3 py-2 font-mono text-xs text-slate-300">{i.number}</td>
-                <td className="px-3 py-2 text-slate-200">{i.patient_label ?? "—"}</td>
+              <tr key={i.id} className="border-t border-line">
+                <td className="px-3 py-2 font-mono text-xs text-ink-2">{i.number}</td>
+                <td className="px-3 py-2 text-ink-2">{i.patient_label ?? "—"}</td>
                 <td className="px-3 py-2">
                   <span className={`rounded px-2 py-0.5 text-xs uppercase ${tone[i.status] ?? ""}`}>
                     {i.status.replace("_", " ")}
                   </span>
                 </td>
-                <td className="px-3 py-2 tabular-nums text-slate-200">
+                <td className="px-3 py-2 tabular-nums text-ink-2">
                   {money(i.total, i.currency)}
                 </td>
-                <td className="px-3 py-2 tabular-nums text-slate-400">
+                <td className="px-3 py-2 tabular-nums text-ink-3">
                   {money(i.amount_paid, i.currency)}
                 </td>
-                <td className="px-3 py-2 tabular-nums text-slate-300">
+                <td className="px-3 py-2 tabular-nums text-ink-2">
                   {money(Number(i.total) - Number(i.amount_paid), i.currency)}
                 </td>
                 <td className="px-3 py-2">
                   <Link
                     href={`/billing/${i.id}`}
-                    className="text-teal-400 underline-offset-2 hover:underline"
+                    className="text-accent-ink underline-offset-2 hover:underline"
                   >
                     open
                   </Link>
@@ -135,8 +135,8 @@ export default async function BillingPage({
               </tr>
             ))}
             {invoices.length === 0 && (
-              <tr className="border-t border-slate-800">
-                <td colSpan={7} className="px-3 py-6 text-sm text-slate-500">
+              <tr className="border-t border-line">
+                <td colSpan={7} className="px-3 py-6 text-sm text-ink-4">
                   No invoices yet.
                 </td>
               </tr>

@@ -47,32 +47,32 @@ export default async function RailsPage() {
   ];
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
       <h1 className="mb-1 text-2xl font-semibold">Rails ledger</h1>
-      <p className="mb-6 text-sm text-slate-400">
+      <p className="mb-6 text-sm text-ink-3">
         {facility?.name ?? "No facility"} · the take accrues with the payment that
         caused it, and entries are never edited or deleted.
       </p>
 
       {error && (
-        <p className="mb-6 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           {error.message}
         </p>
       )}
 
       <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+          <div key={label} className="rounded-xl border border-line bg-raised p-5">
             <p className="text-2xl font-semibold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">{label}</p>
+            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">{label}</p>
           </div>
         ))}
       </section>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-800">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
             <tr>
               {["Accrued", "Invoice", "Base", "Take", "Status"].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -81,23 +81,23 @@ export default async function RailsPage() {
           </thead>
           <tbody>
             {(ledger?.entries ?? []).map((e) => (
-              <tr key={e.id} className="border-t border-slate-800">
-                <td className="px-3 py-2 text-slate-400">
+              <tr key={e.id} className="border-t border-line">
+                <td className="px-3 py-2 text-ink-3">
                   {e.accrued_at.slice(0, 16).replace("T", " ")}
                 </td>
-                <td className="px-3 py-2 font-mono text-xs text-slate-300">
+                <td className="px-3 py-2 font-mono text-xs text-ink-2">
                   {e.invoice_number ?? "—"}
                 </td>
-                <td className="px-3 py-2 tabular-nums text-slate-300">{money(e.base_amount)}</td>
-                <td className="px-3 py-2 tabular-nums text-teal-300">{money(e.fee_amount)}</td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-slate-500">
+                <td className="px-3 py-2 tabular-nums text-ink-2">{money(e.base_amount)}</td>
+                <td className="px-3 py-2 tabular-nums text-accent-ink">{money(e.fee_amount)}</td>
+                <td className="px-3 py-2 text-xs uppercase tracking-wide text-ink-4">
                   {e.status}
                 </td>
               </tr>
             ))}
             {!ledger?.entries?.length && (
-              <tr className="border-t border-slate-800">
-                <td colSpan={5} className="px-3 py-6 text-sm text-slate-500">
+              <tr className="border-t border-line">
+                <td colSpan={5} className="px-3 py-6 text-sm text-ink-4">
                   No take accrued yet — it appears the moment a payment is recorded.
                 </td>
               </tr>

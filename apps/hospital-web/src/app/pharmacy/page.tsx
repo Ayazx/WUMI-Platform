@@ -27,22 +27,22 @@ export default async function PharmacyPage({
   const waiting = rows.filter((r) => !r.accepted).length;
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
       <h1 className="mb-1 text-2xl font-semibold">Pharmacy inbox</h1>
-      <p className="mb-6 text-sm text-slate-400">
+      <p className="mb-6 text-sm text-ink-3">
         {waiting} waiting to be claimed · {rows.length} in the inbox
       </p>
 
       {(sp.ok || sp.err || error) && (
-        <p className="mb-6 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-sm text-slate-300">
+        <p className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2">
           {sp.err ?? error?.message ?? "Done."}
         </p>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-slate-800">
+      <div className="overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
             <tr>
               {["Patient", "Category", "Priority", "Status", ""].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -51,15 +51,15 @@ export default async function PharmacyPage({
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id} className="border-t border-slate-800">
-                <td className="px-3 py-2 font-mono text-xs text-slate-300">{r.patient_app_id}</td>
-                <td className="px-3 py-2 text-slate-200">
+              <tr key={r.id} className="border-t border-line">
+                <td className="px-3 py-2 font-mono text-xs text-ink-2">{r.patient_app_id}</td>
+                <td className="px-3 py-2 text-ink-2">
                   {r.pharmacy_display_category ?? "—"}
                 </td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-amber-400">
+                <td className="px-3 py-2 text-xs uppercase tracking-wide text-warn">
                   {r.priority}
                 </td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-slate-400">
+                <td className="px-3 py-2 text-xs uppercase tracking-wide text-ink-3">
                   {r.accepted ? "claimed" : r.status}
                 </td>
                 <td className="px-3 py-2">
@@ -67,7 +67,7 @@ export default async function PharmacyPage({
                     {!r.accepted && (
                       <form action={acceptPrescription}>
                         <input type="hidden" name="requestId" value={r.id} />
-                        <button className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold">
+                        <button className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold">
                           Accept
                         </button>
                       </form>
@@ -80,14 +80,14 @@ export default async function PharmacyPage({
                           type="password"
                           required
                           placeholder="password"
-                          className="w-28 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
+                          className="w-28 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs"
                         />
                         <input
                           name="overrideNote"
                           placeholder="override reason (if blocked)"
-                          className="w-40 rounded-lg border border-slate-700 bg-slate-950 px-2 py-1.5 text-xs"
+                          className="w-40 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs"
                         />
-                        <button className="rounded-lg border border-teal-800 px-3 py-1.5 text-xs font-semibold text-teal-300 hover:bg-teal-950">
+                        <button className="rounded-lg border border-accent/40 px-3 py-1.5 text-xs font-semibold text-accent-ink hover:bg-accent-surface">
                           Dispense
                         </button>
                       </form>
@@ -97,8 +97,8 @@ export default async function PharmacyPage({
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr className="border-t border-slate-800">
-                <td colSpan={5} className="px-3 py-6 text-sm text-slate-500">
+              <tr className="border-t border-line">
+                <td colSpan={5} className="px-3 py-6 text-sm text-ink-4">
                   No prescriptions routed to this pharmacy.
                 </td>
               </tr>

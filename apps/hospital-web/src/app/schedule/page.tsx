@@ -77,41 +77,41 @@ export default async function SchedulePage({
   const slots = ((slotData ?? []) as Slot[]).filter((s) => !s.taken);
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
 
       <h1 className="mb-1 text-2xl font-semibold">Schedule</h1>
-      <p className="mb-6 text-sm text-slate-400">
+      <p className="mb-6 text-sm text-ink-3">
         {facility?.name ?? "No facility"} · {facility?.timezone ?? "—"} ·{" "}
         {slots.length} open slot{slots.length === 1 ? "" : "s"}
       </p>
 
       <form className="mb-8 flex flex-wrap items-end gap-3" method="get">
-        <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+        <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
           Patient CNIC or card
           <input
             name="q"
             defaultValue={q}
             placeholder="CNIC 35201-1222333-4 or card token"
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+            className="rounded-lg border border-line-strong bg-raised px-3 py-2 text-sm text-ink"
           />
         </label>
-        <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+        <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
           Date
           <input
             type="date"
             name="date"
             defaultValue={date}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+            className="rounded-lg border border-line-strong bg-raised px-3 py-2 text-sm text-ink"
           />
         </label>
         {practitioners && practitioners.length > 1 && (
-          <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+          <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
             Practitioner
             <select
               name="practitioner"
               defaultValue={practitionerId}
-              className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100"
+              className="rounded-lg border border-line-strong bg-raised px-3 py-2 text-sm text-ink"
             >
               {practitioners.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -121,32 +121,32 @@ export default async function SchedulePage({
             </select>
           </label>
         )}
-        <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+        <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
           Find
         </button>
       </form>
 
       {(sp.err || lookupError || slotError) && (
-        <p className="mb-6 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           {sp.err ?? lookupError?.message ?? slotError?.message}
         </p>
       )}
 
       {q && !patient && (
-        <p className="mb-6 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           No record found for that identifier.
         </p>
       )}
 
       {patient && (
-        <section className="mb-8 rounded-xl border border-teal-800 bg-teal-950/30 p-4">
-          <p className="text-sm font-semibold text-teal-200">
+        <section className="mb-8 rounded-xl border border-accent/40 bg-accent-surface/30 p-4">
+          <p className="text-sm font-semibold text-accent-ink">
             {patient.given_name} {patient.family_name}
           </p>
-          <p className="mt-0.5 text-xs text-teal-400/80">
+          <p className="mt-0.5 text-xs text-accent-ink/80">
             {patient.app_id} · {patient.gender} · born {patient.birth_date}
           </p>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-ink-3">
             Pick an open slot below to book this patient.
           </p>
         </section>
@@ -154,7 +154,7 @@ export default async function SchedulePage({
 
       {slots.length > 0 && (
         <section className="mb-6">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
             Open slots · {slots.length}
           </h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
@@ -168,14 +168,14 @@ export default async function SchedulePage({
                   <input type="hidden" name="start" value={s.start} />
                   <input type="hidden" name="end" value={s.end} />
                   <input type="hidden" name="date" value={date} />
-                  <button className="w-full rounded-lg border border-slate-700 bg-slate-900 px-2 py-2 text-sm tabular-nums hover:border-teal-500 hover:text-teal-300">
+                  <button className="w-full rounded-lg border border-line-strong bg-raised px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
                     {label}
                   </button>
                 </form>
               ) : (
                 <span
                   key={s.start}
-                  className="cursor-not-allowed rounded-lg border border-dashed border-slate-800 px-2 py-2 text-center text-sm text-slate-600 tabular-nums"
+                  className="cursor-not-allowed rounded-lg border border-dashed border-line px-2 py-2 text-center text-sm text-ink-4 tabular-nums"
                 >
                   {label}
                 </span>
@@ -186,7 +186,7 @@ export default async function SchedulePage({
       )}
 
       {slots.length === 0 && !slotError && (
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-ink-4">
           No published availability for {date}. Clinics publish windows per weekday;
           pick a day the practitioner works.
         </p>

@@ -5,7 +5,20 @@ import AxeBuilder from "@axe-core/playwright";
  * WCAG 2.2 AA gate for the workstation routes that exist.
  * A route is added here in the same PR that ships it (WF route contract).
  */
-const routes = ["/", "/queue", "/reception"];
+const routes = [
+  "/",
+  "/queue",
+  "/reception",
+  "/schedule",
+  "/worklist",
+  "/billing",
+  "/rails",
+  "/lab",
+  "/pharmacy",
+  "/login",
+  "/login/mfa",
+  "/patients/e0000000-0000-0000-0000-0000000000d1",
+];
 
 for (const route of routes) {
   test(`a11y: ${route} has no serious or critical violations`, async ({ page }) => {

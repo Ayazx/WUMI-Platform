@@ -61,19 +61,19 @@ export default async function PatientPage({
   const meds = (formulary ?? []) as { code: string; display: string }[];
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
 
       <header className="mb-4">
         <h1 className="text-2xl font-semibold">
           {patient.given_name} {patient.family_name}
         </h1>
-        <p className="mt-1 text-sm text-slate-400">
+        <p className="mt-1 text-sm text-ink-3">
           {patient.app_id} · {patient.gender} · born {patient.birth_date}
         </p>
       </header>
 
-      <p className="mb-6 inline-block rounded-lg border border-slate-700 px-3 py-1.5 text-xs text-slate-300">
+      <p className="mb-6 inline-block rounded-lg border border-line-strong px-3 py-1.5 text-xs text-ink-2">
         consent posture: <b>{String(access.posture ?? "—")}</b> · encounters{" "}
         {access.consent_encounters ? "granted" : "not granted"} · labs{" "}
         {access.consent_labs ? "granted" : "not granted"} · prescriptions{" "}
@@ -84,8 +84,8 @@ export default async function PatientPage({
         <p
           className={
             sp.err
-              ? "mb-6 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300"
-              : "mb-6 rounded-lg border border-teal-900 bg-teal-950/40 px-3 py-2 text-sm text-teal-300"
+              ? "mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn"
+              : "mb-6 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
           }
         >
           {sp.err ?? `Saved (${sp.ok}).`}
@@ -101,52 +101,52 @@ export default async function PatientPage({
 
       {draft && (
         <div className="mt-8 grid gap-4 lg:grid-cols-2">
-          <form action={createOrder} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <form action={createOrder} className="rounded-xl border border-line bg-raised p-5">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
               Order a test
             </h2>
             <input type="hidden" name="patientId" value={id} />
             <input type="hidden" name="encounterId" value={draft.id} />
             <input type="hidden" name="system" value="http://loinc.org" />
             <div className="grid gap-3">
-              <select name="code" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <select name="code" aria-label="Diagnosis code" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
                 {[["58410-2", "CBC panel"], ["4548-4", "HbA1c"], ["2345-7", "Glucose"], ["2160-0", "Creatinine"]].map(([c, d]) => (
                   <option key={c} value={c}>{d} ({c})</option>
                 ))}
               </select>
-              <input name="display" required placeholder="Test name" defaultValue="CBC panel" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <input name="reason" placeholder="Clinical reason" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <button className="w-fit rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+              <input name="display" required placeholder="Test name" defaultValue="CBC panel" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
+              <input name="reason" placeholder="Clinical reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
+              <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
                 Send to lab
               </button>
             </div>
           </form>
-          <form action={prescribe} className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+          <form action={prescribe} className="rounded-xl border border-line bg-raised p-5">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
               Prescribe
             </h2>
             <input type="hidden" name="patientId" value={id} />
             <input type="hidden" name="encounterId" value={draft.id} />
             <div className="grid gap-3">
-              <select name="medication" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm">
+              <select name="medication" aria-label="Medication" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
                 {meds.map((m) => (
                   <option key={m.code} value={`${m.code}|${m.display}`}>{m.display}</option>
                 ))}
               </select>
               <div className="grid grid-cols-3 gap-2">
-                <select name="frequency" className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-sm">
+                <select name="frequency" aria-label="Frequency" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm">
                   {["OD", "BD", "TDS", "QID"].map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
-                <input name="durationDays" type="number" min="1" defaultValue="7" className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-sm" />
-                <input name="dispenseQuantity" type="number" min="1" defaultValue="14" className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-2 text-sm" />
+                <input name="durationDays" aria-label="Duration (days)" type="number" min="1" defaultValue="7" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm" />
+                <input name="dispenseQuantity" aria-label="Dispense quantity" type="number" min="1" defaultValue="14" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm" />
               </div>
-              <input name="instructions" placeholder="Instructions (after meals…)" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <label className="flex items-center gap-2 text-xs text-amber-400">
+              <input name="instructions" placeholder="Instructions (after meals…)" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
+              <label className="flex items-center gap-2 text-xs text-warn">
                 <input type="checkbox" name="allergyOverride" className="accent-amber-500" />
                 override allergy block
               </label>
-              <input name="allergyOverrideReason" placeholder="Override reason" className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm" />
-              <button className="w-fit rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+              <input name="allergyOverrideReason" placeholder="Override reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
+              <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
                 Prescribe
               </button>
             </div>
@@ -155,53 +155,53 @@ export default async function PatientPage({
       )}
 
       {draft && items.length > 0 && (
-        <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-5">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
+        <section className="mt-6 rounded-xl border border-line bg-raised p-5">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
             This encounter · {items.length}
           </h2>
-          <ul className="divide-y divide-slate-800">
+          <ul className="divide-y divide-line">
             {items.map((it, i) => (
               <li key={i} className="flex items-center gap-3 py-2 text-sm">
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs uppercase text-slate-400">
+                <span className="rounded bg-raised px-2 py-0.5 text-xs uppercase text-ink-3">
                   {it.entry_type?.replace("_", " ")}
                 </span>
-                <span className="text-slate-200">{it.title}</span>
-                <span className="ml-auto text-xs text-slate-500">{it.status}</span>
+                <span className="text-ink-2">{it.title}</span>
+                <span className="ml-auto text-xs text-ink-4">{it.status}</span>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+      <section className="mt-8 rounded-xl border border-line bg-raised p-5">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
           Encounter history · {visits.length}
         </h2>
-        <ul className="divide-y divide-slate-800">
+        <ul className="divide-y divide-line">
           {visits.slice(0, 8).map((v) => (
             <li key={v.id} className="py-3 text-sm">
               <div className="flex items-center gap-3">
-                <span className="rounded bg-slate-800 px-2 py-0.5 text-xs uppercase text-slate-400">
+                <span className="rounded bg-raised px-2 py-0.5 text-xs uppercase text-ink-3">
                   {v.status}
                 </span>
-                <span className="text-slate-200">{v.reason ?? "—"}</span>
-                <span className="ml-auto text-xs text-slate-500">
+                <span className="text-ink-2">{v.reason ?? "—"}</span>
+                <span className="ml-auto text-xs text-ink-4">
                   {v.period_start?.slice(0, 16).replace("T", " ")}
                 </span>
               </div>
               {v.note && (
-                <p className="mt-1 line-clamp-2 text-slate-400">{v.note}</p>
+                <p className="mt-1 line-clamp-2 text-ink-3">{v.note}</p>
               )}
             </li>
           ))}
           {visits.length === 0 && (
-            <li className="py-3 text-sm text-slate-500">No encounters yet.</li>
+            <li className="py-3 text-sm text-ink-4">No encounters yet.</li>
           )}
         </ul>
       </section>
 
-      <section className="mt-8 rounded-xl border border-slate-800 bg-slate-900 p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+      <section className="mt-8 rounded-xl border border-line bg-raised p-5">
+        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
           New encounter
         </h2>
 
@@ -210,21 +210,21 @@ export default async function PatientPage({
           <input
             name="reason"
             placeholder="Reason for visit"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
           <textarea
             name="note"
             rows={5}
             placeholder="Clinical note"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
           <textarea
             name="assessment"
             rows={3}
             placeholder="Assessment"
-            className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm"
+            className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
-          <button className="w-fit rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+          <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
             Save encounter
           </button>
         </form>
@@ -243,11 +243,11 @@ function Panel({
   nameKey: string;
 }) {
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
+    <section className="rounded-xl border border-line bg-raised p-5">
+      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
         {title} · {rows?.length ?? 0}
       </h2>
-      <ul className="space-y-1 text-sm text-slate-300">
+      <ul className="space-y-1 text-sm text-ink-2">
         {(rows ?? []).slice(0, 6).map((r, i) => (
           <li key={i}>
             {r[nameKey] ??
@@ -257,7 +257,7 @@ function Panel({
               "—"}
           </li>
         ))}
-        {!rows?.length && <li className="text-slate-500">None.</li>}
+        {!rows?.length && <li className="text-ink-4">None.</li>}
       </ul>
     </section>
   );

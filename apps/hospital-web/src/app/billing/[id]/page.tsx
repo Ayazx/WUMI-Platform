@@ -51,47 +51,47 @@ export default async function InvoicePage({
   const payable = invoice.status === "issued" || invoice.status === "partially_paid";
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="font-mono text-xs uppercase tracking-wide text-teal-400">
+          <p className="font-mono text-xs uppercase tracking-wide text-accent-ink">
             {invoice.number}
           </p>
           <h1 className="mt-1 text-2xl font-semibold">
             {money(invoice.total, invoice.currency)}{" "}
-            <span className="text-sm font-normal uppercase text-slate-400">
+            <span className="text-sm font-normal uppercase text-ink-3">
               · {invoice.status.replace("_", " ")}
             </span>
           </h1>
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-ink-3">
             paid {money(invoice.amount_paid, invoice.currency)} · outstanding{" "}
             {money(invoice.outstanding, invoice.currency)}
           </p>
         </div>
         <Link
           href={`/patients/${invoice.patient_id}`}
-          className="rounded-lg border border-slate-700 px-3 py-2 text-sm text-slate-300 hover:bg-slate-800"
+          className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
         >
           Patient record →
         </Link>
       </div>
 
       {sp.ok && (
-        <p className="mb-5 rounded-lg border border-teal-900 bg-teal-950/40 px-3 py-2 text-sm text-teal-300">
+        <p className="mb-5 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink">
           Saved.
         </p>
       )}
       {sp.err && (
-        <p className="mb-5 rounded-lg border border-amber-900 bg-amber-950/40 px-3 py-2 text-sm text-amber-300">
+        <p className="mb-5 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           {sp.err}
         </p>
       )}
 
-      <section className="mb-8 overflow-x-auto rounded-xl border border-slate-800">
+      <section className="mb-8 overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
+          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
             <tr>
               {["Description", "Qty", "Unit", "Amount"].map((h) => (
                 <th key={h} className="px-3 py-2 font-medium">{h}</th>
@@ -100,20 +100,20 @@ export default async function InvoicePage({
           </thead>
           <tbody>
             {invoice.lines.map((l) => (
-              <tr key={l.id} className="border-t border-slate-800">
-                <td className="px-3 py-2 text-slate-200">{l.description}</td>
-                <td className="px-3 py-2 tabular-nums text-slate-400">{Number(l.quantity)}</td>
-                <td className="px-3 py-2 tabular-nums text-slate-400">
+              <tr key={l.id} className="border-t border-line">
+                <td className="px-3 py-2 text-ink-2">{l.description}</td>
+                <td className="px-3 py-2 tabular-nums text-ink-3">{Number(l.quantity)}</td>
+                <td className="px-3 py-2 tabular-nums text-ink-3">
                   {money(l.unit_price, invoice.currency)}
                 </td>
-                <td className="px-3 py-2 tabular-nums text-slate-200">
+                <td className="px-3 py-2 tabular-nums text-ink-2">
                   {money(l.amount, invoice.currency)}
                 </td>
               </tr>
             ))}
             {invoice.lines.length === 0 && (
-              <tr className="border-t border-slate-800">
-                <td colSpan={4} className="px-3 py-6 text-sm text-slate-500">
+              <tr className="border-t border-line">
+                <td colSpan={4} className="px-3 py-6 text-sm text-ink-4">
                   No lines yet — add one below.
                 </td>
               </tr>
@@ -126,18 +126,18 @@ export default async function InvoicePage({
         <div className="mb-8 grid gap-4 lg:grid-cols-2">
           <form
             action={addInvoiceLine}
-            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+            className="rounded-xl border border-line bg-raised p-5"
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
               Add a line
             </h2>
             <input type="hidden" name="invoiceId" value={invoice.id} />
             <div className="grid gap-3">
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
                 Service
                 <select
                   name="serviceId"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
                 >
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -146,7 +146,7 @@ export default async function InvoicePage({
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
                 Quantity
                 <input
                   name="quantity"
@@ -154,10 +154,10 @@ export default async function InvoicePage({
                   step="0.01"
                   min="0.01"
                   defaultValue="1"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
                 />
               </label>
-              <button className="w-fit rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+              <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
                 Add line
               </button>
             </div>
@@ -165,17 +165,17 @@ export default async function InvoicePage({
 
           <form
             action={issueInvoice}
-            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+            className="rounded-xl border border-line bg-raised p-5"
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
               Issue
             </h2>
             <input type="hidden" name="invoiceId" value={invoice.id} />
-            <p className="mb-3 text-sm text-slate-400">
+            <p className="mb-3 text-sm text-ink-3">
               Issuing freezes the lines. Nothing can be added or edited afterwards — a
               mistake is fixed with a void and a fresh invoice.
             </p>
-            <button className="rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+            <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
               Issue invoice
             </button>
           </form>
@@ -186,14 +186,14 @@ export default async function InvoicePage({
         <div className="mb-8 grid gap-4 lg:grid-cols-2">
           <form
             action={recordPayment}
-            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+            className="rounded-xl border border-line bg-raised p-5"
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
               Take payment
             </h2>
             <input type="hidden" name="invoiceId" value={invoice.id} />
             <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
                 Amount
                 <input
                   name="amount"
@@ -202,55 +202,55 @@ export default async function InvoicePage({
                   min="0.01"
                   max={Number(invoice.outstanding)}
                   defaultValue={Number(invoice.outstanding)}
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
                 />
               </label>
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
                 Method
                 <select
                   name="method"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
                 >
                   {["cash", "card", "bank_transfer", "wallet", "other"].map((m) => (
                     <option key={m} value={m}>{m.replace("_", " ")}</option>
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500 sm:col-span-2">
+              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4 sm:col-span-2">
                 Reference
                 <input
                   name="reference"
                   placeholder="POS slip, transfer id…"
-                  className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
                 />
               </label>
             </div>
-            <button className="mt-3 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold">
+            <button className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
               Record payment
             </button>
           </form>
 
           <form
             action={voidInvoice}
-            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+            className="rounded-xl border border-line bg-raised p-5"
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
               Void
             </h2>
             <input type="hidden" name="invoiceId" value={invoice.id} />
-            <label className="grid gap-1 text-xs uppercase tracking-wide text-slate-500">
+            <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
               Reason
               <input
                 name="voidReason"
                 required
                 placeholder="Wrong patient"
-                className="rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100"
+                className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
               />
             </label>
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-2 text-xs text-ink-4">
               Only possible while no payment is recorded.
             </p>
-            <button className="mt-3 rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800">
+            <button className="mt-3 rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-raised">
               Void invoice
             </button>
           </form>
@@ -258,30 +258,30 @@ export default async function InvoicePage({
       )}
 
       <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
+        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
           Payments · {invoice.payments.length}
         </h2>
-        <ul className="divide-y divide-slate-800 rounded-xl border border-slate-800">
+        <ul className="divide-y divide-line rounded-xl border border-line">
           {invoice.payments.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <span className="tabular-nums text-slate-200">
+              <span className="tabular-nums text-ink-2">
                 {money(p.amount, invoice.currency)}
               </span>
-              <span className="text-xs uppercase tracking-wide text-slate-500">{p.method}</span>
-              {p.reference && <span className="text-xs text-slate-500">{p.reference}</span>}
-              <span className="ml-auto text-xs text-slate-500">
+              <span className="text-xs uppercase tracking-wide text-ink-4">{p.method}</span>
+              {p.reference && <span className="text-xs text-ink-4">{p.reference}</span>}
+              <span className="ml-auto text-xs text-ink-4">
                 {p.received_at.slice(0, 16).replace("T", " ")}
               </span>
             </li>
           ))}
           {invoice.payments.length === 0 && (
-            <li className="px-4 py-3 text-sm text-slate-500">Nothing received yet.</li>
+            <li className="px-4 py-3 text-sm text-ink-4">Nothing received yet.</li>
           )}
         </ul>
       </section>
 
       {invoice.void_reason && (
-        <p className="mt-6 text-sm text-amber-400">Voided: {invoice.void_reason}</p>
+        <p className="mt-6 text-sm text-warn">Voided: {invoice.void_reason}</p>
       )}
     </main>
   );

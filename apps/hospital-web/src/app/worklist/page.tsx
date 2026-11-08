@@ -18,10 +18,10 @@ export default async function WorklistPage() {
   ) as [string, Row[]][];
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
       <h1 className="mb-1 text-2xl font-semibold">Clinician worklist</h1>
-      <p className="mb-6 text-sm text-slate-400">
+      <p className="mb-6 text-sm text-ink-3">
         {error ? error.message : "Everything waiting on you right now."}
       </p>
 
@@ -29,10 +29,10 @@ export default async function WorklistPage() {
         {Object.entries(counts).map(([k, v]) => (
           <div
             key={k}
-            className="rounded-xl border border-slate-800 bg-slate-900 p-5"
+            className="rounded-xl border border-line bg-raised p-5"
           >
             <p className="text-3xl font-semibold tabular-nums">{v}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">
+            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">
               {k.replace(/_/g, " ")}
             </p>
           </div>
@@ -42,12 +42,12 @@ export default async function WorklistPage() {
       {lists.map(([name, rows]) =>
         rows.length ? (
           <section key={name} className="mb-8">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-slate-400">
+            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
               {name.replace(/_/g, " ")} · {rows.length}
             </h2>
-            <div className="overflow-x-auto rounded-xl border border-slate-800">
+            <div className="overflow-x-auto rounded-xl border border-line">
               <table className="w-full text-left text-sm">
-                <thead className="bg-slate-900 text-xs uppercase tracking-wide text-slate-500">
+                <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
                   <tr>
                     {Object.keys(rows[0]).map((k) => (
                       <th key={k} className="px-3 py-2 font-medium">
@@ -58,13 +58,13 @@ export default async function WorklistPage() {
                 </thead>
                 <tbody>
                   {rows.map((row, i) => (
-                    <tr key={i} className="border-t border-slate-800">
+                    <tr key={i} className="border-t border-line">
                       {Object.keys(rows[0]).map((k) => (
-                        <td key={k} className="px-3 py-2 text-slate-300">
+                        <td key={k} className="px-3 py-2 text-ink-2">
                           {k === "patient_id" && row[k] ? (
                             <a
                               href={`/patients/${row[k]}`}
-                              className="text-teal-400 underline-offset-2 hover:underline"
+                              className="text-accent-ink underline-offset-2 hover:underline"
                             >
                               open
                             </a>
