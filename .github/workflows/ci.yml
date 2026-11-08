@@ -39,6 +39,11 @@ jobs:
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+          # The build prerenders the authenticated shell, so the Supabase env
+          # must be present. These are throwaway values: this job only proves
+          # the app compiles. The e2e job builds against a real local Supabase.
+          NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-placeholder-not-a-real-key
 
   security:
     name: secret scan · dependency audit
