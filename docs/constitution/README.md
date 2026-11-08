@@ -41,7 +41,7 @@ marketing and are never used as engineering evidence.
 | `04-DESIGN/` | design constitution — inherits `wumi-health/docs/DESIGN-SYSTEM.md`, records the workstation gap |
 | `05-HEALTHCARE/` | domain model, FHIR R4 status, terminology, data integrity, clinical safety hazard log, patient identity, NADRA (blocked) |
 | `06-ARTIFICIAL-INTELLIGENCE/` | AI constitution: gateway responsibilities, draft-until-signed |
-| `07-INTEGRATIONS/` | adapter rule, WhatsApp, payments, lab, insurance, FHIR status |
+| `07-INTEGRATIONS/` | adapter rule, WhatsApp Cloud API (verified payload + BSUID), appointment orchestration, webhook standards, external healthcare systems, payments, lab, insurance |
 | `08-SECURITY-AND-PRIVACY/` | top-level policy + threat model, access control, encryption, tenant isolation, privacy, data governance, incident response |
 | `09-QUALITY-ASSURANCE/` | the five-part gate, measured and proposed thresholds, clinical blockers |
 | `10-OPERATIONS/` | observability: what exists (almost nothing), minimum bar, incidents |

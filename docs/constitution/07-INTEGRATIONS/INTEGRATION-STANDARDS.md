@@ -1,7 +1,13 @@
 # Integration Standards
 
-Doc ID: WUMI-INT-001 · v1.0 · Status: standards in force, **no adapter is
+Doc ID: WUMI-INT-001 · v1.1 · Status: standards in force, **no adapter is
 implemented**. Every integration below is specified, not claimed.
+
+**Document set.** `WHATSAPP-META-API.md` (verified webhook payload, BSUID
+identity, 20 rules) · `APPOINTMENT-ORCHESTRATION.md` (what exists vs not, flow,
+failure matrix) · `WEBHOOK-STANDARDS.md` (8-step handling order) ·
+`EXTERNAL-HEALTHCARE-SYSTEMS.md` (HIS/EHR/LIS/PACS/claims classes, import
+quality gates).
 
 ## 1. The adapter rule
 
