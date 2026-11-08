@@ -29,16 +29,16 @@ export default async function Home() {
   ]);
 
   return (
-    <main className="min-h-screen bg-slate-950 p-8 text-slate-100">
+    <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
       <header className="mb-8 flex items-start justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-teal-400">
+          <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent-ink">
             Wumi workstation
           </p>
           <h1 className="mt-1 text-2xl font-semibold">{user?.email}</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            role: <span className="text-slate-200">{claims.role ?? "—"}</span>
+          <p className="mt-1 text-sm text-ink-3">
+            role: <span className="text-ink-2">{claims.role ?? "—"}</span>
             {claims.aal && <> · session: {claims.aal}</>}
             {claims.permVersion !== undefined && <> · perms v{claims.permVersion}</>}
           </p>
@@ -51,7 +51,7 @@ export default async function Home() {
         <Card label="Appointments" value={appointments} />
       </section>
 
-      <p className="mt-8 max-w-prose text-sm text-slate-400">
+      <p className="mt-8 max-w-prose text-sm text-ink-3">
         Patients are intentionally not readable as a table for staff roles — the
         cork board, lookup and encounter screens go through the same RPCs the
         mobile app uses. Those workspaces come next.
@@ -62,9 +62,9 @@ export default async function Home() {
 
 function Card({ label, value }: { label: string; value: string | number }) {
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
+    <div className="rounded-xl border border-line bg-raised p-5">
       <p className="text-3xl font-semibold tabular-nums">{value}</p>
-      <p className="mt-1 text-xs uppercase tracking-wide text-slate-500">
+      <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">
         {label}
       </p>
     </div>
