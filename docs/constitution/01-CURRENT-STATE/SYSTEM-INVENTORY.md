@@ -19,7 +19,7 @@ tests, not exercised in this inventory), **partial**, **absent**.
 | Fact | Value | How |
 |---|---|---|
 | Migrations | 132 | `ls supabase/migrations \| wc -l` |
-| pgTAP test files / assertions | 53 / 1218 | `npx supabase test db` |
+| pgTAP test files / assertions | 52 / 1218 | `npx supabase test db` |
 | Dart tests | 999 passing, 1 skipped | `flutter test` (2026-11-05) |
 | Dart source files | 398 | `find lib -name '*.dart'` |
 | Public tables / RLS policies | 60 / 102 | `pg_tables` / `pg_policies` |

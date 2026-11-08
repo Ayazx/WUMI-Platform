@@ -1,6 +1,6 @@
 # Wumi Engineering Constitution
 
-Status: v0.3 · in force for new work · **not institutionally complete** ·
+Status: v0.4 · in force for new work · **not institutionally complete** ·
 gaps tracked in `13-ROADMAP/ARCHITECTURAL-GAPS.md`
 Owner: Founder & CEO (Muhammed Musa) · Engineering executes
 Scope: every Wumi surface — Flutter app (`WUMI-V1.01`), workstation
@@ -83,7 +83,7 @@ there is something true to put in them:
 | AI | ✅ | ❌ | ❌ | PHI-permitted provider, dataset |
 | Integrations | ✅ | ❌ | ❌ | Meta verification, partner specs |
 | Security / privacy | ✅ | partial | ✅ 8 negatives | legal determinations |
-| Quality | ✅ | partial | partial | CI, monitoring |
+| Quality | ✅ | ✅ CI in both repos | ✅ 999 flutter + 1218 pgTAP + 19 e2e | coverage gate, monitoring |
 | Operations | ✅ | ❌ | ❌ | backup rehearsal, monitoring |
 
 "Specified" means a document exists with acceptance criteria. It never implies
@@ -93,3 +93,12 @@ the criteria pass.
 
 The database owns the rules, every surface renders them, every change is audited,
 and nothing is claimed that a command cannot prove.
+
+## Version history
+
+| Version | Date | Change |
+|---|---|---|
+| v0.1 | 2026-11-07 | Foundation, architecture, database, design rules; first gap register |
+| v0.2 | 2026-11-07 | Security/privacy set, quality set, healthcare domain, AI governance, integrations, operations |
+| v0.3 | 2026-11-08 | Status table splitting specified / implemented / verified; design tokens across all 12 routes; axe gate |
+| v0.4 | 2026-11-08 | CI implemented and green in both repos (G-08/G-09 closed, ADR-0009); doc-vs-repo number corrections |

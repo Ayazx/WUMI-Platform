@@ -58,7 +58,7 @@ enforced on the **read path**, not on the storage path. Any design that assumes
 | `appointment_write_boundary_test.sql` | a patient cannot write another's appointment |
 | `fhir_schema_test.sql` | cross-actor SELECT without the bypass flag returns 0 rows |
 
-That is 8 of 53 files. Coverage is real but partial: 127 RPCs exist and the
+That is 8 of 52 files. Coverage is real but partial: 127 RPCs exist and the
 target is one negative per PHI/money RPC (G-02).
 
 ## 5. Known gaps

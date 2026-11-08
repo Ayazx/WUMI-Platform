@@ -16,8 +16,8 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | G-05 | No retention policy, no rehearsed restore | no data-class retention table; backup never restored locally | define retention per class; rehearse restore, record RTO/RPO |
 | G-06 | No patient merge / duplicate detection | absent (see PATIENT-IDENTITY §4) | design + ADR before code |
 | G-07 | No NADRA verification | absent | founder obtains sandbox + docs |
-| G-08 | No CI in either repo | no `.github/workflows` in `wumi-health` or `wumi-platform` | workflow: build, analyze, test db, playwright, secret scan |
-| G-09 | No secret scanning, no dependency audit | same | add to the same workflow |
+| ~~G-08~~ | ~~No CI in either repo~~ **CLOSED 2026-11-08** | both repos green on GitHub Actions: `wumi-health` 999 flutter tests + 52 pgTAP files/1218 assertions from `db reset`; `wumi-platform` lint + production build. Runs `42459107802`, `42463196678` | branch protection still unapplied (repo admin) — see `11-RELEASE-AND-GOVERNANCE/CI-CD.md` §4 |
+| ~~G-09~~ | ~~No secret scanning, no dependency audit~~ **CLOSED 2026-11-08** | gitleaks (full history) in both repos; `npm audit --omit=dev --audit-level=critical` = `found 0 vulnerabilities` | raise to high once a fix path exists for dev advisories |
 
 ## S2 — blocks scale or a product claim
 
@@ -117,3 +117,5 @@ Added with the security constitution set. Detail lives in
 | G-72 | No draft/signed UI distinction for generated text | S1 (blocks any clinical AI) |
 | G-73 | No cost/rate budget per facility | S2 |
 | G-74 | No de-identification, so research engine cannot use Wumi data | S2 |
+| G-75 | No enforced design-token rule | S3 — hex/Tailwind literals can re-enter routes unnoticed; a grep gate is enforceable today | CI step: fail on `slate-`/`teal-` classes and `#rrggbb` outside `globals.css` |
+| G-76 | e2e is not a required check | S2 — the Supabase+Playwright workflow needs `WUMI_SCHEMA_TOKEN` + `WUMI_SCHEMA_REPO`; until then 19 tests run nightly/manual only | create the token, then add the job to required checks |

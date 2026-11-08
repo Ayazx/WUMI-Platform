@@ -106,7 +106,7 @@ negative entry (PAY-04).
 **Status:** accepted
 **Context:** migrations were verified by "it ran".
 **Decision:** `supabase db reset` + `supabase test db` green is the only accepted
-proof for schema work. 53 files / 1218 assertions today; no decrease allowed.
+proof for schema work. 52 files / 1218 assertions today; no decrease allowed.
 **Consequences:** every new rule ships with a test asserting both the success and
 the refusal.
 **Reverse if:** never. Add more layers, never fewer.
@@ -122,6 +122,32 @@ RPC that re-checks authority and writes an audit row.
 **Consequences:** a client-side bug cannot corrupt a ledger. A missing RPC is a
 hard blocker rather than a workaround.
 **Reverse if:** never.
+
+---
+
+## ADR-0009 — CI gates only what the pipeline can prove
+
+**Status:** accepted (2026-11-08)
+**Context:** Neither repository had CI. Every quality claim in this constitution
+was therefore an assertion by the author. Two constraints shaped the design: the
+workstation's e2e suite needs the schema repo, which is private; and a required
+check that cannot pass is worse than no check, because it teaches the team to
+ignore red.
+**Decision:** three workflows. `wumi-health` runs analyze, tests, and pgTAP from a
+database rebuilt by `db reset`, plus gitleaks. `wumi-platform` runs lint, build,
+gitleaks and a critical-only runtime `npm audit` as **blocking** gates, and the
+Supabase + Playwright suite as a **non-blocking** job that fails loudly when its
+prerequisite secret is absent. Totals are never hardcoded: the pipeline enforces
+"zero failures", not "1218 assertions".
+**Rejected alternatives:** one monorepo pipeline (the repos have different
+toolchains and different owners); hardcoding expected test counts (adding a test
+would need a workflow edit); making e2e required before the token exists
+(permanently red required check); full `npm audit` (dev-only advisories with no
+fix path would block every PR).
+**Consequences:** every claim in `ACCEPTANCE-THRESHOLDS.md` now has a command
+behind it. The e2e gate is real but manual/nightly until `WUMI_SCHEMA_TOKEN`
+exists — G-76 tracks promoting it.
+**Reverse if:** the repos merge, or GitHub Actions becomes unavailable.
 
 ---
 
