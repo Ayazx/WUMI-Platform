@@ -106,3 +106,14 @@ Added with the security constitution set. Detail lives in
 | G-66 | Numeric observation values are plaintext | High | E-10 decision |
 | G-67 | No check that a result analyte belongs to the ordered panel | Medium | FK/validation on result insert |
 | G-68 | No clinical safety officer or review cadence | High | name one; quarterly hazard review |
+
+## AI gaps (G-69…G-74)
+
+| ID | Gap | Sev |
+|---|---|---|
+| G-69 | No AI gateway, prompt registry, or metering | S2 |
+| G-70 | No provider with signed PHI terms | S2 |
+| G-71 | No evaluation dataset, harness, or named reviewer | S2 |
+| G-72 | No draft/signed UI distinction for generated text | S1 (blocks any clinical AI) |
+| G-73 | No cost/rate budget per facility | S2 |
+| G-74 | No de-identification, so research engine cannot use Wumi data | S2 |

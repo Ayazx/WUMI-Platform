@@ -1,6 +1,18 @@
 # AI Constitution and Gateway
 
-Doc ID: WUMI-AI-001 · v1.0 · Status: design in force · implementation: absent.
+Doc ID: WUMI-AI-001 · v1.1 · Status: design in force · implementation: absent.
+
+**Document set.**
+
+| File | Covers |
+|---|---|
+| `AI-GATEWAY.md` | request contract, 11-step pipeline, task registry, provider abstraction |
+| `MODEL-GOVERNANCE.md` | registry fields, per-task approval, prompt versioning, roles |
+| `AI-SCRIBE.md` | audio → draft note, 10 hard requirements, consent, blockers |
+| `RESEARCH-ENGINE.md` | source tiers, citation integrity, retrieval pipeline |
+| `CLINICAL-AI.md` | the five categories, permitted capabilities and boundaries, prohibited uses |
+| `EVALUATION-FRAMEWORK.md` | datasets, metrics, hallucination probes, threshold policy |
+| `AI-SECURITY.md` | OWASP LLM mapping, 8 rules, tool allow-listing |
 
 ## The one law
 
