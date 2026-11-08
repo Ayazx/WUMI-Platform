@@ -1,7 +1,7 @@
 # Wumi Engineering Constitution
 
-Status: v0.2 · in force for new work · gaps tracked in
-`13-ROADMAP/ARCHITECTURAL-GAPS.md`
+Status: v0.3 · in force for new work · **not institutionally complete** ·
+gaps tracked in `13-ROADMAP/ARCHITECTURAL-GAPS.md`
 Owner: Founder & CEO (Muhammed Musa) · Engineering executes
 Scope: every Wumi surface — Flutter app (`WUMI-V1.01`), workstation
 (`WUMI-Platform`), website (`wumi-health-launchpad`), and the database that all
@@ -65,6 +65,29 @@ there is something true to put in them:
 - `08-SECURITY-AND-PRIVACY/THREAT-MODEL.md` — the paragraph-level model is in
   `SECURITY-CONSTITUTION.md`; a STRIDE pass per subsystem lands with each
   subsystem.
+
+## Domain status (2026-11-08)
+
+| Domain | Specified | Implemented | Verified | Blocking dependency |
+|---|---|---|---|---|
+| Foundation / engineering | ✅ | ✅ | ✅ | — |
+| Current state | ✅ | — | ✅ measured | — |
+| Architecture | ✅ | ✅ | ✅ | — |
+| Database / API | ✅ | ✅ | ✅ 1218 pgTAP | — |
+| Design | ✅ | ✅ tokens + 3 primitives | ✅ 12 routes axe | `Table`/`Field` primitives |
+| Healthcare domain | ✅ | partial | partial | G-10, G-03 |
+| FHIR R4 | ✅ | ❌ | ❌ | validator in CI |
+| Terminology | ✅ | partial | partial | licence confirmation |
+| Clinical safety | ✅ | partial | partial | named clinical owner |
+| NADRA | blocked | ❌ | ❌ | official docs + contract |
+| AI | ✅ | ❌ | ❌ | PHI-permitted provider, dataset |
+| Integrations | ✅ | ❌ | ❌ | Meta verification, partner specs |
+| Security / privacy | ✅ | partial | ✅ 8 negatives | legal determinations |
+| Quality | ✅ | partial | partial | CI, monitoring |
+| Operations | ✅ | ❌ | ❌ | backup rehearsal, monitoring |
+
+"Specified" means a document exists with acceptance criteria. It never implies
+the criteria pass.
 
 ## The one-line version
 
