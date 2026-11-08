@@ -9,7 +9,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
-| G-01 | Workstation design system incomplete | tokens + `Button`/`Banner`/`StatusBadge` shipped 2026-11-07; 12 of 13 routes still raw Tailwind literals, `/reception` dumps JSON | migrate one route per PR; replace the JSON dump |
+| G-01 | Design system: tokens and coverage done, primitives partial | tokens + 3 primitives; all routes migrated 2026-11-08; still only 3 shared primitives | add `Table`, `Field`, `MoneyCell` as routes need them |
 | G-02 | `/lab` and `/pharmacy` untested in a browser | 7 e2e tests, none for those routes | per-role storage states + 2 tests |
 | G-03 | Pharmacy cannot dispense a blocked prescription | `contraindicated_blocked` needs the per-interaction ack payload; `shortcut:` note in `pharmacy/actions.ts` | port the ack shape from the Flutter app |
 | G-04 | No receipt or invoice print | no receipts table, no print route | receipt view + print CSS, then PDF |
@@ -39,7 +39,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
 | G-20 | Performance budgets are intentions | no `Server-Timing`, no p95 measurement | instrument one RPC, then set numbers |
-| G-21 | a11y coverage partial | axe gate added 2026-11-08 for `/`, `/queue`, `/reception`; 8 routes remain | add each route with its restyle PR |
+| G-21 | a11y coverage nearly complete | axe gate on 12 routes 2026-11-08; `/billing/[id]` needs a stable id | add it with the billing PR |
 | G-22 | Deck numbers stale vs code | deck lists billing/rails as future; both ship | regenerate the two slides after the design work |
 | G-23 | Two UI stacks, one design language, no shared token artifact | mobile tokens in Dart, web has none | generate CSS vars from the Dart token file |
 | G-24 | Urdu/RTL not exercised on the workstation | mobile has localization; web is English-only | decide scope, then implement |

@@ -106,8 +106,14 @@ Closed on 2026-11-07:
   `#020617` surface, `#f1f5f9` ink, Geist body font, and every token utility is
   present in the built CSS.
 
-Still open (G-01 remainder): the other 12 routes use raw Tailwind literals;
-`/reception` still renders its lookup payload as raw JSON; no axe pass.
+Closed 2026-11-08: all 12 routes migrated to tokens (0 slate/teal literals
+remain), `/reception` renders a result card, and an axe gate covers 12 routes.
+The audit found real defects, since fixed: primary button contrast was 3.4:1
+(accent darkened to #0f766e, now 5.0:1) and five controls on the patient
+workspace had no accessible name.
+
+Still open: `/billing/[id]` has no axe test (needs a stable invoice id), and
+no clinician has run the usability protocol (`CLINICAL-TESTING.md` §4).
 
 Sequence to finish it (no new design invention required):
 

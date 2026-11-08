@@ -32,12 +32,12 @@ command that measures it.
 | Metric | Method | Baseline | Minimum | Reject below | Freq |
 |---|---|---|---|---|---|
 | Dart tests | `flutter test` | 999 pass / 1 skip | no decrease | any failure | per PR |
-| Workstation e2e | `npx playwright test` | 10 pass (7 smoke + 3 a11y) | no decrease | any failure | per PR |
+| Workstation e2e | `npx playwright test` | 19 pass (7 smoke + 12 a11y) | no decrease | any failure | per PR |
 | `npm run build` | `next build` | clean, ~6 s | clean | any type error | per PR |
 | `flutter analyze` | `flutter analyze` | clean | clean | any error | per PR |
 | `npm run lint` | `eslint` | clean | clean | any error | per PR |
 | Routes with e2e coverage | count | 4 of 11 | 1 per route shipped | new route with 0 | per PR |
-| Routes with axe pass | count | 3 of 11 (`/`, `/queue`, `/reception`) | all patient/staff-facing | 0 on a new route | per PR |
+| Routes with axe pass | count | 12 of 12 except `/billing/[id]` (needs a dynamic id) | all patient/staff-facing | 0 on a new route | per PR |
 
 ## 4. Performance
 
