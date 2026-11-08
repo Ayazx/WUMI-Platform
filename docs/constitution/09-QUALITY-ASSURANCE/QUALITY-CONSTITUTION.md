@@ -1,6 +1,17 @@
 # Quality Constitution and Acceptance Thresholds
 
-Doc ID: WUMI-QA-001 · v1.0 · Owner: QA function · Status: in force for new work.
+Doc ID: WUMI-QA-001 · v1.1 · Owner: QA function · Status: in force for new work.
+
+**Document set.**
+
+| File | Covers |
+|---|---|
+| `ACCEPTANCE-THRESHOLDS.md` | the registry: metric, method, baseline, target, reject-below, owner; plus the 10 explicit rejection criteria |
+| `TESTING-STRATEGY.md` | what each layer proves, layer ownership, the four missing layers |
+| `SECURITY-TESTING.md` | automated controls, abuse cases, the two that cannot pass yet (G-32, E-07) |
+| `PERFORMANCE-TESTING.md` | what was measured, what must be measured, device classes, rejection rules |
+| `CLINICAL-TESTING.md` | the 17 healthcare scenarios, synthetic-data rules, clinician validation protocol |
+| `03-ENGINEERING/RELIABILITY-STANDARDS.md` | failure modes per workflow, retry, idempotency, RTO/RPO, degradation |
 
 ## The gate
 
