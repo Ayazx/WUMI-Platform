@@ -85,3 +85,14 @@ Absent tables, each needing an ADR before a migration:
   diagnosis is stored as text and marked, never silently given a code.
 - **HC-10** AI may suggest a code. It may not write one into a signed record
   without clinician confirmation.
+
+## 6. Companion documents
+
+| File | Covers |
+|---|---|
+| `FHIR-R4-STANDARDS.md` | resource mapping, what "FHIR-shaped" does not mean, validation rules |
+| `TERMINOLOGY-STANDARDS.md` | ICD-10 / LOINC / RxNorm / UCUM inventory and licensing status |
+| `CLINICAL-DATA-INTEGRITY.md` | seven integrity guarantees, provenance, known weaknesses |
+| `CLINICAL-SAFETY.md` | hazard log H-01…H-10 and the safety case per high-risk path |
+| `PATIENT-IDENTITY.md` | identity, deduplication (absent), consent as part of identity |
+| `NADRA-NISHAN-INTEGRATION.md` | blocked: what must be obtained before any code |

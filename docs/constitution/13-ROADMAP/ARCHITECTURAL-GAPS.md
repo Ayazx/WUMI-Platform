@@ -88,3 +88,21 @@ Added with the security constitution set. Detail lives in
 | G-53 | No on-call or alerting | High | with OBS §3 |
 | G-54 | No incident log store | Medium | incidents table or a linked doc |
 | E-06…E-12 | Encryption weaknesses (single DEK, no AAD binding, no rotation, no KMS, plaintext envelope, local TLS, no plaintext-column gate) | High | `08-SECURITY-AND-PRIVACY/ENCRYPTION.md` §5 |
+
+## Reliability and clinical gaps (G-55…G-68)
+
+| ID | Gap | Sev | Fix |
+|---|---|---|---|
+| G-55 | No retry/backoff or reachability message on sign-in or reads | High | one retry helper + a clear "cannot reach" state |
+| G-56 | Slot conflict offers no next-free-slot recovery | Medium | inline alternative slots |
+| G-58 | Claimed-inbox refresh is manual | Low | poll or revalidate after refusal |
+| G-59 | Expired step-up forces a page reload | Medium | inline password re-prompt |
+| G-60 | No ValueSet/CodeSystem artifacts for FHIR | High | terminology packaging |
+| G-61 | No terminology version pinned per record | Medium | `code_system_version` on coded rows |
+| G-62 | No synonym/alias search across systems | Low | search index over `codes` |
+| G-63 | No clinical review process for code-set change | High | named reviewer + PR gate |
+| G-64 | Unmapped units rejected but not reported | Low | report + queue |
+| G-65 | No optimistic-lock version on `encounters` | High | `version` column + conflict UI |
+| G-66 | Numeric observation values are plaintext | High | E-10 decision |
+| G-67 | No check that a result analyte belongs to the ordered panel | Medium | FK/validation on result insert |
+| G-68 | No clinical safety officer or review cadence | High | name one; quarterly hazard review |

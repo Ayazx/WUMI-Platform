@@ -39,7 +39,7 @@ marketing and are never used as engineering evidence.
 | `02-ARCHITECTURE/` | system shape, boundaries, why three surfaces, offline-first rules (what may and may never be queued) |
 | `03-ENGINEERING/` | software standards (TS/Dart/SQL), web frontend standards, database standards, API contract standards |
 | `04-DESIGN/` | design constitution — inherits `wumi-health/docs/DESIGN-SYSTEM.md`, records the workstation gap |
-| `05-HEALTHCARE/` | domain model with real table names, patient identity, duplicate/NADRA status |
+| `05-HEALTHCARE/` | domain model, FHIR R4 status, terminology, data integrity, clinical safety hazard log, patient identity, NADRA (blocked) |
 | `06-ARTIFICIAL-INTELLIGENCE/` | AI constitution: gateway responsibilities, draft-until-signed |
 | `07-INTEGRATIONS/` | adapter rule, WhatsApp, payments, lab, insurance, FHIR status |
 | `08-SECURITY-AND-PRIVACY/` | top-level policy + threat model, access control, encryption, tenant isolation, privacy, data governance, incident response |
