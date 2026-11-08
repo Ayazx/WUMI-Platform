@@ -39,7 +39,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
 | G-20 | Performance budgets are intentions | no `Server-Timing`, no p95 measurement | instrument one RPC, then set numbers |
-| G-21 | No a11y automated check | Playwright suite has no axe pass | add `@axe-core/playwright` to each route test |
+| G-21 | a11y coverage partial | axe gate added 2026-11-08 for `/`, `/queue`, `/reception`; 8 routes remain | add each route with its restyle PR |
 | G-22 | Deck numbers stale vs code | deck lists billing/rails as future; both ship | regenerate the two slides after the design work |
 | G-23 | Two UI stacks, one design language, no shared token artifact | mobile tokens in Dart, web has none | generate CSS vars from the Dart token file |
 | G-24 | Urdu/RTL not exercised on the workstation | mobile has localization; web is English-only | decide scope, then implement |
