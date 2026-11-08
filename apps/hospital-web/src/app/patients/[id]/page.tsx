@@ -1,6 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
-import { createOrder, finalizeEncounter, prescribe, saveEncounter } from "./actions";
+import { createOrder, prescribe, saveEncounter } from "./actions";
 
 export const instant = false;
 

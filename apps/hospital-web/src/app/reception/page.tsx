@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { Nav } from "@/components/nav";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -38,8 +39,7 @@ const titleCase = (s: string | null) =>
 export default function ReceptionPage() {
   // The form is a client component: until hydration the submit handler does not
   // exist, so the button stays disabled rather than reloading the page.
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const ready = useHydrated();
 
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<Patient | null>(null);
