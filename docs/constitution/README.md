@@ -44,8 +44,8 @@ marketing and are never used as engineering evidence.
 | `07-INTEGRATIONS/` | adapter rule, WhatsApp Cloud API (verified payload + BSUID), appointment orchestration, webhook standards, external healthcare systems, payments, lab, insurance |
 | `08-SECURITY-AND-PRIVACY/` | top-level policy + threat model, access control, encryption, tenant isolation, privacy, data governance, incident response |
 | `09-QUALITY-ASSURANCE/` | the five-part gate, measured and proposed thresholds, clinical blockers |
-| `10-OPERATIONS/` | observability: what exists (almost nothing), minimum bar, incidents |
-| `11-RELEASE-AND-GOVERNANCE/` | ADR-0001…ADR-0008 and the ADR template |
+| `10-OPERATIONS/` | observability, disaster recovery + backup verification, production launch gate and kill-switch design |
+| `11-RELEASE-AND-GOVERNANCE/` | ADR-0001…0008, CI/CD pipeline, release management + change control + deprecation |
 | `12-TEST-REGISTRY/` | test layers, rule coverage by file, browser coverage, the healthcare test set we owe |
 | `13-ROADMAP/` | gap register (S1/S2/S3) and phased implementation roadmap |
 
