@@ -81,3 +81,14 @@ app (`apps/hospital-web`) is being scaffolded.
 - `/reception` lookup is clinician-only (`api_lookup_patient` needs `encounter.write`),
   so `clinic.admin` gets `not_authorized` there — verified in a browser 2026-11-07.
   That is gap G-28, not a bug to paper over.
+- **Ciphertext is now row-bound for `patient_identifiers`** (`wumi1.<tag>.` inside the
+  plaintext, enforced by `trg_patient_identifiers_bind`). `authz.decrypt_phi` strips the
+  tag, so readers are unchanged; a ciphertext copied from another patient raises
+  `ciphertext_context_mismatch`. Other `*_cipher` columns are not bound yet (G-79).
+- **`api_record_payment` now takes `p_idempotency_key`** (5th arg, default null) and the
+  4-arg signature was dropped. A replay returns `replayed: true` and writes nothing.
+- **A new public table fails `audit_trigger_gate_test`** unless it has the
+  `authz.audit_row()` trigger or is added to that test's non-PHI allow-list with a
+  written reason. Add the trigger for anything carrying a patient id.
+- **The e2e workflow is inactive by design** until `WUMI_SCHEMA_TOKEN` +
+  `WUMI_SCHEMA_REPO` exist; it reports `::notice::` and skips rather than failing.

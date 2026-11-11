@@ -55,6 +55,10 @@ Definition of done for a slice:
 
 ## Current state (update each slice)
 
+2026-11-11 — identity substrate, CI, and two integrity fixes are in. Measured:
+135 migrations · 55 pgTAP files / 1254 assertions · 63 tables · 130 `api_*`
+RPCs · 999 Dart tests · 20 Playwright tests (7 smoke + 13 axe).
+
 - Monorepo `Ayazx/WUMI-Platform`: docs, ADR-0001, master prompt, `apps/hospital-web`.
 - Workstation verified in a real browser against the local stack:
   - sign-in (server action) → TOTP → aal2, middleware gate blocks typed URLs
@@ -115,9 +119,12 @@ Two rules that change how slices are written:
 5. Rails payouts: mark entries `invoiced`/`settled` per period.
 6. Offline hardening: the queue is durable for 4 safe ops; what is missing is
    conflict detection (G-27), at-rest encryption (G-26) and a staff-facing view.
-7. CI in both repos (G-08): build, analyze, `supabase test db`, Playwright,
-   secret scan. Until it exists, "tests pass" depends on someone remembering.
-8. AI gateway: draft notes, record summary, provenance.
+7. ~~CI in both repos (G-08)~~ **done 2026-11-08** — green in both repos;
+   e2e job inactive until `WUMI_SCHEMA_TOKEN` exists (G-76).
+8. Identity verification surface (G-77): the substrate is tested, no screen calls
+   it. Then the NADRA licence work is contractual, not engineering.
+9. Remaining cipher columns (G-79), payment idempotency keys in callers (G-78).
+10. AI gateway: draft notes, record summary, provenance.
 
 ## Environment facts
 
