@@ -39,7 +39,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
 | G-20 | Performance budgets are intentions | no `Server-Timing`, no p95 measurement | instrument one RPC, then set numbers |
-| G-21 | a11y coverage nearly complete | axe gate on 12 routes 2026-11-08; `/billing/[id]` needs a stable id | add it with the billing PR |
+| ~~G-21~~ | ~~a11y coverage nearly complete~~ **CLOSED 2026-11-11** | axe gate on 13 routes incl. `/billing/[id]` against a seeded issued invoice (`b1000000-…-0001`); 14 a11y tests pass | keep adding a route in the PR that ships it |
 | G-22 | Deck numbers stale vs code | deck lists billing/rails as future; both ship | regenerate the two slides after the design work |
 | G-23 | Two UI stacks, one design language, no shared token artifact | mobile tokens in Dart, web has none | generate CSS vars from the Dart token file |
 | G-24 | Urdu/RTL not exercised on the workstation | mobile has localization; web is English-only | decide scope, then implement |

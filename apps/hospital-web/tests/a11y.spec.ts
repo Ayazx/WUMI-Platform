@@ -18,6 +18,8 @@ const routes = [
   "/login",
   "/login/mfa",
   "/patients/e0000000-0000-0000-0000-0000000000d1",
+  // Seeded issued invoice (G-21): a stable id, not a live one.
+  "/billing/b1000000-0000-0000-0000-000000000001",
 ];
 
 for (const route of routes) {

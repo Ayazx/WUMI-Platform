@@ -84,7 +84,7 @@ constitution still refuses to write, with the reason:
 | AI | ✅ | ❌ | ❌ | PHI-permitted provider, dataset |
 | Integrations | ✅ | ❌ | ❌ | Meta verification, partner specs |
 | Security / privacy | ✅ | partial | ✅ 8 negatives | legal determinations |
-| Quality | ✅ | ✅ CI in both repos | ✅ 999 flutter + 1254 pgTAP + 19 e2e | coverage gate, monitoring |
+| Quality | ✅ | ✅ CI in both repos | ✅ 999 flutter + 1254 pgTAP + 20 e2e | coverage gate, monitoring |
 | Operations | ✅ | ❌ | ❌ | backup rehearsal, monitoring |
 
 "Specified" means a document exists with acceptance criteria. It never implies
