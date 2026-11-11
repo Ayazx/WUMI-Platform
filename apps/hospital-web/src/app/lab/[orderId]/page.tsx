@@ -85,6 +85,16 @@ export default async function LabResultPage({
   ]);
 
   const rows = (components.data ?? []) as Component[];
+  const names = new Map<string, string>();
+  if (rows.length > 0) {
+    const { data: codes } = await supabase
+      .from("codes")
+      .select("code, display")
+      .in("code", rows.map((r) => r.component_code));
+    for (const c of (codes ?? []) as { code: string; display: string }[]) {
+      names.set(c.code, c.display);
+    }
+  }
   const entered = new Map(
     ((draft.data ?? []) as Draft[]).map((d) => [d.code, d]),
   );
@@ -143,8 +153,10 @@ export default async function LabResultPage({
                   return (
                     <tr key={c.component_code} className="border-t border-line">
                       <td className="px-3 py-2 text-ink-2">
-                        {c.component_code}
-                        <span className="ml-2 text-xs text-ink-4">{c.component_system}</span>
+                        {names.get(c.component_code) ?? c.component_code}
+                        <span className="ml-2 font-mono text-xs text-ink-4">
+                          {c.component_code}
+                        </span>
                       </td>
                       <td className="px-3 py-2">
                         <input
