@@ -10,8 +10,8 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
 | G-01 | Design system: tokens and coverage done, primitives partial | tokens + 3 primitives; all routes migrated 2026-11-08; still only 3 shared primitives | add `Table`, `Field`, `MoneyCell` as routes need them |
-| G-02 | `/lab` and `/pharmacy` untested in a browser | 7 e2e tests, none for those routes | per-role storage states + 2 tests |
-| G-03 | Pharmacy cannot dispense a blocked prescription | `contraindicated_blocked` needs the per-interaction ack payload; `shortcut:` note in `pharmacy/actions.ts` | port the ack shape from the Flutter app |
+| G-02 | `/lab` and `/pharmacy` untested in a browser | `/lab/[orderId]` is in the axe gate (14 routes); the claim→enter→release and claim→dispense write paths are proven by a scripted run, not by a test that fires on push | two Playwright tests on a per-role storage state, run against the seeded fixtures |
+| G-03 | Pharmacy cannot dispense a blocked prescription | **PARTIAL 2026-11-11** — a plain dispense now completes: the unit comes from `api_get_dispense_draft.prescribed_unit` (migration `…136`, pgTAP 60c), because RLS refuses a pharmacist the direct `medication_requests` read that made every dispense fail `unit_mismatch`. `contraindicated_blocked` still cannot complete — no per-interaction ack is built here | port the ack shape from the Flutter app |
 | G-04 | No receipt or invoice print | no receipts table, no print route | receipt view + print CSS, then PDF |
 | G-05 | Retention absent; **restore rehearsed locally 2026-11-11** | `scripts/rehearse_restore.sh` PASS: dump 1 s / restore 3 s / secrets re-created / counts match / ciphertexts decrypt. Findings: vault secrets are NOT in the dump, `pg_cron` is pinned to the `postgres` DB, restore noise is documented | retention table (legal); hosted PITR restore still unmeasured |
 | G-06 | No patient merge / duplicate detection | absent (see PATIENT-IDENTITY §4); blocks the cross-institution story the NADRA proposal sells | design + ADR before code |
@@ -23,7 +23,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 
 | ID | Gap | Evidence | Next step |
 |---|---|---|---|
-| G-10 | Lab result entry missing in workstation | `api_get_or_create_lab_diagnostic_report`, `api_upsert_result_observation` exist, no UI | claim → enter → sign screen |
+| ~~G-10~~ | ~~Lab result entry missing in workstation~~ **CLOSED 2026-11-11** | `/lab/[orderId]`: order detail → analyte grid from `panel_components` → save through `api_upsert_result_observation` → sign and release through `publish_report` with the step-up password. Abnormal flagging stays in the database. Verified end to end in a browser run (4 results saved, report `final`) and the route is in the axe gate | — |
 | G-11 | No rails payout/settlement | `rails_entries` accrues only; no periods | payout periods `invoiced`/`settled` + reconciliation report |
 | G-12 | No staff-facing queue surface; no conflict detection | outbox is durable for 4 safe ops (backoff, dead-letter) but nothing shows pending writes on the desk | see G-26/G-27 and `02-ARCHITECTURE/OFFLINE-FIRST-ARCHITECTURE.md` §4 |
 | G-13 | No AI gateway | absent; AI Constitution is design only | gateway skeleton + one non-clinical task (summarise a public guideline) as the proof |
@@ -47,7 +47,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | G-26 | Queued offline payloads are not encrypted at rest on the device | drift DB is plaintext; only 4 safe ops queued, but a stolen phone exposes them | SQLCipher or equivalent keyed from the device keystore |
 | G-27 | No offline conflict detection | replay is last-write-wins; two devices editing one fact silently overwrite | version column + explicit resolution UI |
 | G-28 | Reception lookup is clinician-only | `api_lookup_patient` requires `encounter.write`, so a clinic admin gets `not_authorized` on `/reception` (verified 2026-11-07) | decide: front-desk identity RPC (ADR-0005 reversal condition) or hide `/reception` for non-clinicians |
-| G-29 | Raw refusal codes rendered on some screens | `/billing`, `/billing/[id]`, `/schedule`, `/lab`, `/pharmacy` still print the code (`not_authorized`) instead of a sentence; `/queue` and `/reception` now use `lib/errors.ts` | one-line `refusal(err)` per render site during each route's restyle |
+| G-29 | Raw refusal codes rendered on some screens | `/lab/[orderId]` now uses `refusal(err)`; `/billing`, `/billing/[id]`, `/schedule`, `/lab`, `/pharmacy` still print the bare code | one-line `refusal(err)` per render site during each route's restyle |
 
 ## How this register is maintained
 
@@ -122,4 +122,6 @@ Added with the security constitution set. Detail lives in
 | G-78 | Callers do not yet send a payment idempotency key | S2 — the door is fixed, the hand still knocks twice: workstation and app must send one per payment intent | pass a `crypto.randomUUID()` per submit |
 | G-79 | 17 of 18 `*_cipher` columns are unbound | S2 — only `patient_identifiers` is row-bound; `authz.phi_binding_report()` measures the rest. Unbound rows read normally and bind on next write | extend the trigger per table, then a one-off backfill |
 | G-77 | No surface calls the verification RPCs | S3 — the substrate is tested but no workstation or app screen starts or shows a verification | reception "Verify identity" action + honest status badge |
+| G-80 | A released result from another organisation is invisible to the ordering clinician | S2 — `api_get_clinician_summary` filters results by `organization_id = active_facility OR consent`. The seeded patient is `private · labs not granted`, so a CBC the clinician ordered and the lab released never appears in Recent results. Found 2026-11-11 during a scripted demo | **policy decision first**: should an ordering provider see the result of an order they placed without a separate labs grant? Then either widen the projection to `ordered_by` or write the rule into `05-HEALTHCARE/CONSENT-MODEL.md` |
+| G-81 | A click that lands before hydration is silently dropped | S2 — a server-action form submitted before React hydrates does nothing: no error, no banner, no write. Reproduced three times while scripting the demo; users on a slow connection will hit it on every screen | a pending/disabled state that exists before hydration, or `useHydrated` gating on every action form |
 | G-76 | e2e is not a required check | S2 — the Supabase+Playwright workflow needs `WUMI_SCHEMA_TOKEN` + `WUMI_SCHEMA_REPO`; until then 19 tests run nightly/manual only | create the token, then add the job to required checks |
