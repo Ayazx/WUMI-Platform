@@ -1,7 +1,7 @@
 # System Test Matrix
 
 Doc ID: WUMI-TEST-001 · v1.0 · Measured 2026-11-07:
-`Files=53, Tests=1238` (pgTAP, PASS, 2026-11-11) · `flutter test` 999 pass / 1 skipped ·
+`Files=55, Tests=1254` (pgTAP, PASS, 2026-11-11) · `flutter test` 999 pass / 1 skipped ·
 Playwright 6 tests. Note: 53 test files exist on disk, 52 are executed by
 `supabase test db`.
 
@@ -9,7 +9,7 @@ Playwright 6 tests. Note: 53 test files exist on disk, 52 are executed by
 
 | Layer | Tool | Count | Proves |
 |---|---|---|---|
-| Schema/rule | pgTAP (`supabase/tests/*_test.sql`) | 53 files / 1238 assertions | authority, RLS, money invariants, state machines |
+| Schema/rule | pgTAP (`supabase/tests/*_test.sql`) | 55 files / 1254 assertions | authority, RLS, money invariants, state machines |
 | Domain/UI unit | `flutter test` | 999 | widget logic, providers, formatting, offline paths |
 | Surface e2e | Playwright (`apps/hospital-web/tests/smoke.spec.ts`) | 6 | a real browser completes the workflow against a production build |
 | Contract | none yet | 0 | RPC argument/response stability |

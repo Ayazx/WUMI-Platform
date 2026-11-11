@@ -70,7 +70,7 @@ demographic and scheduling envelope is not.**
 | ID | Weakness | Impact | Fix |
 |---|---|---|---|
 | E-06 | One DEK for every facility and every column | one key compromise = all tenants | per-facility envelope: DEK wrapped by a KMS key |
-| E-07 | Ciphertext is not bound to its row (no AAD) | an actor with table write can swap two patients' encrypted notes and the app will decrypt the wrong note under the right row | include `table_name,row_pk` as AAD (or HMAC the ciphertext with the row id) |
+| E-07 | **Fixed for `patient_identifiers`** (2026-11-11); the other 17 `*_cipher` columns are still unbound | a table writer could swap two patients' encrypted notes and the app decrypts the wrong note under the right row | done: `wumi1.<context-tag>.` envelope + a write-boundary trigger that refuses a foreign tag, and `decrypt_phi` strips the tag so all 58 readers are unchanged (7 pgTAP). Remaining: G-79 |
 | E-08 | No rotation procedure or key versioning | a suspected key leak has no safe remedy | `phi_dek_v2` + read-old/write-new migration |
 | E-09 | No KMS/HSM; Vault passphrase is a local secret | a host compromise yields the key | managed KMS, or Vault with an external seal |
 | E-10 | Numeric observations and demographics are plaintext | "encrypted at rest" is partial | column encryption or an encrypted-at-rest volume, decided by ADR |
@@ -78,8 +78,11 @@ demographic and scheduling envelope is not.**
 | E-12 | No automated check that a new clinical column is `*_cipher` | drift | extend the audit-coverage gate to fail on a plaintext clinical column |
 
 E-07 is subtle and important: without AAD, encryption protects against a dump
-but not against a tampering insider. It is the highest-value cryptography fix
-after key separation.
+but not against a tampering insider. The identifier table is now bound: a
+ciphertext whose tag names another patient or another identifier type is refused
+at the write boundary, whichever code path writes it. The tag is checked where a
+move can actually happen, and measured (`authz.phi_binding_report()`) so the
+remaining unbound columns are a number, not an assumption.
 
 ## 6. Rules
 

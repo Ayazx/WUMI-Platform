@@ -74,7 +74,7 @@ constitution still refuses to write, with the reason:
 | Foundation / engineering | ✅ | ✅ | ✅ | — |
 | Current state | ✅ | — | ✅ measured | — |
 | Architecture | ✅ | ✅ | ✅ | — |
-| Database / API | ✅ | ✅ | ✅ 1238 pgTAP | — |
+| Database / API | ✅ | ✅ | ✅ 1254 pgTAP | — |
 | Design | ✅ | ✅ tokens + 3 primitives | ✅ 12 routes axe | `Table`/`Field` primitives |
 | Healthcare domain | ✅ | partial | partial | G-10, G-03 |
 | FHIR R4 | ✅ | ❌ | ❌ | validator in CI |
@@ -84,7 +84,7 @@ constitution still refuses to write, with the reason:
 | AI | ✅ | ❌ | ❌ | PHI-permitted provider, dataset |
 | Integrations | ✅ | ❌ | ❌ | Meta verification, partner specs |
 | Security / privacy | ✅ | partial | ✅ 8 negatives | legal determinations |
-| Quality | ✅ | ✅ CI in both repos | ✅ 999 flutter + 1238 pgTAP + 19 e2e | coverage gate, monitoring |
+| Quality | ✅ | ✅ CI in both repos | ✅ 999 flutter + 1254 pgTAP + 19 e2e | coverage gate, monitoring |
 | Operations | ✅ | ❌ | ❌ | backup rehearsal, monitoring |
 
 "Specified" means a document exists with acceptance criteria. It never implies
@@ -103,4 +103,5 @@ and nothing is claimed that a command cannot prove.
 | v0.2 | 2026-11-07 | Security/privacy set, quality set, healthcare domain, AI governance, integrations, operations |
 | v0.3 | 2026-11-08 | Status table splitting specified / implemented / verified; design tokens across all 12 routes; axe gate |
 | v0.4 | 2026-11-08 | CI implemented and green in both repos (G-08/G-09 closed, ADR-0009); doc-vs-repo number corrections |
+| v0.6 | 2026-11-11 | G-32 closed, E-07 bound for identifiers |
 | v0.5 | 2026-11-11 | NADRA proposal reviewed against evidence; identity substrate built and tested (ADR-0010/0011); provider disabled by default |

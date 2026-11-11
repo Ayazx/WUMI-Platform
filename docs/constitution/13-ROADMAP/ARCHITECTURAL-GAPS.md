@@ -64,7 +64,7 @@ Added with the security constitution set. Detail lives in
 |---|---|---|---|
 | G-30 | No platform-wide rate limiting (only 3 search RPCs + break-glass) | High | edge/gateway limit, 429 verified under load |
 | G-31 | No automated PHI-in-logs check | High | log linter or a redaction test on the logger |
-| G-32 | No idempotency key on `api_record_payment` | Medium | key + pgTAP duplicate replay |
+| ~~G-32~~ | ~~No idempotency key on `api_record_payment`~~ **CLOSED 2026-11-11** | `payments.idempotency_key` unique per org; replay returns the original result with no second row, balance move or rails take; reused key with different amount raises `idempotency_key_reused`. 9 pgTAP assertions | callers must start sending a key (G-78) |
 | G-33 | No time-bound role (locum, agency staff) | High | membership `expires_at` |
 | G-34 | No periodic access-review artefact | Medium | quarterly report, signed off |
 | G-35 | Rate limiting is per-feature, not platform-wide | High | same as G-30 |
@@ -87,7 +87,8 @@ Added with the security constitution set. Detail lives in
 | G-52 | No kill switch to freeze writes per facility | High | admin flag checked in write RPCs |
 | G-53 | No on-call or alerting | High | with OBS §3 |
 | G-54 | No incident log store | Medium | incidents table or a linked doc |
-| E-06…E-12 | Encryption weaknesses (single DEK, no AAD binding, no rotation, no KMS, plaintext envelope, local TLS, no plaintext-column gate) | High | `08-SECURITY-AND-PRIVACY/ENCRYPTION.md` §5 |
+| E-06…E-12 | Encryption weaknesses (single DEK, no rotation, no KMS, plaintext envelope, local TLS, no plaintext-column gate) | High | `08-SECURITY-AND-PRIVACY/ENCRYPTION.md` §5 |
+| E-07 | Ciphertext row binding: **closed for `patient_identifiers`** | bound envelope (`wumi1.<tag>.`), write-boundary trigger refuses a ciphertext whose tag names another patient/type, `decrypt_phi` strips the tag so all 58 readers are unchanged; 7 pgTAP assertions incl. the swap attempt | extend to the other 17 `*_cipher` columns (G-79) |
 
 ## Reliability and clinical gaps (G-55…G-68)
 
@@ -118,5 +119,7 @@ Added with the security constitution set. Detail lives in
 | G-73 | No cost/rate budget per facility | S2 |
 | G-74 | No de-identification, so research engine cannot use Wumi data | S2 |
 | G-75 | No enforced design-token rule | S3 — hex/Tailwind literals can re-enter routes unnoticed; a grep gate is enforceable today | CI step: fail on `slate-`/`teal-` classes and `#rrggbb` outside `globals.css` |
+| G-78 | Callers do not yet send a payment idempotency key | S2 — the door is fixed, the hand still knocks twice: workstation and app must send one per payment intent | pass a `crypto.randomUUID()` per submit |
+| G-79 | 17 of 18 `*_cipher` columns are unbound | S2 — only `patient_identifiers` is row-bound; `authz.phi_binding_report()` measures the rest. Unbound rows read normally and bind on next write | extend the trigger per table, then a one-off backfill |
 | G-77 | No surface calls the verification RPCs | S3 — the substrate is tested but no workstation or app screen starts or shows a verification | reception "Verify identity" action + honest status badge |
 | G-76 | e2e is not a required check | S2 — the Supabase+Playwright workflow needs `WUMI_SCHEMA_TOKEN` + `WUMI_SCHEMA_REPO`; until then 19 tests run nightly/manual only | create the token, then add the job to required checks |

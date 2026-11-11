@@ -7,7 +7,7 @@ the only place clinical, identity, and money rules are allowed to be true
 ## 1. Measured baseline (2026-11-07)
 
 132 migrations · 60 public tables · 102 RLS policies · 127 `api_*` RPCs ·
-12 `authz` tables · 53 pgTAP files / 1238 assertions, all green.
+12 `authz` tables · 55 pgTAP files / 1254 assertions, all green.
 
 ## 2. Schemas
 
