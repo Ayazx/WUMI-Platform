@@ -106,7 +106,7 @@ negative entry (PAY-04).
 **Status:** accepted
 **Context:** migrations were verified by "it ran".
 **Decision:** `supabase db reset` + `supabase test db` green is the only accepted
-proof for schema work. 52 files / 1218 assertions today; no decrease allowed.
+proof for schema work. 53 files / 1238 assertions today; no decrease allowed.
 **Consequences:** every new rule ships with a test asserting both the success and
 the refusal.
 **Reverse if:** never. Add more layers, never fewer.
@@ -148,6 +148,58 @@ fix path would block every PR).
 behind it. The e2e gate is real but manual/nightly until `WUMI_SCHEMA_TOKEN`
 exists — G-76 tracks promoting it.
 **Reverse if:** the repos merge, or GitHub Actions becomes unavailable.
+
+---
+
+## ADR-0010 — Patient identity is provider-independent
+
+**Status:** accepted (2026-11-08)
+**Context:** The NADRA/Nishan proposal makes a national identity provider the
+gateway to patient onboarding and, in its strongest form, the basis of the patient
+record. That is a single point of failure across three axes: availability (a
+provider outage must not stop a clinic), licence (a contract can lapse or be
+refused), and correctness (a provider can be wrong, and a wrong overwrite of a
+name is unrecoverable). It is also unnecessary: the record already has a stable
+internal key.
+**Decision:** `patients.id` (uuid) is the only patient key. National identifiers
+are rows in `patient_identifiers`, encrypted, blind-indexed for search, carrying a
+verification *state* derived from an append-only `identity_verifications` event
+log. A provider is a row in `identity_providers`, disabled by default, callable
+only through an adapter. A verification outcome writes the event and the
+identifier's state — never a demographic or clinical field. Registration never
+depends on a provider being reachable or licensed.
+**Rejected alternatives:** CNIC as primary key (renumbering and correction become
+migrations); a provider-issued identifier as the record id (lock-in); a boolean
+`is_verified` column (no history, no attribution, no cost, no expiry).
+**Consequences:** Wumi can add or drop a provider without touching the patient
+model; "verified" is always explainable by an event; a provider assertion that
+disagrees with the record is a reconciliation task, not a silent write.
+**Reverse if:** never. This is the property that keeps a national contract from
+becoming an architectural dependency.
+
+---
+
+## ADR-0011 — The integration adapter is a module, not a service
+
+**Status:** accepted (2026-11-08)
+**Context:** The proposal specifies a "National Identity & Interoperability
+Layer" with a service registry, per-provider adapters and a FastAPI component.
+Wumi runs Postgres + Next.js + Flutter; there is no Python service and no
+operational capacity to run one for an outbound HTTP call.
+**Decision:** one adapter module beside the existing server surface, holding the
+provider credential (Vault), selecting a service row, mapping the response, and
+calling `api_record_identity_verification` as `service_role`. State, permissions,
+idempotency and audit live in Postgres. Adding a provider means adding a registry
+row and one mapping function, not a deployment.
+**Rejected alternatives:** a microservice per provider (six places to fix one auth
+change); adapter logic in the Flutter app (credential in a client — forbidden by
+S-08); `pg_net` from the database (secrets and TLS handling inside SQL).
+**Consequences:** one place to audit, one place to disable, one place to rate-limit.
+The boundary is a database contract (`identity_verifications`), so a future
+provider, or a future separate service, can replace the module without touching
+the patient model.
+**Reverse if:** more than three providers with genuinely different transports, or
+a provider requiring mTLS and IP allow-listing that the app runtime cannot hold.
 
 ---
 

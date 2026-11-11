@@ -16,7 +16,7 @@ are hosted on GitHub, so the platform choice was not open).
 | Job | Steps | Evidence 2026-11-08 |
 | --- | --- | --- |
 | `analyze · test` | `flutter pub get` → `flutter analyze` → `flutter test` | 999 tests, 1 skipped, `All tests passed!` (7m14s) |
-| `migrations · pgTAP` | `supabase start` → `supabase db reset` → `supabase test db` | `Files=52, Tests=1218, Result: PASS` (2m25s) |
+| `migrations · pgTAP` | `supabase start` → `supabase db reset` → `supabase test db` | `Files=52, Tests=1218, Result: PASS` (2m25s; 53/1238 after the identity substrate, 2026-11-11) |
 | `secret scan` | `gitleaks-action@v2`, full history (`fetch-depth: 0`) | pass (10s) |
 
 ### `wumi-platform` — workstation

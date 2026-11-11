@@ -18,14 +18,14 @@ tests, not exercised in this inventory), **partial**, **absent**.
 
 | Fact | Value | How |
 |---|---|---|
-| Migrations | 132 | `ls supabase/migrations \| wc -l` |
-| pgTAP test files / assertions | 52 / 1218 | `npx supabase test db` |
+| Migrations | 133 | `ls supabase/migrations \| wc -l` |
+| pgTAP test files / assertions | 53 / 1238 | `npx supabase test db` (2026-11-11, from a clean `db reset`) |
 | Dart tests | 999 passing, 1 skipped | `flutter test` (2026-11-05) |
 | Dart source files | 398 | `find lib -name '*.dart'` |
-| Public tables / RLS policies | 60 / 102 | `pg_tables` / `pg_policies` |
-| `api_*` RPCs | 127 | `pg_proc` |
+| Public tables / RLS policies | 63 / 103 | `pg_tables` / `pg_policies` |
+| `api_*` RPCs | 130 | `pg_proc` |
 | `authz` tables | 12 | `information_schema.tables` |
-| Workstation e2e tests | 7 | `npx playwright test` |
+| Workstation e2e tests | 19 (7 smoke + 12 axe) | `npx playwright test` |
 
 ## What actually works end-to-end (verified in a browser or emulator)
 

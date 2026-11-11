@@ -19,7 +19,7 @@ command that measures it.
 
 | Metric | Method | Baseline | Minimum to merge | Reject below | Freq |
 |---|---|---|---|---|---|
-| pgTAP assertions | `npx supabase test db` | 1218 | no decrease | any failure | per PR |
+| pgTAP assertions | `npx supabase test db` | 1238 | no decrease | any failure | per PR (CI) |
 | pgTAP files executed | same (`Files=52`) | 52 | no decrease | any failure | per PR |
 | pgTAP wallclock | same | 9 s | < 120 s | > 300 s | per PR |
 | Migration replay | `supabase db reset` then test db | green | green | any failure | per PR |

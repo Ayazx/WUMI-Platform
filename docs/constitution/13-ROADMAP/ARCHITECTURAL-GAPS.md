@@ -14,9 +14,9 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | G-03 | Pharmacy cannot dispense a blocked prescription | `contraindicated_blocked` needs the per-interaction ack payload; `shortcut:` note in `pharmacy/actions.ts` | port the ack shape from the Flutter app |
 | G-04 | No receipt or invoice print | no receipts table, no print route | receipt view + print CSS, then PDF |
 | G-05 | No retention policy, no rehearsed restore | no data-class retention table; backup never restored locally | define retention per class; rehearse restore, record RTO/RPO |
-| G-06 | No patient merge / duplicate detection | absent (see PATIENT-IDENTITY §4) | design + ADR before code |
-| G-07 | No NADRA verification | absent | founder obtains sandbox + docs |
-| ~~G-08~~ | ~~No CI in either repo~~ **CLOSED 2026-11-08** | both repos green on GitHub Actions: `wumi-health` 999 flutter tests + 52 pgTAP files/1218 assertions from `db reset`; `wumi-platform` lint + production build. Runs `42459107802`, `42463196678` | branch protection still unapplied (repo admin) — see `11-RELEASE-AND-GOVERNANCE/CI-CD.md` §4 |
+| G-06 | No patient merge / duplicate detection | absent (see PATIENT-IDENTITY §4); blocks the cross-institution story the NADRA proposal sells | design + ADR before code |
+| G-07 | NADRA verification: **substrate built, provider blocked** | `identity_verifications` + 3 RPCs + provider registry (2026-11-11, 20 pgTAP); `nadra_nishan` ships `disabled` and refuses with `verification_unavailable` | licence + sandbox + N-3 sub-tenancy answer; see `07-INTEGRATIONS/NADRA-PROPOSAL-ASSESSMENT.md` §3 |
+| ~~G-08~~ | ~~No CI in either repo~~ **CLOSED 2026-11-08** | both repos green on GitHub Actions: `wumi-health` 999 flutter tests + pgTAP from `db reset` (52/1218 at the time; 53/1238 after 2026-11-11); `wumi-platform` lint + production build. Runs `42459107802`, `42463196678` | branch protection still unapplied (repo admin) — see `11-RELEASE-AND-GOVERNANCE/CI-CD.md` §4 |
 | ~~G-09~~ | ~~No secret scanning, no dependency audit~~ **CLOSED 2026-11-08** | gitleaks (full history) in both repos; `npm audit --omit=dev --audit-level=critical` = `found 0 vulnerabilities` | raise to high once a fix path exists for dev advisories |
 
 ## S2 — blocks scale or a product claim
@@ -118,4 +118,5 @@ Added with the security constitution set. Detail lives in
 | G-73 | No cost/rate budget per facility | S2 |
 | G-74 | No de-identification, so research engine cannot use Wumi data | S2 |
 | G-75 | No enforced design-token rule | S3 — hex/Tailwind literals can re-enter routes unnoticed; a grep gate is enforceable today | CI step: fail on `slate-`/`teal-` classes and `#rrggbb` outside `globals.css` |
+| G-77 | No surface calls the verification RPCs | S3 — the substrate is tested but no workstation or app screen starts or shows a verification | reception "Verify identity" action + honest status badge |
 | G-76 | e2e is not a required check | S2 — the Supabase+Playwright workflow needs `WUMI_SCHEMA_TOKEN` + `WUMI_SCHEMA_REPO`; until then 19 tests run nightly/manual only | create the token, then add the job to required checks |

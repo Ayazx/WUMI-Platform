@@ -1,6 +1,6 @@
 # Implementation Roadmap
 
-Doc ID: WUMI-RM-002 · v1.0 · Ordered by what unblocks a paying facility, not by
+Doc ID: WUMI-RM-002 · v1.1 · Ordered by what unblocks a paying facility, not by
 what is interesting. Gap ids refer to `ARCHITECTURAL-GAPS.md`.
 
 ## Phase 0 — Make the claim true (2 slices)
@@ -67,7 +67,12 @@ matters to a demo until this is fixed.
 ## Phase 6 — Interoperability and integrations
 
 14. **G-14 FHIR export** (Patient, Encounter, Observation) validated in CI.
-15. **G-07 NADRA** — after founder obtains sandbox and official docs.
+15. **G-07 NADRA** — substrate done 2026-11-11 (`identity_verifications`, three
+    RPCs, provider registry disabled by default, 20 pgTAP assertions). The
+    remaining work is contractual, not engineering: licence, sandbox, and the
+    sub-tenancy answer (assessment N-3). Do not build an HTTP adapter before the
+    service set is confirmed — the proposal's catalogue was not corroborated.
+    Next engineering step after that is G-77 (a surface that calls the RPCs).
 16. **G-15 WhatsApp** — after Meta business verification; appointment
     confirmation only after the scheduling RPC succeeds (WA-03).
 17. **G-16/G-17 claims and inventory** — ADR first.

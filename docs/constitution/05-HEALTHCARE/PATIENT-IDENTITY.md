@@ -1,6 +1,6 @@
 # Patient Identity
 
-Doc ID: WUMI-HC-002 · v1.0 · Status: partially implemented. Every claim below
+Doc ID: WUMI-HC-002 · v1.1 · Status: partially implemented. Every claim below
 names its evidence or says `absent`.
 
 ## 1. What identity means in Wumi
@@ -23,6 +23,9 @@ establishes identity.**
 | Relationships (guardian, dependent) | `patient_relationships` |
 | Break-glass with written reason | `break_glass_grants`, `api_break_glass_access` |
 | Access history visible to the patient | `api_get_my_access_history` |
+| Identifier verification state | `patient_identifiers.verification_status` + `verified_at` (2026-11-11) |
+| Verification event log, idempotent and org-attributed | `identity_verifications` + `api_start/record/list_identity_verification` |
+| Provider registry, disabled by default | `identity_providers`, `identity_services` |
 
 ## 3. Rules
 
@@ -45,6 +48,21 @@ establishes identity.**
 - **ID-07** Merging two patient records is **absent**. Until it exists, a
   suspected duplicate is reported and handled manually. A naive merge is worse
   than a duplicate.
+- **ID-08** Identity verification is an **event**, never a flag: the current state
+  of an identifier is derived from its latest event, and every event is auditable.
+- **ID-09** No external provider is on the critical path of registration. With the
+  provider disabled or unreachable, registration completes and the identifier stays
+  `unverified`. `unavailable` is not `failed`, and neither is `verified`.
+- **ID-10** A verification outcome may update the identifier's state and nothing
+  else. It never writes a name, date of birth, or any clinical field. A provider
+  assertion that disagrees with the record is surfaced for a human, not applied.
+- **ID-11** Verification is never queued for offline replay. Each attempt is a
+  billed external call bound to a consent event; the offline state is `pending`.
+- **ID-12** The patient record's identifier is the internal uuid. No sequential
+  national-provider-shaped key is minted — a second identifier is a second thing to
+  reconcile and an enumerable one.
+- **ID-13** Verification is attributed to the requesting facility and its cost is
+  recorded, so identity work is never invisible spending.
 
 ## 4. Duplicate detection (absent — G-06)
 
@@ -61,20 +79,20 @@ Not implemented. The design constraint for when it is:
 5. False-positive prevention: differing national identifiers block a merge
    outright; a reviewer must resolve the conflict explicitly.
 
-## 5. NADRA Nishan (absent — G-07)
+## 5. National providers (substrate built; no provider licensed — G-07)
 
-No integration exists and none is claimed. Before any code:
+Wumi's identity model is provider-independent by construction (ADR-0010). A
+national provider is one possible **verifier**, never the owner of the patient
+record. What exists today is the seam: identifier state, a verification event
+log, a provider/service registry, and three RPCs that enforce the rules above.
+The provider row `nadra_nishan` ships `disabled`, and calling it returns
+`verification_unavailable` — which is the correct behaviour, not a placeholder.
 
-- confirm the official product, contract, and sandbox access,
-- confirm the auth scheme, signing, and payload shape from official documentation
-  only,
-- confirm consent wording and data-minimisation requirements,
-- define the adapter boundary (S-08, API integration rules),
-- define failure and manual-fallback behaviour: an unavailable NADRA must not
-  block registration; it degrades to `unverified`.
-
-Nothing about NADRA endpoints, scopes, or pricing may be written into this
-constitution from memory. Those are `[PENDING: official documentation]`.
+Facts, blocking prerequisites and the failure map live in
+`05-HEALTHCARE/NADRA-NISHAN-INTEGRATION.md`; the architectural review of the
+integration proposal lives in `07-INTEGRATIONS/NADRA-PROPOSAL-ASSESSMENT.md`.
+Nothing about provider endpoints, scopes or pricing enters this document from
+memory.
 
 ## 6. Consent as part of identity
 

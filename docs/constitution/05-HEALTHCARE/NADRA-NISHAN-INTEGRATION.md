@@ -1,81 +1,121 @@
 # NADRA Nishan Integration
 
-Doc ID: WUMI-HC-007 · v1.0 · Status: **blocked on external access. Nothing is
-implemented and nothing is claimed.**
+Doc ID: WUMI-HC-007 · v2.0 · Status: **provider unlicensed; substrate built and
+tested. No live call is possible and none is claimed.**
+Companion: `07-INTEGRATIONS/NADRA-PROPOSAL-ASSESSMENT.md` (the review that
+produced this document). Rule of thumb for this file: every line is either
+**verified** with a source, **built** with a test, or marked `[UNVERIFIED]`.
 
-## 1. Verification attempt and result
+## 1. What is now known (verified 2026-11-08)
 
-| Attempt | Result |
+| Fact | Source |
 |---|---|
-| `webfetch https://www.nadra.gov.pk/nishan/` (2026-11-08) | HTTP 403 — no public documentation retrievable from this environment |
-| Web search for official Nishan developer docs (2026-11-08) | unavailable (search provider returned HTTP 402) |
+| Nishan is an **API gateway** with four services: Desktop Bio Verification, Desktop Bio + Data, Contactless Bio, Contactless Bio + Data | official Nishan portal, archived 2023-10-03 |
+| Licence requires CNIC holder + registered business + NTN/FTN; documents: company profile, business case, SECP registration, undertaking, agreement, CNIC/NICOP scan | same |
+| Published 2023 fee schedule: Rs 15,000 registration, Rs 10,000/yr per service, Rs 5/verification (XML) or Rs 7 (with data), plus tax | same — `[UNVERIFIED as current]` |
+| Sandbox host `bioverisyssandbox.nadra.gov.pk`; licence decision 10–15 days | same |
+| **Verisys is an OTP-consent web portal** for CNIC/NICOP/POC — not a silent server API | `nadra.gov.pk/verification` |
+| BIOSYS matches fingerprint **and photograph**; MBVS adds facial recognition and IRIS; BVS is API-based **batch** biometric | same |
+| Verification-service users are subject to 2FA; agreements now include information-security protocols | same |
+| NDEL = "secure, standardized API platform for … data sharing across organizations"; Digital ID = verifiable credentials, ID vault, SSO, consent-based sharing | `nadra.gov.pk/digitalIdentity` |
+| Wire shape (third-party SDK mirroring the tech-stack page): per-tenant subdomain, `GET /authenticate`, `POST /bioverisys/verify`, `/bioverisyskyc/verify`, `/bioverisyscl/verify`, `/bioverisysclkyc/verify`; body `{citizenNo, fingerprint, fingerIndex}`; response `{code, message, transactionId, fingerList, personalData}` | `github.com/IamFaizanKhalid/nishan-go` — **grade C, unaudited** |
+| Numeric codes: 100 ok · 111 fingerprint mismatch · 112 CNIC invalid · 113 service down · 114 CNIC not verified · 117 finger index unavailable · 155/156 test-env limits · 171 balance insufficient · 181–186 key/token/authorisation | same |
 
-Therefore: **no endpoint, auth scheme, payload, scope, price, SLA, or sandbox
-exists in this document.** Any such detail written from memory would be
-fabricated, and a fabricated identity API is worse than none.
+**Not verified anywhere:** MBVS product variants, NPVS, PakID TID exchange, QR
+verification API, PakID Enterprise, NDEL participation terms, SLA, current
+pricing, healthcare as an approved purpose, sub-tenancy.
 
-## 2. What must be obtained before a line of code
+Two environment facts, recorded because they constrain who can do the next step:
+`nadra.gov.pk` returns **403** here, and `nishan.nadra.gov.pk` answers
+*"service not available in your region"*. The portal is geo-fenced. The
+onboarding work must be done from Pakistan.
 
-1. The exact product name and contract: is it "Nishan" verification, a CNIC
-   verification API, or a different service? Confirm with NADRA / the reseller.
-2. Official API documentation (PDF or portal) with version and date.
-3. Authentication method: API key, mTLS, OAuth, signed request, IP allow-list.
-4. Request/response schemas, including every error code.
-5. Consent wording NADRA requires from the data subject.
-6. Sandbox credentials and a test CNIC set.
-7. Commercial terms: price per verification, quota, SLA, support channel.
-8. Data-retention and audit obligations imposed on the integrator.
-9. Legal basis for processing under Pakistani law (`PRIVACY.md` §3 is also
-   pending).
+## 2. What is built in Wumi (verified by test)
 
-## 3. Adapter contract (design, independent of provider specifics)
+Migration `20261111000133_identity_verification.sql` + `tests/identity_verification_test.sql`
+(20 assertions, green):
+
+| Piece | State |
+|---|---|
+| `patient_identifiers.verification_status` (`unverified`/`pending`/`verified`/`failed`/`expired`) + `verified_at` | built |
+| `identity_providers` registry, `identity_services` registry | built; `mock` enabled, `nadra_nishan` **disabled** |
+| `identity_verifications` event log: org-attributed, idempotent per `(organization_id, request_id)`, unique `(provider_code, provider_transaction_id)`, `cost_minor`, `consent_id`, `failure_class` | built, audited by the standard row trigger |
+| `api_start_identity_verification` | built — permission, provider-enabled, identifier-present, consent rules, idempotent replay, never downgrades `verified` |
+| `api_record_identity_verification` | built — **adapter only** (JWT role `service_role`), terminal-state protection, `unavailable` leaves identifier state untouched |
+| `api_list_identity_verifications` | built — permission-checked, writes a `READ` audit row the patient can see |
+| `consents.purpose` (`records.share` \| `identity.verify`) | built — one consent engine, not a second store |
+| Adapter implementation (HTTP client, credential, retry, circuit breaker) | **not built** — blocked on §3 |
+
+## 3. Blocking prerequisites (unchanged, now itemised)
+
+1. Licence and eligible service set confirmed in writing (§1 has the checklist).
+2. Sandbox credentials + a fixed test-CNIC set with deterministic outcomes.
+3. Current commercial terms (per call or per success; quota; support).
+4. Written confirmation that Wumi may verify patients of its customer facilities
+   (assessment **N-3**).
+5. Required consent wording, and whether a Wumi-recorded consent satisfies it.
+6. Retention/restriction rules on returned `personalData`.
+7. Legal review of NADRA Ordinance 2000 §4(j)/28–30 and PECA 2016 obligations for
+   an intermediary (`[PENDING LEGAL]`).
+
+Until 1–4 exist, the `nadra_nishan` provider row stays `disabled` and
+`api_start_identity_verification` refuses it with `verification_unavailable`.
+That refusal is the honest state of the integration.
+
+## 4. Adapter contract (design fixed; transport is the only open part)
 
 ```
-UI (registration) → api_* → adapter → provider
-                              ├── own credential (S-08)
-                              ├── request built from a canonical DTO
-                              ├── response mapped to {status, verified_at, method, evidence_ref}
-                              ├── ledger row (provider, request_id, outcome, latency, cost)
-                              └── retry only on retryable classes, never on a "not found"
+client ── api_start_identity_verification ──► identity_verifications (pending)
+                                                      │
+                        adapter (server-side, secret in Vault)
+                          ├─ select service row; refuse if disabled
+                          ├─ POST provider operation with the provider credential
+                          ├─ map response → {status, failure_code, failure_class,
+                          │                  transaction_id, cost_minor}
+                          └─ api_record_identity_verification(event, outcome)
+                                                      │
+                                                      ▼
+                              identifier state + audit row (trigger)
 ```
 
-Domain effect: `patient_identifiers.verification_status` +
-`verification_history` (both absent today). A failed or unavailable provider
-must degrade to `unverified`, never block registration (IN-07).
+Non-negotiables:
 
-## 4. Rules already decided
-
-- **NADRA-01** An unverified identity is never displayed as verified (ID-06).
-- **NADRA-02** No biometric data is stored by Wumi; only the provider's verdict
-  and a reference are stored.
-- **NADRA-03** The provider's own credential is used; never a human user's
-  session.
-- **NADRA-04** Every verification attempt is audited, including failures.
-- **NADRA-05** The adapter can be disabled by configuration; registration still
+- **NADRA-01** unverified is never displayed as verified (ID-06).
+- **NADRA-02** no raw biometrics stored by Wumi; only the verdict and a reference.
+  The adapter must not log request bodies.
+- **NADRA-03** the provider's own credential; never a human user's session.
+- **NADRA-04** every attempt is audited, including failures and outages.
+- **NADRA-05** the adapter can be disabled by configuration; registration still
   works.
+- **NADRA-06** a biometric method requires a recorded `identity.verify` consent; a
+  citizen's own OTP or a human decision is its own evidence.
+- **NADRA-07** verification is **never** queued offline. It is a billed external
+  call with a consent event attached; the offline state is `pending`, not a replay.
+- **NADRA-08** an outcome writes only the verification event and the identifier's
+  state — never a name, date of birth, or any clinical field (ADR-0010).
+- **NADRA-09** every attempt is attributed to the requesting facility, and
+  `cost_minor` is recorded, so a busy desk cannot spend invisibly.
 
-## 5. What is missing in Wumi today
+## 5. Failure mapping (from the grade-C code table — confirm before production)
 
-| Item | State |
-|---|---|
-| `patient_identifiers.verification_status` | absent |
-| verification history table | absent |
-| adapter skeleton | absent |
-| consent wording for identity verification | absent |
-| manual review queue for mismatches | absent |
-| fallback path when the provider is down | policy written (NADRA-05), not implemented |
+| Provider code | Class | Wumi state | User sees |
+|---|---|---|---|
+| 100 | success | `verified` | "Identity verified" |
+| 111, 114 | permanent | `failed` | "The details did not match the national record" |
+| 112, 117, 151–153 | permanent (input) | `failed` | "Check the CNIC / finger used and try again" |
+| 113, 500, timeout | retryable | `unavailable` | "Could not reach the verification service — record saved as unverified" |
+| 155, 156 | test-env | `failed` | development only |
+| 171 | retryable (billing) | `unavailable` | "Verification service unavailable" + operational alert |
+| 181–186 | permanent (config) | `unavailable` | never shown to the patient; alerts engineering |
 
-## 6. Implications of the block
+`[UNVERIFIED]` — the table is derived from a third-party SDK, not from NADRA.
+It becomes authoritative only when §3.2 is satisfied.
 
-- Registration works today on a typed CNIC with no verification. That is
-  acceptable for a pilot and unacceptable for a claim of verified identity.
-- No marketing material may imply identity verification.
-- The gap register entry G-07 stays open until §2 is satisfied.
+## 6. Acceptance (not met — blocked on §3)
 
-## 7. Acceptance (not met, blocked)
-
-1. §2 items 1–9 obtained and recorded with source and date.
-2. Adapter built, tested against the sandbox, and disabled-by-default.
-3. Verification status visible and honest in every UI that shows identity.
-4. Failure path exercised: provider down → registration still completes as
-   `unverified`.
+1. §3 items 1–7 recorded with source and date.
+2. Adapter built, exercised against the sandbox, disabled by default.
+3. Verification status honest in every UI that shows identity.
+4. Failure path exercised: provider down → registration completes as `unverified`.
+5. Cost per attempt visible to the facility admin.
+6. No request body containing a biometric ever reaches a log (test, not review).
