@@ -34,6 +34,10 @@ reuse the same session and the same authority checks.
   | `contraindicated_blocked` | safety check failed | banner + override path |
   | `conflict` | state changed under the caller | re-read and retry |
   | `already_claimed` | inbox item taken | refresh list |
+  | `idempotency_key_reused` | same key, different amount | banner + support |
+  | `verification_unavailable` | no licensed/enabled provider | "saved as unverified" |
+  | `consent_required` / `consent_invalid` | identity check without valid consent | banner + consent path |
+  | `ciphertext_context_mismatch` | ciphertext belongs to another row | security alert, no retry |
 
 - **API-04** An RPC that mutates money or clinical state writes exactly one
   audit row, with actor, action, entity, entity id, and reason where an override
@@ -43,6 +47,15 @@ reuse the same session and the same authority checks.
 - **API-06** Pagination is server-side and bounded (DB-22, R-16).
 - **API-07** No RPC returns a cipher column (DB-16), a full CNIC, or another
   patient's identifiers.
+- **API-09** Any RPC that creates money or a billed external call accepts an
+  `idempotency_key` and treats a replay as success. Implemented for
+  `api_record_payment` (unique per organization; a reused key with different
+  arguments raises `idempotency_key_reused`), proven by
+  `tests/payment_idempotency_test.sql`. Callers must send one — G-78.
+- **API-10** An external-call RPC has two halves: the request RPC (permission,
+  consent, idempotency, `pending`) and the outcome RPC (adapter only, terminal
+  states immutable). `api_start_identity_verification` /
+  `api_record_identity_verification` are the reference implementation.
 - **API-08** Time fields are ISO-8601 UTC strings. Money fields are integer
   paisa. Counts are integers, never strings.
 

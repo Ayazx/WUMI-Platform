@@ -24,7 +24,8 @@ episode_of_care       (groups encounters across time)
 
 | Entity | Table | Invariant |
 |---|---|---|
-| Patient | `patients` | Identity is CNIC-anchored where available; name is never a key |
+| Patient | `patients` | Identity is CNIC-anchored where available; name is never a key; the uuid is the only key (ADR-0010) |
+| Identity verification | `identity_verifications` | An event, not a flag: provider, service, outcome, cost, consent, requesting facility |
 | Identifier | `patient_identifiers` | One active national id per patient; history retained |
 | Encounter | `encounters` | Belongs to one patient, one facility, one practitioner; narrative is ciphertext |
 | Diagnosis on encounter | `encounter_diagnoses` | Coded (ICD-10) where possible; free text allowed but marked |
