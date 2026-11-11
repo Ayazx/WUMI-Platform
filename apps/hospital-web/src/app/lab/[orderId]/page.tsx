@@ -191,9 +191,19 @@ export default async function LabResultPage({
             Releasing publishes the report to the patient and the ordering clinician.
             Abnormal values are flagged by the database, not by this screen.
           </p>
-          <button className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-semibold">
-            Sign and release
-          </button>
+          <div className="flex items-center gap-2">
+            <input
+              name="stepupPassword"
+              type="password"
+              required
+              placeholder="your password"
+              aria-label="Password to sign the report"
+              className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
+            />
+            <button className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-semibold">
+              Sign and release
+            </button>
+          </div>
         </form>
       )}
     </main>

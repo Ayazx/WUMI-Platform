@@ -38,7 +38,7 @@ export default async function LabPage({
 
       {(sp.ok || sp.err || error) && (
         <p className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2">
-          {sp.err ?? error?.message ?? "Order claimed."}
+          {sp.err ?? error?.message ?? (sp.ok === "released" ? "Report released." : "Order claimed.")}
         </p>
       )}
 

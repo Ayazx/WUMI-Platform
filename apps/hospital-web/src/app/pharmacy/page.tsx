@@ -21,8 +21,20 @@ export default async function PharmacyPage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("api_get_pharmacy_inbox", {});
+  const [{ data, error }, { data: mine }] = await Promise.all([
+    supabase.rpc("api_get_pharmacy_inbox", {}),
+    // The inbox withholds the drug name until a script is claimed (D6-28/D6-39), and a pharmacist
+    // must not dispense blind — so claimed rows get their name from the my-work list, which is
+    // exactly the surface that may show it.
+    supabase.rpc("api_get_pharmacy_prescriptions", {}),
+  ]);
 
+  const names = new Map(
+    ((mine ?? []) as { id: string; medication_code_display: string | null }[]).map((m) => [
+      m.id,
+      m.medication_code_display,
+    ]),
+  );
   const rows = (data ?? []) as Row[];
   const waiting = rows.filter((r) => !r.accepted).length;
 
@@ -54,7 +66,10 @@ export default async function PharmacyPage({
               <tr key={r.id} className="border-t border-line">
                 <td className="px-3 py-2 font-mono text-xs text-ink-2">{r.patient_app_id}</td>
                 <td className="px-3 py-2 text-ink-2">
-                  {r.pharmacy_display_category ?? "—"}
+                  {r.accepted ? (names.get(r.id) ?? r.pharmacy_display_category ?? "—") : "—"}
+                  <span className="ml-2 text-xs text-ink-4">
+                    {r.pharmacy_display_category ?? ""}
+                  </span>
                 </td>
                 <td className="px-3 py-2 text-xs uppercase tracking-wide text-warn">
                   {r.priority}

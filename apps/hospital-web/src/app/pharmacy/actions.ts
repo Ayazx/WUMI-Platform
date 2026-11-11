@@ -28,19 +28,18 @@ export async function dispensePrescription(formData: FormData) {
   const { data: draft } = await supabase.rpc("api_get_dispense_draft", {
     p_medication_request_id: requestId,
   });
-  const d = (draft ?? {}) as { dispense_quantity?: number; dispense_unit?: string | null };
+  const d = (draft ?? {}) as {
+    dispense_quantity?: number;
+    dispense_unit?: string | null;
+    prescribed_unit?: string | null;
+  };
   const quantity = Number(formData.get("quantity") ?? 0) || Number(d.dispense_quantity ?? 0) || null;
 
-  // The unit must match the prescription exactly (the RPC rejects `unit_mismatch`),
-  // and the draft only carries it when one was set at prescribing time.
-  const { data: request } = await supabase
-    .from("medication_requests")
-    .select("dose_unit, dispense_unit")
-    .eq("id", requestId)
-    .maybeSingle();
-  const row = (request ?? {}) as { dose_unit?: string | null; dispense_unit?: string | null };
+  // The unit must match the prescription exactly (the RPC rejects `unit_mismatch`). It comes from the
+  // draft, never from a direct read of medication_requests: RLS grants a pharmacist no SELECT there,
+  // so that read returned NULL and every dispense died on the unit gate.
   const unit =
-    String(formData.get("quantityUnit") ?? "") || d.dispense_unit || row.dispense_unit || row.dose_unit || null;
+    String(formData.get("quantityUnit") ?? "") || d.dispense_unit || d.prescribed_unit || null;
 
   const { error } = await supabase.rpc("api_dispense_medication", {
     p_medication_request_id: requestId,

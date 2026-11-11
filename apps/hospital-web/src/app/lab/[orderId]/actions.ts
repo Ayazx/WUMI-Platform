@@ -21,7 +21,7 @@ export async function saveResults(formData: FormData) {
       p_diagnostic_report_id: reportId,
       p_code_system: system,
       p_code: code,
-      p_code_display: display,
+      p_code_display: display || null,
       p_value_type: "quantity",
       p_value_quantity: Number(value),
       p_unit: unit || null,
@@ -49,7 +49,7 @@ export async function releaseReport(formData: FormData) {
 
   const { error } = await supabase.rpc("publish_report", {
     p_diagnostic_report_id: reportId,
-    p_note: null,
+    p_stepup_password: String(formData.get("stepupPassword") ?? ""),
   });
   if (error) {
     redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
