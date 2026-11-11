@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
 import { acceptOrder } from "./actions";
@@ -65,6 +66,14 @@ export default async function LabPage({
                   {o.accepted ? "claimed" : o.status}
                 </td>
                 <td className="px-3 py-2">
+                  {o.accepted && (
+                    <Link
+                      href={`/lab/${o.id}`}
+                      className="rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-semibold"
+                    >
+                      Enter results
+                    </Link>
+                  )}
                   {!o.accepted && (
                     <form action={acceptOrder}>
                       <input type="hidden" name="orderId" value={o.id} />

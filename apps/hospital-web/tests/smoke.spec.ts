@@ -4,6 +4,14 @@ import { expect, test } from "@playwright/test";
 const PATIENT_ID = "e0000000-0000-0000-0000-0000000000d1";
 const CNIC = "35201-1222333-4";
 
+// Availability is seeded Mon-Fri from "today", so a fixed date is a time bomb:
+// this was 2026-11-09 and stopped finding slots three days later.
+const NEXT_WEEKDAY = (() => {
+  const d = new Date();
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10);
+})();
+
 test("queue renders the day board", async ({ page }) => {
   await page.goto("/queue");
   await expect(page.getByRole("heading", { name: "Front desk queue" })).toBeVisible();
@@ -11,14 +19,14 @@ test("queue renders the day board", async ({ page }) => {
 });
 
 test("schedule offers bookable slots", async ({ page }) => {
-  await page.goto("/schedule?date=2026-11-09");
+  await page.goto(`/schedule?date=${NEXT_WEEKDAY}`);
   await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
   await expect(page.getByRole("heading", { name: /Open slots/ })).toBeVisible();
   await expect(page.getByText(/^\d{2}:\d{2}–\d{2}:\d{2}$/).first()).toBeVisible();
 });
 
 test("schedule resolves a patient by CNIC", async ({ page }) => {
-  await page.goto(`/schedule?date=2026-11-09&q=${encodeURIComponent(CNIC)}`);
+  await page.goto(`/schedule?date=${NEXT_WEEKDAY}&q=${encodeURIComponent(CNIC)}`);
   await expect(page.getByText("Dev Patient")).toBeVisible();
 });
 
