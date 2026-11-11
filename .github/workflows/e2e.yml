@@ -27,16 +27,24 @@ jobs:
     env:
       SCHEMA_REPO: ${{ vars.WUMI_SCHEMA_REPO }}
     steps:
+      # An inactive gate must be visibly inactive, not nightly-red: a job that
+      # always fails teaches the team to ignore red (ADR-0009). Skips with a
+      # notice until the secret exists; G-76 tracks activation.
       - name: Guard (schema token present)
+        id: guard
         run: |
-          if [ -z "${{ secrets.WUMI_SCHEMA_TOKEN }}" ]; then
-            echo "::error::WUMI_SCHEMA_TOKEN is not configured; the e2e gate cannot run."
-            exit 1
+          if [ -z "${{ secrets.WUMI_SCHEMA_TOKEN }}" ] || [ -z "${{ vars.WUMI_SCHEMA_REPO }}" ]; then
+            echo "::notice::e2e gate INACTIVE - WUMI_SCHEMA_TOKEN / WUMI_SCHEMA_REPO not set (G-76). Nothing was tested."
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
+        if: steps.guard.outputs.run == 'true'
 
       - name: Checkout schema repo
+        if: steps.guard.outputs.run == 'true'
         uses: actions/checkout@v4
         with:
           repository: ${{ vars.WUMI_SCHEMA_REPO }}
@@ -44,10 +52,12 @@ jobs:
           path: schema
 
       - uses: supabase/setup-cli@v1
+        if: steps.guard.outputs.run == 'true'
         with:
           version: 3.0.0
 
       - name: Start database and apply migrations + seed
+        if: steps.guard.outputs.run == 'true'
         working-directory: schema
         run: |
           supabase start
@@ -55,6 +65,7 @@ jobs:
           supabase test db
 
       - name: Export local keys
+        if: steps.guard.outputs.run == 'true'
         working-directory: schema
         run: |
           supabase status -o env > /tmp/sb.env
@@ -62,33 +73,39 @@ jobs:
           echo "NEXT_PUBLIC_SUPABASE_ANON_KEY=$(grep -E '^ANON_KEY=' /tmp/sb.env | cut -d= -f2- | tr -d '\"')" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
+        if: steps.guard.outputs.run == 'true'
         with:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/hospital-web/package-lock.json
 
       - name: Install app
+        if: steps.guard.outputs.run == 'true'
         working-directory: apps/hospital-web
         run: npm ci
 
       - name: Build
+        if: steps.guard.outputs.run == 'true'
         working-directory: apps/hospital-web
         run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
 
       - name: Install browsers
+        if: steps.guard.outputs.run == 'true'
         working-directory: apps/hospital-web
         run: npx playwright install --with-deps chromium
 
       - name: Run e2e + a11y
+        if: steps.guard.outputs.run == 'true'
         working-directory: apps/hospital-web
         run: npx playwright test
 
       - name: Upload traces on failure
-        if: failure()
+        if: failure() && steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-traces
           path: apps/hospital-web/test-results
           retention-days: 7
+          if-no-files-found: ignore
