@@ -251,12 +251,33 @@ function Panel({
       </h2>
       <ul className="space-y-1 text-sm text-ink-2">
         {(rows ?? []).slice(0, 8).map((r, i) => (
-          <li key={i}>
-            {r[nameKey] ??
-              r.code_display ??
-              r.medication_code_display ??
-              r.display ??
-              "—"}
+          <li key={i} className="flex items-baseline gap-2">
+            <span>
+              {r[nameKey] ??
+                r.code_display ??
+                r.medication_code_display ??
+                r.display ??
+                "—"}
+            </span>
+            {/* A result without its number is a filename. The flag is the database's own
+                interpretation, computed on write against the reference range. */}
+            {(r.value_quantity != null || r.value_string) && (
+              <span className="text-xs tabular-nums text-ink-3">
+                {r.value_quantity ?? r.value_string}
+                {r.value_unit ? ` ${r.value_unit}` : ""}
+              </span>
+            )}
+            {r.interpretation && (
+              <span
+                className={`rounded px-1 text-[10px] font-semibold uppercase ${
+                  ["L", "H", "LL", "HH", "A"].includes(String(r.interpretation))
+                    ? "bg-danger-surface text-danger"
+                    : "text-ink-4"
+                }`}
+              >
+                {r.interpretation}
+              </span>
+            )}
           </li>
         ))}
         {/* Never truncate silently: a list that hides four medications reads as a complete list. */}

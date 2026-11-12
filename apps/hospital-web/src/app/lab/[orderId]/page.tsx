@@ -27,6 +27,14 @@ type Component = {
   display_order: number;
 };
 
+type Range = {
+  loinc_code: string;
+  unit: string | null;
+  sex: string | null;
+  normal_low: number | null;
+  normal_high: number | null;
+};
+
 type Draft = {
   code: string;
   code_display: string | null;
@@ -86,6 +94,24 @@ export default async function LabResultPage({
   ]);
 
   const rows = (components.data ?? []) as Component[];
+
+  // Reference ranges come from the seeded catalog, which is explicitly a
+  // LAB-CONFIRMABLE PREFILL and NOT authoritative (DF-48). Showing it is the point: a tech entering
+  // a haemoglobin must see what normal looks like. Sending it with the value is what lets the
+  // database flag the result, which it can only do when it has a range to compare against.
+  const { data: rangeRows } = rows.length
+    ? await supabase
+        .from("analyte_reference_catalog")
+        .select("loinc_code, unit, sex, normal_low, normal_high")
+        .in("loinc_code", rows.map((r) => r.component_code))
+    : { data: [] as Range[] };
+  const catalog = (rangeRows ?? []) as Range[];
+  const rangeFor = (code: string) =>
+    catalog.find((r) => r.loinc_code === code && r.sex === order.patient_sex) ??
+    catalog.find((r) => r.loinc_code === code && r.sex === "both") ??
+    catalog.find((r) => r.loinc_code === code) ??
+    null;
+
   const names = new Map<string, string>();
   if (rows.length > 0) {
     const { data: codes } = await supabase
@@ -147,6 +173,7 @@ export default async function LabResultPage({
                   <th className="px-3 py-2 font-medium">Analyte</th>
                   <th className="px-3 py-2 font-medium">Value</th>
                   <th className="px-3 py-2 font-medium">Unit</th>
+                  <th className="px-3 py-2 font-medium">Reference</th>
                   <th className="px-3 py-2 font-medium">Flag</th>
                 </tr>
               </thead>
@@ -154,6 +181,7 @@ export default async function LabResultPage({
                 {rows.map((c) => {
                   const prior = entered.get(c.component_code);
                   const unit = prior?.unit ?? c.default_unit ?? "";
+                  const range = rangeFor(c.component_code);
                   return (
                     <tr key={c.component_code} className="border-t border-line">
                       <td className="px-3 py-2 text-ink-2">
@@ -165,13 +193,24 @@ export default async function LabResultPage({
                       <td className="px-3 py-2">
                         <input
                           aria-label={`Value for ${c.component_code}`}
-                          name={`v:|${c.component_system}|${c.component_code}||${unit}`}
+                          // The range rides in the field name so the action can send it with the
+                          // value: one form, one round trip, no second lookup that could disagree.
+                          // The display name rides in the key too: without it the observation is
+                          // stored nameless, and the clinician reads a blank line with a number.
+                          name={`v:|${c.component_system}|${c.component_code}|${encodeURIComponent(
+                            names.get(c.component_code) ?? c.component_code,
+                          )}|${unit}|${range?.normal_low ?? ""}|${range?.normal_high ?? ""}`}
                           defaultValue={prior?.value_quantity ?? ""}
                           inputMode="decimal"
                           className="w-28 rounded-lg border border-line bg-surface px-2 py-1 text-sm"
                         />
                       </td>
                       <td className="px-3 py-2 text-xs text-ink-3">{unit || "—"}</td>
+                      <td className="px-3 py-2 text-xs tabular-nums text-ink-3">
+                        {range
+                          ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
+                          : "—"}
+                      </td>
                       <td className="px-3 py-2 text-xs uppercase tracking-wide">
                         {prior?.interpretation ?? ""}
                       </td>

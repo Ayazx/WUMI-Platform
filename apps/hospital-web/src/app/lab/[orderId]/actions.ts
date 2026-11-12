@@ -15,16 +15,21 @@ export async function saveResults(formData: FormData) {
     if (!key.startsWith("v:")) continue;
     const value = String(raw).trim();
     if (value === "") continue;
-    const [, system, code, display, unit] = key.split("|");
+    const [, system, code, display, unit, low, high] = key.split("|");
     rows.push({
       p_service_request_id: orderId,
       p_diagnostic_report_id: reportId,
       p_code_system: system,
       p_code: code,
-      p_code_display: display || null,
+      p_code_display: display ? decodeURIComponent(display) : null,
       p_value_type: "quantity",
       p_value_quantity: Number(value),
       p_unit: unit || null,
+      // Without a range the database cannot flag an abnormal value, so an unremarkable-looking
+      // 9.1 g/dL would be stored as unremarkable. The page carries the prefilled range in the key.
+      p_range_low: low ? Number(low) : null,
+      p_range_high: high ? Number(high) : null,
+      p_range_unit: low || high ? unit || null : null,
     });
   }
 

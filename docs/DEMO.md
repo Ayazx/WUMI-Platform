@@ -46,7 +46,7 @@ through the same `api_*` RPC the Flutter app uses.
 | 3 | Queue | `clinic.admin@` | **Arrive** a booked appointment | Status flips to `arrived`; the Overview "in the waiting room" tile follows |
 | 4 | Clinician | `doctor@` | Open the patient → **Order a test**, **Prescribe** | Both appear under "This encounter" |
 | 5 | Lab | `lab.tech@` | Claim the order → enter the 4 analytes → **Sign and release** (re-enter your password) | The report goes `final`; the order goes `completed` |
-| 6 | Clinician | `doctor@` | Reload the patient | The result appears under **Recent results** — G-80: the provider who ordered it reads it without a separate labs grant |
+| 6 | Clinician | `doctor@` | Reload the patient | The result appears under **Recent results** with its values and flags — G-80: the provider who ordered it reads it, and its numbers, without a separate labs grant |
 | 7 | Pharmacy | `pharmacist@` | Claim the script → if a safety panel appears, pick a reason per finding → **Dispense** (password) | Row leaves the inbox; the dispense is recorded with its acknowledgement |
 | 8 | Queue → Billing | `clinic.admin@` | **Bill** the arrived appointment, then on Billing record a payment and open **Receipt** | The receipt prints, and says *Statement* until something is paid |
 
@@ -59,6 +59,11 @@ that out loud is better than a demo that stalls looking for a button.
 
 Say: "every number on these screens is a database read under row-level security;
 the workstation and the phone app share one schema."
+
+Two details worth pointing at, because they are the product rather than the UI:
+
+- **The abnormal flag is computed by the database on write** (`observations.interpretation`), against a reference range that the lab screen prefills from `analyte_reference_catalog`. That catalog is labelled *LAB-CONFIRMABLE PREFILL, NON-AUTHORITATIVE* (DF-48) — say that if asked, because it is true and because a lab must confirm ranges before clinical use.
+- **The pharmacist cannot see a drug name until the script is claimed**, and a gating interaction must be acknowledged per finding, with a coded reason, or the server refuses the dispense.
 
 Do not say the product is usable, accessible or fast. Those are unproven:
 there are zero usability sessions, accessibility is automated axe only, and no
