@@ -74,9 +74,11 @@ test("a clinician orders, the lab results and releases, the result is final", as
   await lab.getByRole("button", { name: "Sign and release" }).click();
   await expect(lab.getByRole("status")).toContainText("Report released.");
 
-  // The release is visible where it matters: the ordering clinician's chart.
+  // The release is visible where it matters: the ordering clinician's RECENT RESULTS. This is the
+  // G-80 rule — the provider who placed the order reads its result without a separate labs grant.
   await doctor.goto(`${BASE}/patients/${PATIENT}`);
-  await expect(doctor.getByText(label)).toBeVisible();
+  const results = doctor.locator("section", { hasText: "Recent results" });
+  await expect(results.getByText(label)).toBeVisible();
 });
 
 test("a pharmacist claims a prescription and dispenses it", async ({ browser }) => {
