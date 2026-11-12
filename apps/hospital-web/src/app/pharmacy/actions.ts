@@ -41,6 +41,16 @@ export async function dispensePrescription(formData: FormData) {
   const unit =
     String(formData.get("quantityUnit") ?? "") || d.dispense_unit || d.prescribed_unit || null;
 
+  // Every gating finding carries its own coded reason, keyed to the exact finding_id the server
+  // recomputes under its lock. A reason recorded for finding A must never satisfy finding B (H8),
+  // which is why this is a per-finding map and not one global "override" boolean.
+  const ack: Array<{ finding_id: string; coded_reason: string }> = [];
+  for (const [key, value] of formData.entries()) {
+    if (!key.startsWith("ack:")) continue;
+    const coded = String(value).trim();
+    if (coded) ack.push({ finding_id: key.slice(4), coded_reason: coded });
+  }
+
   const { error } = await supabase.rpc("api_dispense_medication", {
     p_medication_request_id: requestId,
     p_quantity_value: quantity,
@@ -48,15 +58,9 @@ export async function dispensePrescription(formData: FormData) {
     p_idempotency_key: `${requestId}:${quantity ?? "draft"}`,
     // Dispensing is a controlled act: the RPC demands a fresh password, not just a session.
     p_stepup_password: String(formData.get("stepupPassword") ?? "") || null,
-    // A blocked interaction can only proceed with a recorded clinical reason.
-    // shortcut: the full interaction-ack payload the Flutter app builds (per-interaction
-    // ids) is not reconstructed here, so a `contraindicated_blocked` prescription cannot
-    // be dispensed from the workstation yet — port api_check_medication_safety's ack shape
-    // before pharmacies work from this screen alone.
+    // The note is optional and never satisfies the gate on its own (D6-44).
     p_interaction_override_note: String(formData.get("overrideNote") ?? "") || null,
-    p_interaction_ack: formData.get("overrideNote")
-      ? { acknowledged: true, note: String(formData.get("overrideNote")) }
-      : null,
+    p_interaction_ack: ack.length > 0 ? ack : null,
   });
   if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
 

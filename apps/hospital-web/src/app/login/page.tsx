@@ -1,12 +1,14 @@
 "use client";
 
 import { useActionState } from "react";
+import { useHydrated } from "@/lib/use-hydrated";
 import { signIn, type SignInState } from "./actions";
 
 const initial: SignInState = { error: null };
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(signIn, initial);
+  const hydrated = useHydrated();
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-surface px-6">
@@ -61,7 +63,7 @@ export default function LoginPage() {
 
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || !hydrated}
           className="w-full rounded-lg bg-accent px-3 py-2.5 text-sm font-semibold text-white transition hover:bg-accent-hover disabled:opacity-50"
         >
           {pending ? "Signing in…" : "Sign in"}

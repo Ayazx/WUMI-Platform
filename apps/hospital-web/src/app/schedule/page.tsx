@@ -1,5 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { bookAppointment } from "./actions";
 
 export const instant = false;
@@ -121,9 +122,9 @@ export default async function SchedulePage({
             </select>
           </label>
         )}
-        <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+        <SubmitButton className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
           Find
-        </button>
+        </SubmitButton>
       </form>
 
       {(sp.err || lookupError || slotError) && (
@@ -168,9 +169,9 @@ export default async function SchedulePage({
                   <input type="hidden" name="start" value={s.start} />
                   <input type="hidden" name="end" value={s.end} />
                   <input type="hidden" name="date" value={date} />
-                  <button className="w-full rounded-lg border border-line-strong bg-raised px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
+                  <SubmitButton className="w-full rounded-lg border border-line-strong bg-raised px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
                     {label}
-                  </button>
+                  </SubmitButton>
                 </form>
               ) : (
                 <span

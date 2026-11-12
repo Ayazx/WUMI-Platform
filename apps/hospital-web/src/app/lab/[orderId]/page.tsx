@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { releaseReport, saveResults } from "./actions";
 
@@ -116,7 +117,10 @@ export default async function LabResultPage({
       </p>
 
       {(sp.err || sp.ok) && (
-        <p className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2">
+        <p
+          role="status"
+          className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
+        >
           {sp.err ? refusal(sp.err) : `Saved ${sp.ok} result(s).`}
         </p>
       )}
@@ -177,9 +181,9 @@ export default async function LabResultPage({
               </tbody>
             </table>
           </div>
-          <button className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+          <SubmitButton className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
             Save results
-          </button>
+          </SubmitButton>
         </form>
       )}
 
@@ -200,9 +204,9 @@ export default async function LabResultPage({
               aria-label="Password to sign the report"
               className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
             />
-            <button className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-semibold">
+            <SubmitButton className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-semibold">
               Sign and release
-            </button>
+            </SubmitButton>
           </div>
         </form>
       )}

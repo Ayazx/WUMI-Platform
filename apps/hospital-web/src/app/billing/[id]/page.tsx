@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { addInvoiceLine, issueInvoice, recordPayment, voidInvoice } from "../actions";
 
 export const instant = false;
@@ -157,9 +158,9 @@ export default async function InvoicePage({
                   className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
                 />
               </label>
-              <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+              <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
                 Add line
-              </button>
+              </SubmitButton>
             </div>
           </form>
 
@@ -175,9 +176,9 @@ export default async function InvoicePage({
               Issuing freezes the lines. Nothing can be added or edited afterwards — a
               mistake is fixed with a void and a fresh invoice.
             </p>
-            <button className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+            <SubmitButton className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
               Issue invoice
-            </button>
+            </SubmitButton>
           </form>
         </div>
       )}
@@ -225,9 +226,9 @@ export default async function InvoicePage({
                 />
               </label>
             </div>
-            <button className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+            <SubmitButton className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
               Record payment
-            </button>
+            </SubmitButton>
           </form>
 
           <form
@@ -250,9 +251,9 @@ export default async function InvoicePage({
             <p className="mt-2 text-xs text-ink-4">
               Only possible while no payment is recorded.
             </p>
-            <button className="mt-3 rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-raised">
+            <SubmitButton className="mt-3 rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-raised">
               Void invoice
-            </button>
+            </SubmitButton>
           </form>
         </div>
       )}

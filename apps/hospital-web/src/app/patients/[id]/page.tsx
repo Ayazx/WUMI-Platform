@@ -1,5 +1,6 @@
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { createOrder, prescribe, saveEncounter } from "./actions";
 
 export const instant = false;
@@ -82,6 +83,7 @@ export default async function PatientPage({
 
       {(sp.ok || sp.err) && (
         <p
+          role="status"
           className={
             sp.err
               ? "mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn"
@@ -116,9 +118,9 @@ export default async function PatientPage({
               </select>
               <input name="display" required placeholder="Test name" defaultValue="CBC panel" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
               <input name="reason" placeholder="Clinical reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-              <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+              <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
                 Send to lab
-              </button>
+              </SubmitButton>
             </div>
           </form>
           <form action={prescribe} className="rounded-xl border border-line bg-raised p-5">
@@ -146,9 +148,9 @@ export default async function PatientPage({
                 override allergy block
               </label>
               <input name="allergyOverrideReason" placeholder="Override reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-              <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+              <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
                 Prescribe
-              </button>
+              </SubmitButton>
             </div>
           </form>
         </div>
@@ -224,9 +226,9 @@ export default async function PatientPage({
             placeholder="Assessment"
             className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
-          <button className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
+          <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
             Save encounter
-          </button>
+          </SubmitButton>
         </form>
       </section>
     </main>

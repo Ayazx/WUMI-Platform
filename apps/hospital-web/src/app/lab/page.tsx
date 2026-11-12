@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptOrder } from "./actions";
 
 export const instant = false;
@@ -37,7 +38,10 @@ export default async function LabPage({
       </p>
 
       {(sp.ok || sp.err || error) && (
-        <p className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2">
+        <p
+          role="status"
+          className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
+        >
           {sp.err ?? error?.message ?? (sp.ok === "released" ? "Report released." : "Order claimed.")}
         </p>
       )}
@@ -77,9 +81,9 @@ export default async function LabPage({
                   {!o.accepted && (
                     <form action={acceptOrder}>
                       <input type="hidden" name="orderId" value={o.id} />
-                      <button className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold">
+                      <SubmitButton className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold">
                         Accept
-                      </button>
+                      </SubmitButton>
                     </form>
                   )}
                 </td>
