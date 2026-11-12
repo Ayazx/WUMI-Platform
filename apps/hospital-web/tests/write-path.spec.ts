@@ -80,6 +80,14 @@ test("a clinician orders, the lab results and releases, the result is final", as
 });
 
 test("a pharmacist claims a prescription and dispenses it", async ({ browser }) => {
+  // Write our own script first, so this test never depends on how many seeded ones are left:
+  // it adds one unclaimed and dispenses one, which keeps the pool the size it found it.
+  const doctor = await signIn(browser, "doctor@wumihealth.dev");
+  await doctor.goto(`${BASE}/patients/${PATIENT}`);
+  await doctor.getByLabel("Medication").selectOption({ index: 0 });
+  await doctor.getByRole("button", { name: "Prescribe" }).click();
+  await expect(doctor.getByRole("status")).toContainText(/prescribed/i);
+
   const pharmacy = await signIn(browser, "pharmacist@wumihealth.dev");
   await pharmacy.goto(`${BASE}/pharmacy`);
 

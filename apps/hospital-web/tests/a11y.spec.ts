@@ -20,6 +20,8 @@ const routes = [
   "/patients/e0000000-0000-0000-0000-0000000000d1",
   // Seeded issued invoice (G-21): a stable id, not a live one.
   "/billing/b1000000-0000-0000-0000-000000000001",
+  // The receipt is a print surface: a second rendering of the same money facts.
+  "/billing/b1000000-0000-0000-0000-000000000001/receipt",
   // Seeded lab order already claimed by the lab facility.
   "/lab/5a000000-0000-0000-0000-0000000000a3",
 ];

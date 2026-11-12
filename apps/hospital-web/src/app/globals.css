@@ -93,3 +93,14 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* A receipt is meant to leave the screen. Navigation and controls do not travel with it. */
+@media print {
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+}

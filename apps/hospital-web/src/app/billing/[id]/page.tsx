@@ -72,12 +72,20 @@ export default async function InvoicePage({
             {money(invoice.outstanding, invoice.currency)}
           </p>
         </div>
-        <Link
-          href={`/patients/${invoice.patient_id}`}
-          className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
-        >
-          Patient record →
-        </Link>
+        <div className="flex gap-2">
+          <Link
+            href={`/billing/${invoice.id}/receipt`}
+            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
+          >
+            Receipt →
+          </Link>
+          <Link
+            href={`/patients/${invoice.patient_id}`}
+            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
+          >
+            Patient record →
+          </Link>
+        </div>
       </div>
 
       {sp.ok && (
