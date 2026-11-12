@@ -104,7 +104,7 @@ export default async function PharmacyPage({
           role="status"
           className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
         >
-          {sp.err ?? error?.message ?? (sp.ok === "accepted" ? "Prescription claimed." : "Dispensed.")}
+          {sp.err ? refusal(sp.err) : error ? refusal(error.message) : (sp.ok === "accepted" ? "Prescription claimed." : "Dispensed.")}
         </p>
       )}
 

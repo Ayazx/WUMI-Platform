@@ -47,7 +47,7 @@ Every gap names evidence and the next concrete step. Nothing here is a wish.
 | G-26 | Queued offline payloads are not encrypted at rest on the device | drift DB is plaintext; only 4 safe ops queued, but a stolen phone exposes them | SQLCipher or equivalent keyed from the device keystore |
 | G-27 | No offline conflict detection | replay is last-write-wins; two devices editing one fact silently overwrite | version column + explicit resolution UI |
 | G-28 | Reception lookup is clinician-only | `api_lookup_patient` requires `encounter.write`, so a clinic admin gets `not_authorized` on `/reception` (verified 2026-11-07) | decide: front-desk identity RPC (ADR-0005 reversal condition) or hide `/reception` for non-clinicians |
-| G-29 | Raw refusal codes rendered on some screens | `/lab/[orderId]` now uses `refusal(err)`; `/billing`, `/billing/[id]`, `/schedule`, `/lab`, `/pharmacy` still print the bare code | one-line `refusal(err)` per render site during each route's restyle |
+| ~~G-29~~ | ~~Raw refusal codes rendered on some screens~~ **CLOSED 2026-11-12** | every banner render site now goes through `refusal()` — `/billing`, `/billing/[id]`, `/schedule`, `/lab`, `/lab/[orderId]`, `/pharmacy`, `/queue`, `/reception`. A grep for a bare `{sp.err}` or `error?.message` in a render site returns nothing | keep it that way: no screen prints a bare code |
 
 ## How this register is maintained
 
@@ -119,7 +119,7 @@ Added with the security constitution set. Detail lives in
 | G-73 | No cost/rate budget per facility | S2 |
 | G-74 | No de-identification, so research engine cannot use Wumi data | S2 |
 | G-75 | No enforced design-token rule | S3 — hex/Tailwind literals can re-enter routes unnoticed; a grep gate is enforceable today | CI step: fail on `slate-`/`teal-` classes and `#rrggbb` outside `globals.css` |
-| G-78 | Callers do not yet send a payment idempotency key | S2 — the door is fixed, the hand still knocks twice: workstation and app must send one per payment intent | pass a `crypto.randomUUID()` per submit |
+| G-78 | Callers do not yet send a payment idempotency key | **PARTIAL 2026-11-12** — the workstation renders `crypto.randomUUID()` into each payment form, so a double-click or a retry of that form replays the original result. The Flutter app still sends none. No test asserts the UI replay (the RPC is covered by pgTAP) | pass a key per payment intent in the app too; then one test that submits twice |
 | G-79 | 17 of 18 `*_cipher` columns are unbound | S2 — only `patient_identifiers` is row-bound; `authz.phi_binding_report()` measures the rest. Unbound rows read normally and bind on next write | extend the trigger per table, then a one-off backfill |
 | G-82 | A contraindicated interaction offers the same override picker as a major one | S1 — the panel prints "Do not dispense together…" and then offers "Benefit outweighs the risk", and the RPC accepts any non-blank code. Clinically a contraindication is not made safe by monitoring (D6-41's own reasoning). Found 2026-11-12 while screenshotting the new safety panel | **policy decision**: either the coded reasons for `contraindicated` differ (e.g. prescriber re-authorisation only) or the dispense is refused outright. Then enforce server-side, not in the picker |
 | G-77 | No surface calls the verification RPCs | S3 — the substrate is tested but no workstation or app screen starts or shows a verification | reception "Verify identity" action + honest status badge |

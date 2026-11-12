@@ -74,6 +74,7 @@ export async function recordPayment(formData: FormData) {
     p_amount: Number(formData.get("amount") ?? 0),
     p_method: String(formData.get("method") ?? "cash"),
     p_reference: String(formData.get("reference") ?? "") || null,
+    p_idempotency_key: String(formData.get("idempotencyKey") ?? "") || null,
   });
   if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
   if (!(data as { recorded?: boolean })?.recorded) {

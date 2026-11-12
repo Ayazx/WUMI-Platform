@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { addInvoiceLine, issueInvoice, recordPayment, voidInvoice } from "../actions";
 
@@ -86,7 +87,7 @@ export default async function InvoicePage({
       )}
       {sp.err && (
         <p className="mb-5 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {sp.err}
+          {refusal(sp.err)}
         </p>
       )}
 
@@ -217,6 +218,9 @@ export default async function InvoicePage({
                   ))}
                 </select>
               </label>
+              {/* One key per rendered payment intent. A double-click or a retry of THIS form
+                  replays the original result instead of taking the money twice (G-78). */}
+              <input type="hidden" name="idempotencyKey" value={crypto.randomUUID()} />
               <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4 sm:col-span-2">
                 Reference
                 <input

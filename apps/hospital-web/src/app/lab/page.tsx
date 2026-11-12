@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptOrder } from "./actions";
 
@@ -42,7 +43,7 @@ export default async function LabPage({
           role="status"
           className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
         >
-          {sp.err ?? error?.message ?? (sp.ok === "released" ? "Report released." : "Order claimed.")}
+          {sp.err ? refusal(sp.err) : error ? refusal(error.message) : (sp.ok === "released" ? "Report released." : "Order claimed.")}
         </p>
       )}
 

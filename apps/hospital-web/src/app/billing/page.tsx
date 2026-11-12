@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { refusal } from "@/lib/errors";
 
 export const instant = false;
 
@@ -65,7 +66,7 @@ export default async function BillingPage({
 
       {sp.err && (
         <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {sp.err}
+          {refusal(sp.err)}
         </p>
       )}
       {error && (
