@@ -81,14 +81,31 @@ app (`apps/hospital-web`) is being scaffolded.
 - `/reception` lookup is clinician-only (`api_lookup_patient` needs `encounter.write`),
   so `clinic.admin` gets `not_authorized` there — verified in a browser 2026-11-07.
   That is gap G-28, not a bug to paper over.
-- **Ciphertext is now row-bound for `patient_identifiers`** (`wumi1.<tag>.` inside the
-  plaintext, enforced by `trg_patient_identifiers_bind`). `authz.decrypt_phi` strips the
-  tag, so readers are unchanged; a ciphertext copied from another patient raises
-  `ciphertext_context_mismatch`. Other `*_cipher` columns are not bound yet (G-79).
+- **Ciphertext is row-bound for all 18 `*_cipher` columns** (`wumi1.<tag>.` inside the
+  plaintext, enforced by `authz.bind_row_cipher(column)`; the tag is
+  `<table>|<row id>|<column>`, and `patient_identifiers` keeps its stricter
+  patient+type tag). `authz.decrypt_phi` strips the tag, so readers are unchanged; a
+  ciphertext copied onto another row raises `ciphertext_context_mismatch`.
+  `authz.phi_binding_report()` measures rows, not columns — and counts only non-NULL
+  ciphers, because a table with no ciphertext is not "unbound". Legacy rows bind on
+  their next write; `wumi-health/scripts/backfill_phi_binding.sql` does it in bulk
+  (`mode=dry_run` first).
 - **`api_record_payment` now takes `p_idempotency_key`** (5th arg, default null) and the
   4-arg signature was dropped. A replay returns `replayed: true` and writes nothing.
 - **A new public table fails `audit_trigger_gate_test`** unless it has the
   `authz.audit_row()` trigger or is added to that test's non-PHI allow-list with a
   written reason. Add the trigger for anything carrying a patient id.
+- **`api_get_invoice` returns payments with `received_at`, not `paid_at`.** A receipt
+  that read `paid_at` printed a dash where the time of payment belongs (fixed
+  2026-11-12). Check the RPC's own key names before binding a new field.
+- **A bill starts as an EMPTY draft.** The workflow is add-line → issue (which freezes
+  the lines) → take money; the server refuses to skip a step, and `api_issue_invoice`
+  refuses an invoice with no lines. The queue's **Bill** action only creates it.
+- **The demo has a reset script**: `wumi-health/scripts/demo-reset.sh`. The Playwright
+  write-path tests are real writes, so a database used for a demo must be reset after
+  them or the patient record shows `CBC panel E2E-<timestamp>`.
+- **The demo itself is a script**: `apps/hospital-web/scripts/demo-walkthrough.mjs`
+  signs in for five roles, drives the whole loop and writes 13 asserted screenshots.
+  It fails loudly rather than screenshotting a wrong screen. See `docs/DEMO.md`.
 - **The e2e workflow is inactive by design** until `WUMI_SCHEMA_TOKEN` +
   `WUMI_SCHEMA_REPO` exist; it reports `::notice::` and skips rather than failing.

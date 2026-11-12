@@ -89,12 +89,20 @@ export default async function InvoicePage({
       </div>
 
       {sp.ok && (
-        <p className="mb-5 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink">
-          Saved.
+        <p
+          role="status"
+          className="mb-5 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
+        >
+          {{
+            line: "Line added.",
+            issued: "Invoice issued — payment can now be recorded.",
+            paid: "Payment recorded.",
+            voided: "Invoice voided.",
+          }[sp.ok] ?? "Saved."}
         </p>
       )}
       {sp.err && (
-        <p className="mb-5 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
+        <p role="alert" className="mb-5 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
           {refusal(sp.err)}
         </p>
       )}

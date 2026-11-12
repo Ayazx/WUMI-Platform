@@ -55,9 +55,10 @@ Definition of done for a slice:
 
 ## Current state (update each slice)
 
-2026-11-11 — identity substrate, CI, and two integrity fixes are in. Measured:
-135 migrations · 55 pgTAP files / 1254 assertions · 63 tables · 130 `api_*`
-RPCs · 999 Dart tests · 24 Playwright tests (7 smoke + 15 axe + 2 write-path).
+2026-11-12 — the clinical loop is demonstrable end to end. Measured: 139
+migrations · 57 pgTAP files / 1268 assertions · 63 tables · 130 `api_*` RPCs ·
+999 Dart tests · 24 Playwright tests (7 smoke + 15 axe + 2 write-path) · 13
+asserted demo screenshots (`apps/hospital-web/scripts/demo-walkthrough.mjs`).
 
 - Monorepo `Ayazx/WUMI-Platform`: docs, ADR-0001, master prompt, `apps/hospital-web`.
 - Workstation verified in a real browser against the local stack:

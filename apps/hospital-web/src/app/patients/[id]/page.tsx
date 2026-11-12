@@ -250,7 +250,7 @@ function Panel({
         {title} · {rows?.length ?? 0}
       </h2>
       <ul className="space-y-1 text-sm text-ink-2">
-        {(rows ?? []).slice(0, 6).map((r, i) => (
+        {(rows ?? []).slice(0, 8).map((r, i) => (
           <li key={i}>
             {r[nameKey] ??
               r.code_display ??
@@ -259,6 +259,10 @@ function Panel({
               "—"}
           </li>
         ))}
+        {/* Never truncate silently: a list that hides four medications reads as a complete list. */}
+        {(rows?.length ?? 0) > 8 && (
+          <li className="text-ink-4">and {(rows?.length ?? 0) - 8} more</li>
+        )}
         {!rows?.length && <li className="text-ink-4">None.</li>}
       </ul>
     </section>

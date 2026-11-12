@@ -6,7 +6,9 @@ import { PrintButton } from "@/components/print-button";
 export const instant = false;
 
 type Line = { id: string; description: string; quantity: number; unit_price: number; amount: number };
-type Payment = { id: string; amount: number; method: string; reference: string | null; paid_at: string };
+// The RPC calls it received_at. Reading a field that does not exist is how a receipt printed a
+// dash where the time of payment belongs.
+type Payment = { id: string; amount: number; method: string; reference: string | null; received_at: string };
 
 type Invoice = {
   id: string;
@@ -127,7 +129,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             {invoice.payments.map((p) => (
               <li key={p.id} className="flex justify-between border-b border-line/60 py-1">
                 <span className="text-ink-2">
-                  {when(p.paid_at)} · {p.method}
+                  {when(p.received_at)} · {p.method}
                   {p.reference ? ` · ${p.reference}` : ""}
                 </span>
                 <span className="tabular-nums">{money(invoice.currency, p.amount)}</span>
