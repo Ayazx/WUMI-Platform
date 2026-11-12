@@ -99,6 +99,9 @@ for (const [code, value] of [["718-7", "9.1"], ["4544-3", "31.4"], ["777-3", "18
 }
 await lab.getByRole("button", { name: "Save results" }).click();
 await lab.getByRole("status").filter({ hasText: /Saved/i }).waitFor();
+// The grid now shows each analyte's reference range and the flag the DATABASE computed on write.
+await shot(lab, "lab-result-entry");
+
 await lab.getByLabel("Password to sign the report").fill(PASSWORD);
 await lab.getByRole("button", { name: "Sign and release" }).click();
 await lab.getByRole("status").filter({ hasText: /released/i }).waitFor();
