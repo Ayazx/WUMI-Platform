@@ -103,7 +103,7 @@ Added with the security constitution set. Detail lives in
 | G-62 | No synonym/alias search across systems | Low | search index over `codes` |
 | G-63 | No clinical review process for code-set change | High | named reviewer + PR gate |
 | G-64 | Unmapped units rejected but not reported | Low | report + queue |
-| G-65 | No optimistic-lock version on `encounters` | High | `version` column + conflict UI |
+| ~~G-65~~ | ~~No optimistic lock on `encounters`~~ **CLOSED 2026-11-13** | `api_save_encounter` takes `p_expected_updated_at`; the UPDATE only matches that version and a miss raises `encounter_conflict`. `api_list_patient_encounters` now returns the version it read, and the workstation sends it. The parameter is optional so the Flutter app still works — **it must be taught to send it** or it keeps last-write-wins. 4 pgTAP assertions + a two-session Playwright test. Found on the way: the Save-encounter form never posted `encounterId`, so every save minted a NEW encounter instead of updating the open draft | teach the app to send the version |
 | G-66 | Numeric observation values are plaintext | High | E-10 decision |
 | ~~G-67~~ | ~~No check that a result analyte belongs to the ordered panel~~ **CLOSED 2026-11-12** | `trg_observations_analyte_in_panel` refuses a coded observation whose LOINC is not a `panel_components` row of the order's panel (`analyte_not_in_panel`). A trigger, not an RPC check, so it holds for every writer. Two deliberate non-rules: an order with no panel map accepts any code, and an uncoded free-text line is untouched. 4 pgTAP assertions | — |
 | G-68 | No clinical safety officer or review cadence | High | name one; quarterly hazard review |

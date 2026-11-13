@@ -1,4 +1,5 @@
 import { createServerSupabase } from "@/lib/supabase/server";
+import { refusal } from "@/lib/errors";
 import { Nav } from "@/components/nav";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { createOrder, prescribe, saveEncounter } from "./actions";
@@ -43,6 +44,7 @@ export default async function PatientPage({
     period_start: string | null;
     reason: string | null;
     note: string | null;
+    updated_at: string;
   }[];
   const draft = visits.find((v) => v.status === "in-progress");
 
@@ -90,7 +92,15 @@ export default async function PatientPage({
               : "mb-6 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
           }
         >
-          {sp.err ?? `Saved (${sp.ok}).`}
+          {sp.err
+            ? refusal(sp.err)
+            : ({
+                saved: "Encounter saved.",
+                encounter: "Encounter saved.",
+                signed: "Encounter signed and closed.",
+                ordered: "Test ordered — it is now in the lab inbox.",
+                prescribed: "Prescription written — it is now in the pharmacy inbox.",
+              } as Record<string, string>)[sp.ok ?? ""] ?? "Saved."}
         </p>
       )}
 
@@ -209,6 +219,12 @@ export default async function PatientPage({
 
         <form action={saveEncounter} className="grid gap-3">
           <input type="hidden" name="patientId" value={id} />
+          {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
+              save — which is why a patient's history filled with empty in-progress visits. */}
+          <input type="hidden" name="encounterId" value={draft?.id ?? ""} />
+          {/* The version this page read. If a colleague saves first, the server refuses rather than
+              letting this form quietly replace their note (G-65). */}
+          <input type="hidden" name="expectedUpdatedAt" value={draft?.updated_at ?? ""} />
           <input
             name="reason"
             placeholder="Reason for visit"

@@ -88,7 +88,7 @@ test("a pharmacist claims a prescription and dispenses it", async ({ browser }) 
   await doctor.goto(`${BASE}/patients/${PATIENT}`);
   await doctor.getByLabel("Medication").selectOption({ index: 0 });
   await doctor.getByRole("button", { name: "Prescribe" }).click();
-  await expect(doctor.getByRole("status")).toContainText(/prescribed/i);
+  await expect(doctor.getByRole("status")).toContainText(/prescription/i);
 
   const pharmacy = await signIn(browser, "pharmacist@wumihealth.dev");
   await pharmacy.goto(`${BASE}/pharmacy`);
@@ -121,4 +121,23 @@ test("a pharmacist claims a prescription and dispenses it", async ({ browser }) 
 
   // A completed script leaves the inbox: one fewer row than before the claim.
   await expect(unclaimed).toHaveCount(before - 1);
+});
+
+test("a colleague's stale save is refused, not silently applied", async ({ browser }) => {
+  // Two sessions on the same draft, both loaded before either writes. This is the real shape of the
+  // bug G-65 describes: not a double-click, two people.
+  const first = await signIn(browser, "doctor@wumihealth.dev");
+  const second = await signIn(browser, "doctor@wumihealth.dev");
+
+  await first.goto(`${BASE}/patients/${PATIENT}`);
+  await second.goto(`${BASE}/patients/${PATIENT}`);
+
+  await first.getByPlaceholder("Reason for visit").fill("First clinician's note");
+  await first.getByRole("button", { name: "Save encounter" }).click();
+  await expect(first.getByRole("status")).toContainText(/saved/i);
+
+  // The second page still holds the version it read before that save.
+  await second.getByPlaceholder("Reason for visit").fill("Second clinician's note");
+  await second.getByRole("button", { name: "Save encounter" }).click();
+  await expect(second.getByRole("status")).toContainText(/colleague saved/i);
 });

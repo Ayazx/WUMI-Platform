@@ -15,6 +15,10 @@ const human: Record<string, string> = {
     "Blocked by a safety check. A pharmacist must record a reason to proceed.",
   already_claimed: "Someone else has already taken this item. Refresh the list.",
   conflict: "The record changed while you were working. Reload and try again.",
+  encounter_conflict:
+    "A colleague saved this encounter while you were writing. Reload to see their note — your text has not been saved.",
+  analyte_not_in_panel:
+    "That analyte is not part of the panel that was ordered. Add the test as its own order instead.",
 };
 
 export function refusal(code: string | undefined | null): string {

@@ -26,6 +26,8 @@ export async function saveEncounter(formData: FormData) {
     p_reason: String(formData.get("reason") ?? "") || null,
     p_note: String(formData.get("note") ?? "") || null,
     p_assessment: String(formData.get("assessment") ?? "") || null,
+    // Empty means "no lock" (a brand-new encounter has no version yet).
+    p_expected_updated_at: String(formData.get("expectedUpdatedAt") ?? "") || null,
   });
   if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
 
