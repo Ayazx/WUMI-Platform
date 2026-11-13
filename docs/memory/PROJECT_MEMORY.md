@@ -66,6 +66,13 @@ app (`apps/hospital-web`) is being scaffolded.
   properties exposed through Tailwind's `@theme inline` (`bg-surface`, `text-ink-3`,
   `border-line`, `bg-warn-surface`, …). No hex literal outside that file. Three
   primitives: `components/ui/button.tsx`, `banner.tsx`, `status-badge.tsx`.
+- **Every refusal code the workstation's RPCs can raise has a sentence** in
+  `src/lib/errors.ts` — 34 codes from the RPC bodies plus `reauth_required`,
+  `step_up_required` and `reason_required` from the authz helpers. The fallback
+  still prints the bare code, so a NEW RPC code degrades to "Something went wrong
+  (code)". The list was produced by scanning `wumi-health/supabase/migrations` for
+  `RAISE EXCEPTION '<code>'` inside each function the workstation calls; it is
+  hand-maintained and cross-repo, so nothing enforces it.
 - **Refusal codes are rendered as sentences by `src/lib/errors.ts`.** The RPC raises
   `P0001` with a stable snake_case code (`not_authorized`, `invalid_argument`,
   `contraindicated_blocked`, …); the UI shows a human sentence plus the code in

@@ -9,9 +9,11 @@ import { execFileSync } from "node:child_process";
  * to a pharmacist. Lint, build, 1255 database assertions and an axe gate all
  * passed over both. Only a click found them.
  *
- * Each test signs in for real (password + TOTP) and drives its own fixtures, so
- * it is repeatable against a seeded database and never depends on a row another
- * test consumed.
+ * Each test signs in for real (password + TOTP) and drives its own fixtures, so it
+ * never depends on a row another test consumed. It does depend on the SEEDED open
+ * encounter: access to a chart comes from an open treatment relationship, so with
+ * every visit signed the patient record is deliberately unreadable. The demo
+ * walkthrough signs that encounter, so run this suite before the demo or reset.
  */
 
 const BASE = "http://127.0.0.1:3100";
@@ -38,6 +40,19 @@ async function signIn(browser: Browser, email: string) {
   return page;
 }
 
+/**
+ * Opens the seeded patient, failing fast if the open encounter is gone. Without this
+ * the suite times out for two minutes on a control that will never appear, which
+ * reads like a broken screen instead of a used-up database.
+ */
+async function openChart(page: Awaited<ReturnType<typeof signIn>>) {
+  await page.goto(`${BASE}/patients/${PATIENT}`);
+  await expect(
+    page.getByRole("button", { name: "Save encounter" }),
+    "No open encounter for the seeded patient — the database has been used for a demo. Run `npx supabase db reset`.",
+  ).toBeVisible({ timeout: 15_000 });
+}
+
 test.setTimeout(120_000);
 
 test("a clinician orders, the lab results and releases, the result is final", async ({ browser }) => {
@@ -45,7 +60,7 @@ test("a clinician orders, the lab results and releases, the result is final", as
   const label = `CBC panel E2E-${Date.now()}`;
 
   const doctor = await signIn(browser, "doctor@wumihealth.dev");
-  await doctor.goto(`${BASE}/patients/${PATIENT}`);
+  await openChart(doctor);
   await doctor.getByLabel("Diagnosis code").selectOption("58410-2");
   await doctor.getByPlaceholder("Test name").fill(label);
   await doctor.getByPlaceholder("Clinical reason").fill("E2E — fatigue, ?anaemia");
@@ -76,7 +91,7 @@ test("a clinician orders, the lab results and releases, the result is final", as
 
   // The release is visible where it matters: the ordering clinician's RECENT RESULTS. This is the
   // G-80 rule — the provider who placed the order reads its result without a separate labs grant.
-  await doctor.goto(`${BASE}/patients/${PATIENT}`);
+  await openChart(doctor);
   const results = doctor.locator("section", { hasText: "Recent results" });
   await expect(results.getByText(label)).toBeVisible();
 });
@@ -85,7 +100,7 @@ test("a pharmacist claims a prescription and dispenses it", async ({ browser }) 
   // Write our own script first, so this test never depends on how many seeded ones are left:
   // it adds one unclaimed and dispenses one, which keeps the pool the size it found it.
   const doctor = await signIn(browser, "doctor@wumihealth.dev");
-  await doctor.goto(`${BASE}/patients/${PATIENT}`);
+  await openChart(doctor);
   await doctor.getByLabel("Medication").selectOption({ index: 0 });
   await doctor.getByRole("button", { name: "Prescribe" }).click();
   await expect(doctor.getByRole("status")).toContainText(/prescription/i);
@@ -129,8 +144,8 @@ test("a colleague's stale save is refused, not silently applied", async ({ brows
   const first = await signIn(browser, "doctor@wumihealth.dev");
   const second = await signIn(browser, "doctor@wumihealth.dev");
 
-  await first.goto(`${BASE}/patients/${PATIENT}`);
-  await second.goto(`${BASE}/patients/${PATIENT}`);
+  await openChart(first);
+  await openChart(second);
 
   await first.getByPlaceholder("Reason for visit").fill("First clinician's note");
   await first.getByRole("button", { name: "Save encounter" }).click();

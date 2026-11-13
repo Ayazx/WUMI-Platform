@@ -97,7 +97,7 @@ Added with the security constitution set. Detail lives in
 | G-55 | No retry/backoff or reachability message on sign-in or reads | High | one retry helper + a clear "cannot reach" state |
 | G-56 | Slot conflict offers no next-free-slot recovery | Medium | inline alternative slots |
 | G-58 | Claimed-inbox refresh is manual | Low | poll or revalidate after refusal |
-| G-59 | Expired step-up forces a page reload | Medium | inline password re-prompt |
+| ~~G-59~~ | ~~Expired step-up forces a page reload, losing entered values~~ **CORRECTED 2026-11-13** | There is no step-up window to expire: `publish_report` and `api_dispense_medication` verify the caller's own password per mutation and raise `reauth_required`, and the values they act on are saved by a separate form first — so a refused signature loses nothing but the password field. Measured in a browser: a wrong password on Sign and release re-renders with the grid intact. **The real defect was the message**: `reauth_required` and 33 other codes had no sentence, so a wrong password read "Something went wrong (reauth_required)" — a system failure, not a refused password. `src/lib/errors.ts` now carries a sentence for every code the workstation's 35 RPCs can raise (verified by scanning the migrations, 34 codes + `reauth_required` / `step_up_required` / `reason_required` from the authz helpers). Copy is hand-maintained and cross-repo, so there is no automated gate — a new RPC code still falls back to the code alone | — |
 | G-60 | No ValueSet/CodeSystem artifacts for FHIR | High | terminology packaging |
 | G-61 | No terminology version pinned per record | Medium | `code_system_version` on coded rows |
 | G-62 | No synonym/alias search across systems | Low | search index over `codes` |
