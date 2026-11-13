@@ -55,8 +55,8 @@ Definition of done for a slice:
 
 ## Current state (update each slice)
 
-2026-11-13 — the clinical loop is demonstrable end to end. Measured: 144
-migrations · 59 pgTAP files / 1278 assertions · 63 tables · 130 `api_*` RPCs ·
+2026-11-13 — the clinical loop is demonstrable end to end. Measured: 145
+migrations · 59 pgTAP files / 1281 assertions · 63 tables · 130 `api_*` RPCs ·
 999 Dart tests · 29 Playwright tests (7 smoke + 16 axe + 3 write-path + 3 unit) ·
 15 asserted demo screenshots (`apps/hospital-web/scripts/demo-walkthrough.mjs`).
 `docs/REMAINING.md` is the short list of what is left and why it is waiting.

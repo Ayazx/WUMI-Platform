@@ -5,10 +5,12 @@ register in `constitution/13-ROADMAP/ARCHITECTURAL-GAPS.md` holds the detail and
 the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
-Last measured 2026-11-13: 144 migrations · 59 pgTAP files / 1278 assertions ·
+Last measured 2026-11-13: 145 migrations · 59 pgTAP files / 1281 assertions ·
 999 Dart tests (1 skipped) · 29 Playwright tests · 15 asserted demo screenshots.
 
-Done since the first draft of this list: **G-78** turned out to have nothing left —
+Done since the first draft of this list: **G-25** — no client wrote `provenance` at
+all (the register said "only mobile does"); releasing a report and creating a visit now
+leave a row naming the person who did it. **G-78** turned out to have nothing left —
 the Flutter app has no payment surface, so "the app still sends no key" described a
 caller that does not exist. **G-75** — `npm run lint` now fails on a
 Tailwind palette shade or a hex colour anywhere in `src/` outside `globals.css`; it
@@ -35,7 +37,6 @@ posted `encounterId`, so every save minted a new empty encounter.
    in every read RPC that takes a patient id.
 2. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it.
-3. **G-25 — the workstation never writes `provenance`.** Only mobile does.
 
 
 
