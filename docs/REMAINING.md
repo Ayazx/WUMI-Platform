@@ -5,8 +5,8 @@ register in `constitution/13-ROADMAP/ARCHITECTURAL-GAPS.md` holds the detail and
 the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
-Last measured 2026-11-13: 145 migrations · 59 pgTAP files / 1281 assertions ·
-999 Dart tests (1 skipped) · 29 Playwright tests · 15 asserted demo screenshots.
+Last measured 2026-11-13: 147 migrations · 60 pgTAP files / 1298 assertions ·
+999 Dart tests (1 skipped) · 30 Playwright tests · 15 asserted demo screenshots.
 
 Done since the first draft of this list: **G-25** — no client wrote `provenance` at
 all (the register said "only mobile does"); releasing a report and creating a visit now
@@ -31,10 +31,11 @@ posted `encounterId`, so every save minted a new empty encounter.
 
 ## Buildable now — in the order I would do them
 
-1. **G-06 — merge/unmerge.** ADR-0012 is written and proposed: merge is a recorded
-   relationship, no row moves or is deleted, reads resolve, writes to a merged row are
-   refused. Code needs a `patient.merge` permission, a migration, and the resolver call
-   in every read RPC that takes a patient id.
+1. **G-06 — merge/unmerge.** The database half is done (ADR-0012): pointer, permission,
+   merge/unmerge RPCs, family reads, write refusal, 17 assertions. What is left is a
+   **screen that starts a merge** (nothing calls `api_merge_patient` yet) and the
+   resolver in the read RPCs that still take an id at face value — clinician summary,
+   care thread, lookup.
 2. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it.
 

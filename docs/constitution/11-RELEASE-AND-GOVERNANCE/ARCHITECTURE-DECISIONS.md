@@ -205,7 +205,10 @@ a provider requiring mTLS and IP allow-listing that the app runtime cannot hold.
 
 ## ADR-0012 — A merge records a relationship; it never moves or deletes a row
 
-**Status:** proposed (2026-11-13) — no code. G-06 is blocked on this decision, not on effort.
+**Status:** accepted (2026-11-13). Schema and patient reads implemented in
+`20261113000146_patient_merge.sql` + `20261113000147_patient_family_reads.sql`; 17 pgTAP
+assertions and one Playwright test. **Not implemented:** no screen starts a merge, and the
+clinician summary, care thread and lookup still read the id they are given.
 **Context:** Two records for one person happen for ordinary reasons: a patient registered
 with a B-form and later with a CNIC, a name spelled differently at a second desk, a walk-in
 with no identifier who returns with one. Today nothing joins them, so a clinician can read
