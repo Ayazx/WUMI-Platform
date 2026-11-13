@@ -24,7 +24,7 @@ const tone: Record<string, string> = {
   draft: "bg-raised text-ink-2",
   issued: "bg-accent-surface text-accent-ink",
   partially_paid: "bg-warn-surface text-warn",
-  paid: "bg-emerald-950 text-emerald-300",
+  paid: "bg-success-surface text-success",
   void: "bg-raised text-ink-4 line-through",
 };
 

@@ -8,7 +8,10 @@ thing sits where it does.
 Last measured 2026-11-13: 144 migrations · 59 pgTAP files / 1278 assertions ·
 999 Dart tests (1 skipped) · 29 Playwright tests · 15 asserted demo screenshots.
 
-Done since the first draft of this list: **G-55** — a stopped API used to send
+Done since the first draft of this list: **G-75** — `npm run lint` now fails on a
+Tailwind palette shade or a hex colour anywhere in `src/` outside `globals.css`; it
+found three real violations (both sign-in error banners, the paid invoice badge).
+**G-55** — a stopped API used to send
 every desk to the sign-in page, where their correct password could not work; there is
 now a `/unavailable` screen and every transport failure reads as "cannot reach the
 server". No auto-retry, deliberately: the client posts every RPC and only payments
@@ -32,8 +35,7 @@ posted `encounterId`, so every save minted a new empty encounter.
    durable for four safe operations; nothing shows it.
 3. **G-25 — the workstation never writes `provenance`.** Only mobile does.
 4. **G-78 — the app still sends no payment idempotency key.** The workstation does.
-5. **G-75 — no enforced design-token rule.** A grep gate in CI would stop hex
-   literals re-entering routes.
+
 
 ## Needs a decision, not more code
 

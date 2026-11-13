@@ -32,7 +32,7 @@ jobs:
       - name: Install (lockfile-strict)
         run: npm ci
 
-      - name: Lint
+      - name: Lint (includes the design-token gate, G-75)
         run: npm run lint
 
       - name: Typecheck + production build

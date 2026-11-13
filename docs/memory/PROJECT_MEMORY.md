@@ -62,6 +62,10 @@ app (`apps/hospital-web`) is being scaffolded.
   `contraindicated_blocked`. Lab/pharmacy inbox RPCs scope to the caller's own facility,
   so `p_organization_id` on accept is a courtesy, not the gate.
 
+- **Colour literals are a build failure.** `npm run lint` also runs
+  `scripts/check-tokens.mjs`, which refuses any Tailwind palette shade (`red-300`) or
+  hex colour in `src/` outside `globals.css` (G-75). Use `text-danger`,
+  `bg-success-surface`, `bg-warn-surface`, `bg-accent-surface`.
 - **Design tokens live in `apps/hospital-web/src/app/globals.css`** as CSS custom
   properties exposed through Tailwind's `@theme inline` (`bg-surface`, `text-ink-3`,
   `border-line`, `bg-warn-surface`, …). No hex literal outside that file. Three

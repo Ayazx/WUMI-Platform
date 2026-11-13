@@ -191,7 +191,7 @@ export default async function PatientPage({
               </div>
               <input name="instructions" placeholder="Instructions (after meals…)" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
               <label className="flex items-center gap-2 text-xs text-warn">
-                <input type="checkbox" name="allergyOverride" className="accent-amber-500" />
+                <input type="checkbox" name="allergyOverride" className="accent-accent" />
                 override allergy block
               </label>
               <input name="allergyOverrideReason" placeholder="Override reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />

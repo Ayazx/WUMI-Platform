@@ -56,7 +56,7 @@ export default function LoginPage() {
         </label>
 
         {state.error && (
-          <p className="mb-4 rounded-lg border border-red-900 bg-red-950/50 px-3 py-2 text-sm text-red-300">
+          <p className="mb-4 rounded-lg border border-danger/40 bg-danger-surface/50 px-3 py-2 text-sm text-danger">
             {state.error}
           </p>
         )}
