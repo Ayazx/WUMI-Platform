@@ -97,3 +97,41 @@ export async function prescribe(formData: FormData) {
   revalidatePath(`/patients/${patientId}`);
   redirect(`/patients/${patientId}?ok=prescribed`);
 }
+
+/**
+ * Merges a duplicate record into this one (ADR-0012). The database owns every rule — permission,
+ * reason, chains, claimed accounts — so this action only resolves the app id a human typed and
+ * passes the refusal straight through.
+ */
+export async function mergeDuplicate(formData: FormData) {
+  const { supabase } = await client();
+  const survivorId = String(formData.get("patientId") ?? "");
+  const appId = String(formData.get("duplicateAppId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  const { data: found, error: findError } = await supabase.rpc("api_find_patient_for_merge", {
+    p_app_id: appId,
+  });
+  if (findError) {
+    redirect(`/patients/${survivorId}?err=${encodeURIComponent(findError.message)}`);
+  }
+  const duplicate = (found ?? {}) as { id?: string; merged_into?: string | null };
+  if (!duplicate.id) {
+    redirect(`/patients/${survivorId}?err=not_found`);
+  }
+  if (duplicate.merged_into) {
+    redirect(`/patients/${survivorId}?err=patient_merged`);
+  }
+
+  const { error } = await supabase.rpc("api_merge_patient", {
+    p_duplicate_id: duplicate.id,
+    p_survivor_id: survivorId,
+    p_reason: reason,
+  });
+  if (error) {
+    redirect(`/patients/${survivorId}?err=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath(`/patients/${survivorId}`);
+  redirect(`/patients/${survivorId}?ok=merged`);
+}

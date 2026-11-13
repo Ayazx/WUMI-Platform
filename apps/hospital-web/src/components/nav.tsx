@@ -10,6 +10,7 @@ const links = [
   { href: "/rails", label: "Rails" },
   { href: "/lab", label: "Lab" },
   { href: "/pharmacy", label: "Pharmacy" },
+  { href: "/merge", label: "Merge" },
 ];
 
 export function Nav() {

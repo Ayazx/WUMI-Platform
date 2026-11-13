@@ -320,6 +320,7 @@ export default async function PatientPage({
           </form>
         )}
       </section>
+
     </main>
   );
 }
