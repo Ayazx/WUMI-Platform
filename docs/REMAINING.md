@@ -8,7 +8,9 @@ thing sits where it does.
 Last measured 2026-11-13: 144 migrations · 59 pgTAP files / 1278 assertions ·
 999 Dart tests (1 skipped) · 29 Playwright tests · 15 asserted demo screenshots.
 
-Done since the first draft of this list: **G-75** — `npm run lint` now fails on a
+Done since the first draft of this list: **G-78** turned out to have nothing left —
+the Flutter app has no payment surface, so "the app still sends no key" described a
+caller that does not exist. **G-75** — `npm run lint` now fails on a
 Tailwind palette shade or a hex colour anywhere in `src/` outside `globals.css`; it
 found three real violations (both sign-in error banners, the paid invoice badge).
 **G-55** — a stopped API used to send
@@ -34,7 +36,7 @@ posted `encounterId`, so every save minted a new empty encounter.
 2. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it.
 3. **G-25 — the workstation never writes `provenance`.** Only mobile does.
-4. **G-78 — the app still sends no payment idempotency key.** The workstation does.
+
 
 
 ## Needs a decision, not more code
