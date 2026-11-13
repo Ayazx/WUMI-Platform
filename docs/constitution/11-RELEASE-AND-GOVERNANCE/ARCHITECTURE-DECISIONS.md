@@ -203,6 +203,51 @@ a provider requiring mTLS and IP allow-listing that the app runtime cannot hold.
 
 ---
 
+## ADR-0012 — A merge records a relationship; it never moves or deletes a row
+
+**Status:** proposed (2026-11-13) — no code. G-06 is blocked on this decision, not on effort.
+**Context:** Two records for one person happen for ordinary reasons: a patient registered
+with a B-form and later with a CNIC, a name spelled differently at a second desk, a walk-in
+with no identifier who returns with one. Today nothing joins them, so a clinician can read
+half a history and believe it is whole — the failure is silent and clinically dangerous.
+The obvious fix (re-parent every child row onto the survivor and delete the loser) writes
+to 23 foreign keys, destroys the fact of where a note was recorded, and cannot be undone
+without a second, equally destructive operation.
+**Decision:** merge is a recorded relationship between two patient rows.
+1. `patients` gains `merged_into uuid REFERENCES patients(id)`, `merged_at`, `merged_by`,
+   `merge_reason`. Nothing is deleted, ever, and no child row is re-parented.
+2. `public.patient_root(uuid)` follows exactly one hop and returns the surviving id. A chain
+   (A→B where B→C) raises `merge_chain` rather than resolving silently; a self-merge raises
+   `merge_self`.
+3. Reads resolve through `patient_root`, so a chart, a report or a lookup answers with the
+   whole history. The answer also carries which id was asked for and that it was merged,
+   so the screen can say so instead of pretending the id never existed.
+4. Writes do **not** resolve: a write addressed to the merged row raises `patient_merged`.
+   A stale tab must not silently append to a record it is no longer looking at.
+5. Identifiers stay where they were recorded. `patient_identifiers` has `UNIQUE (patient_id,
+   type)` and a global unique CNIC index, so moving them is the one part that can conflict;
+   leaving them makes CNIC lookup find the merged row, which then resolves — the behaviour a
+   desk actually wants, with no constraint fighting.
+6. Unmerge clears `merged_into`. It is refused if the survivor has itself been merged since,
+   so a chain can never be created by undo. Both directions are audited with actor and reason.
+7. Merging requires a permission that does not exist yet — `patient.merge`, granted to
+   facility administrators only — and both rows must belong to the caller's facility.
+8. A merge is never automatic. No fuzzy name/DOB matching, no probabilistic score, no
+   background job: a human who can see both records decides, and says why.
+**Rejected alternatives:** re-parenting children (destroys provenance, 23 keys, unmerge
+becomes a rebuild); deleting the duplicate (unrecoverable, and the audit trail would be the
+only record of a person); a `merged` boolean on `patients` (no target, no actor, no reason,
+no undo); resolving chains transitively (hides a data-quality problem instead of raising it);
+identifier-level merge only (leaves the two charts separate, which is the actual harm).
+**Consequences:** search, lists and counts must filter or resolve merged rows — a list that
+shows both is a bug, and a report that counts both is a wrong number. The patient record page
+needs one honest line ("this record was merged into … on …"), and every `api_*` that takes a
+patient id needs the resolver call, which is the real cost of this ADR.
+**Reverse if:** a regulator requires one physical row per person, or reporting cannot be made
+correct with a resolver. Both would be cheaper to learn now than after a merge table exists.
+
+---
+
 ## ADR template
 
 ```

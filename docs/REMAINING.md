@@ -24,8 +24,10 @@ posted `encounterId`, so every save minted a new empty encounter.
 
 ## Buildable now — in the order I would do them
 
-1. **G-06 — merge/unmerge.** ADR first, code second: identity is the most expensive
-   thing to get wrong, and ADR-0010 constrains what a merge may do.
+1. **G-06 — merge/unmerge.** ADR-0012 is written and proposed: merge is a recorded
+   relationship, no row moves or is deleted, reads resolve, writes to a merged row are
+   refused. Code needs a `patient.merge` permission, a migration, and the resolver call
+   in every read RPC that takes a patient id.
 2. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it.
 3. **G-25 — the workstation never writes `provenance`.** Only mobile does.
