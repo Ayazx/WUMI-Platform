@@ -57,8 +57,8 @@ Definition of done for a slice:
 
 2026-11-13 — the clinical loop is demonstrable end to end. Measured: 144
 migrations · 59 pgTAP files / 1278 assertions · 63 tables · 130 `api_*` RPCs ·
-999 Dart tests · 25 Playwright tests (7 smoke + 15 axe + 3 write-path) · 14
-asserted demo screenshots (`apps/hospital-web/scripts/demo-walkthrough.mjs`).
+999 Dart tests · 29 Playwright tests (7 smoke + 16 axe + 3 write-path + 3 unit) ·
+15 asserted demo screenshots (`apps/hospital-web/scripts/demo-walkthrough.mjs`).
 `docs/REMAINING.md` is the short list of what is left and why it is waiting.
 
 - Monorepo `Ayazx/WUMI-Platform`: docs, ADR-0001, master prompt, `apps/hospital-web`.

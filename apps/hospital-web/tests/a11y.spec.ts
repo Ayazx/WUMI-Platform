@@ -17,6 +17,8 @@ const routes = [
   "/pharmacy",
   "/login",
   "/login/mfa",
+  // Served while the server cannot be reached; static, but it is a screen staff will see.
+  "/unavailable",
   "/patients/e0000000-0000-0000-0000-0000000000d1",
   // Seeded issued invoice (G-21): a stable id, not a live one.
   "/billing/b1000000-0000-0000-0000-000000000001",

@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { isUnreachable } from "@/lib/errors";
 
 /**
  * Refreshes the Supabase session on every navigation and keeps unauthenticated
@@ -29,10 +30,21 @@ export async function middleware(request: NextRequest) {
 
   const {
     data: { user },
+    error: authError,
   } = await supabase.auth.getUser();
 
   const path = request.nextUrl.pathname;
-  const isPublic = path.startsWith("/login") || path.startsWith("/auth");
+  const isPublic =
+    path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/unavailable");
+
+  // A dead server is not a signed-out user. Without this, an outage sent every desk to the sign-in
+  // page, where their correct password failed too — which teaches staff that the app is broken
+  // rather than the network. The session is still in its cookie; only the check could not run.
+  if (!user && !isPublic && isUnreachable(authError?.message)) {
+    const redirect = request.nextUrl.clone();
+    redirect.pathname = "/unavailable";
+    return NextResponse.redirect(redirect);
+  }
 
   // Staff accounts with an enrolled authenticator must reach aal2 before any
   // authenticated screen renders. The server action redirects here; this keeps a

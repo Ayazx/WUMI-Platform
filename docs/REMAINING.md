@@ -6,9 +6,13 @@ the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
 Last measured 2026-11-13: 144 migrations · 59 pgTAP files / 1278 assertions ·
-999 Dart tests (1 skipped) · 25 Playwright tests · 15 asserted demo screenshots.
+999 Dart tests (1 skipped) · 29 Playwright tests · 15 asserted demo screenshots.
 
-Done since the first draft of this list: **G-59** was wrong as written (there is no
+Done since the first draft of this list: **G-55** — a stopped API used to send
+every desk to the sign-in page, where their correct password could not work; there is
+now a `/unavailable` screen and every transport failure reads as "cannot reach the
+server". No auto-retry, deliberately: the client posts every RPC and only payments
+carry an idempotency key. **G-59** was wrong as written (there is no
 step-up window to expire; a refused signature loses nothing but the password field) —
 what was actually broken was that 34 refusal codes had no sentence, so a wrong password
 read "Something went wrong (reauth_required)". Every code the workstation's RPCs can
@@ -20,15 +24,13 @@ posted `encounterId`, so every save minted a new empty encounter.
 
 ## Buildable now — in the order I would do them
 
-1. **G-55 — no retry/backoff or reachability message.** A dropped connection on
-   sign-in or a read renders a refusal that reads like a permission error.
-2. **G-06 — merge/unmerge.** ADR first, code second: identity is the most expensive
+1. **G-06 — merge/unmerge.** ADR first, code second: identity is the most expensive
    thing to get wrong, and ADR-0010 constrains what a merge may do.
-3. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
+2. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it.
-4. **G-25 — the workstation never writes `provenance`.** Only mobile does.
-5. **G-78 — the app still sends no payment idempotency key.** The workstation does.
-6. **G-75 — no enforced design-token rule.** A grep gate in CI would stop hex
+3. **G-25 — the workstation never writes `provenance`.** Only mobile does.
+4. **G-78 — the app still sends no payment idempotency key.** The workstation does.
+5. **G-75 — no enforced design-token rule.** A grep gate in CI would stop hex
    literals re-entering routes.
 
 ## Needs a decision, not more code

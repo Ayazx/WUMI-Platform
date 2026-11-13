@@ -65,8 +65,24 @@ const human: Record<string, string> = {
   too_many_ids: "Too many items were sent at once.",
 };
 
+/**
+ * A dropped connection is not a refusal. Every read and write in this app goes through
+ * the same client, so a dead network arrives here as a fetch error — and without this it
+ * rendered as "Something went wrong (TypeError: fetch failed)", which reads like a
+ * permission problem and sends people to the wrong person for help.
+ */
+const unreachable =
+  /fetch failed|failed to fetch|network|ECONNREFUSED|ECONNRESET|ENOTFOUND|EAI_AGAIN|ETIMEDOUT|socket hang up/i;
+
+export function isUnreachable(code: string | undefined | null): boolean {
+  return !!code && unreachable.test(code);
+}
+
 export function refusal(code: string | undefined | null): string {
   if (!code) return "Something went wrong. Try again.";
+  if (isUnreachable(code)) {
+    return `The workstation cannot reach the server, so nothing was read or saved. Check the connection and try again. (${code})`;
+  }
   const sentence = human[code];
   return sentence ? `${sentence} (${code})` : `Something went wrong (${code}).`;
 }
