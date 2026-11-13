@@ -5,27 +5,25 @@ register in `constitution/13-ROADMAP/ARCHITECTURAL-GAPS.md` holds the detail and
 the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
-Last measured 2026-11-12: 141 migrations · 57 pgTAP files / 1270 assertions ·
-999 Dart tests (1 skipped) · 24 Playwright tests · 14 asserted demo screenshots.
+Last measured 2026-11-13: 144 migrations · 59 pgTAP files / 1278 assertions ·
+999 Dart tests (1 skipped) · 25 Playwright tests · 14 asserted demo screenshots.
+
+Done since the first draft of this list: **G-67** (a result analyte must belong to
+the ordered panel) and **G-65** (optimistic lock on encounters).
 
 ## Buildable now — in the order I would do them
 
-1. **G-67 — a result analyte need not belong to the ordered panel.** The RPC
-   accepts any LOINC code, so a report can carry an analyte nobody ordered. Small,
-   and it is a clinical-integrity rule that belongs in the database.
-2. **G-59 — an expired step-up forces a page reload**, losing the entered values.
+1. **G-59 — an expired step-up forces a page reload**, losing the entered values.
    Demo-visible friction; the fix is an inline password re-prompt.
-3. **G-55 — no retry/backoff or reachability message.** A dropped connection on
+2. **G-55 — no retry/backoff or reachability message.** A dropped connection on
    sign-in or a read renders a refusal that reads like a permission error.
-4. **G-65 — no optimistic lock on `encounters`.** Two clinicians editing one
-   encounter silently overwrite each other. `version` column + conflict UI.
-5. **G-06 — merge/unmerge.** ADR first, code second: identity is the most
+3. **G-06 — merge/unmerge.** ADR first, code second: identity is the most
    expensive thing to get wrong, and ADR-0010 constrains what a merge may do.
-6. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
+4. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it.
-7. **G-25 — the workstation never writes `provenance`.** Only mobile does.
-8. **G-78 — the app still sends no payment idempotency key.** The workstation does.
-9. **G-75 — no enforced design-token rule.** A grep gate in CI would stop hex
+5. **G-25 — the workstation never writes `provenance`.** Only mobile does.
+6. **G-78 — the app still sends no payment idempotency key.** The workstation does.
+7. **G-75 — no enforced design-token rule.** A grep gate in CI would stop hex
    literals re-entering routes.
 
 ## Needs a decision, not more code
