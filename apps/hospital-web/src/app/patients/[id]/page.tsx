@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { Nav } from "@/components/nav";
@@ -23,7 +24,7 @@ export default async function PatientPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; mergedFrom?: string }>;
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabase();
@@ -71,7 +72,17 @@ export default async function PatientPage({
     );
   }
 
-  const patient = (record ?? {}) as Record<string, string>;
+  const patient = (record ?? {}) as Record<string, string> & {
+    merged?: boolean;
+    requested_id?: string;
+  };
+
+  // A merged record resolves to the survivor (ADR-0012). Every other read on this page — summary,
+  // encounters, care thread — is keyed by the id in the URL, so the page redirects once rather than
+  // showing a survivor's name above a duplicate's empty summary. The banner carries the fact forward.
+  if (patient.merged === true && patient.requested_id) {
+    redirect(`/patients/${patient.id}?mergedFrom=${patient.requested_id}`);
+  }
   const view = (summary ?? {}) as Summary;
   const access = view.access ?? {};
   const s = view.summary ?? {};
@@ -105,6 +116,15 @@ export default async function PatientPage({
       <Nav />
 
       <header className="mb-4">
+        {/* A merged record answers with the survivor (ADR-0012), and the page says which id was asked
+            for. Silence here would let a desk believe it opened the record it typed. */}
+        {sp.mergedFrom && (
+          <p className="mb-3 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
+            You opened a record that has been merged into this one. Everything below is the surviving
+            patient; the record you asked for ({sp.mergedFrom.slice(0, 8)}…) is kept, not deleted, and can be
+            separated again by an administrator.
+          </p>
+        )}
         <h1 className="text-2xl font-semibold">
           {patient.given_name} {patient.family_name}
         </h1>
