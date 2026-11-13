@@ -1,8 +1,9 @@
+import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { Nav } from "@/components/nav";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { createOrder, prescribe, saveEncounter } from "./actions";
+import { createOrder, finalizeEncounter, prescribe, saveEncounter } from "./actions";
 
 export const instant = false;
 
@@ -27,12 +28,48 @@ export default async function PatientPage({
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabase();
 
-  const [{ data: record }, { data: summary }, { data: encounters }] =
-    await Promise.all([
-      supabase.rpc("api_get_patient_record", { p_patient_id: id }),
-      supabase.rpc("api_get_clinician_summary", { p_patient_id: id }),
-      supabase.rpc("api_list_patient_encounters", { p_patient_id: id }),
-    ]);
+  const [
+    { data: record, error: recordError },
+    { data: summary },
+    { data: encounters },
+  ] = await Promise.all([
+    supabase.rpc("api_get_patient_record", { p_patient_id: id }),
+    supabase.rpc("api_get_clinician_summary", { p_patient_id: id }),
+    supabase.rpc("api_list_patient_encounters", { p_patient_id: id }),
+  ]);
+
+  // A record you cannot read is not an empty record. Showing "0 problems, 0 allergies" to a clinician
+  // who has lost access is a lie about the patient, and a dangerous one: it reads as "nothing wrong".
+  if (recordError || !record) {
+    return (
+      <main className="min-h-screen bg-surface p-8 text-ink">
+        <Nav />
+        <h1 className="text-2xl font-semibold">This record is not open to you</h1>
+        {sp.ok === "signed" && (
+          <p
+            role="status"
+            className="mt-4 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
+          >
+            Encounter signed and closed.
+          </p>
+        )}
+        {/* Deliberately not refusal(): the generic "your role cannot look patients up" copy is about
+            the reception lookup, and it would be a lie here. The reason is stated below instead. */}
+        <p className="mt-2 max-w-prose text-sm text-ink-2">
+          You are signed in, but nothing on this patient is visible to you right now.
+        </p>
+        <p className="mt-4 max-w-prose text-sm text-ink-3">
+          Access to a patient record comes from treatment, the patient&apos;s consent, or break-glass.
+          A visit that has been signed and closed is no longer an open treatment relationship — which
+          is why signing a visit removes the record from your list. Nothing has been lost: the note is
+          stored, and the patient can still show it to you.
+        </p>
+        <Link href="/queue" className="mt-6 inline-block text-sm text-accent-ink underline">
+          Back to the queue
+        </Link>
+      </main>
+    );
+  }
 
   const patient = (record ?? {}) as Record<string, string>;
   const view = (summary ?? {}) as Summary;
@@ -246,6 +283,22 @@ export default async function PatientPage({
             Save encounter
           </SubmitButton>
         </form>
+
+        {/* The action existed with no control on any screen, so a visit could never be closed: every
+            patient accumulated open in-progress encounters. Signing is what makes a note final. */}
+        {draft && (
+          <form action={finalizeEncounter} className="mt-4 border-t border-line pt-4">
+            <input type="hidden" name="patientId" value={id} />
+            <input type="hidden" name="encounterId" value={draft.id} />
+            <p className="mb-2 text-xs text-ink-4">
+              Signing closes this visit. The note stays readable and can only be changed by an
+              addendum — it cannot be edited after signing.
+            </p>
+            <SubmitButton className="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-raised">
+              Sign and close encounter
+            </SubmitButton>
+          </form>
+        )}
       </section>
     </main>
   );

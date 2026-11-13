@@ -105,7 +105,18 @@ app (`apps/hospital-web`) is being scaffolded.
   write-path tests are real writes, so a database used for a demo must be reset after
   them or the patient record shows `CBC panel E2E-<timestamp>`.
 - **The demo itself is a script**: `apps/hospital-web/scripts/demo-walkthrough.mjs`
-  signs in for five roles, drives the whole loop and writes 13 asserted screenshots.
+  signs in for five roles, drives the whole loop and writes 15 asserted screenshots.
   It fails loudly rather than screenshotting a wrong screen. See `docs/DEMO.md`.
+- **The demo mutates the seed, so order matters**: reset → `npx playwright test` →
+  reset → demo. It books the day's open slots and signs the open encounter; after
+  signing the chart is closed to the clinician who wrote it (G-84), so the smoke
+  test that expects the encounter form fails on a demo-used database.
+- **Access to a chart comes from an open treatment relationship.** Signing a visit
+  ends it. This is why the patient page renders "nothing on this patient is visible
+  to you right now" rather than an empty chart — an empty chart reads as "nothing
+  wrong with this patient", which is the dangerous lie.
+- **The encounter form carries `encounterId` and `expectedUpdatedAt`.** Without the
+  first, every save minted a new encounter; without the second, two clinicians
+  silently overwrote each other (G-65).
 - **The e2e workflow is inactive by design** until `WUMI_SCHEMA_TOKEN` +
   `WUMI_SCHEMA_REPO` exist; it reports `::notice::` and skips rather than failing.

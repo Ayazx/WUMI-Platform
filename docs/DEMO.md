@@ -18,6 +18,11 @@ That resets the database to the seeded state and prints the TOTP codes. Do it
 dispense a script, and their fixtures (`CBC panel E2E-<timestamp>`) would otherwise
 show up in the patient record on screen.
 
+The reverse is also true, so the order is: `db reset` → `npx playwright test` →
+`db reset` → demo. The suite reads the seeded rows, and this walkthrough mutates
+them — it books the day's open slots and closes the open encounter, after which the
+patient record is deliberately not readable.
+
 Then start the workstation:
 
 ```bash
@@ -49,6 +54,7 @@ through the same `api_*` RPC the Flutter app uses.
 | 6 | Clinician | `doctor@` | Reload the patient | The result appears under **Recent results** with its values and flags — G-80: the provider who ordered it reads it, and its numbers, without a separate labs grant |
 | 7 | Pharmacy | `pharmacist@` | Claim the script → if a safety panel appears, pick a reason per finding → **Dispense** (password) | Row leaves the inbox; the dispense is recorded with its acknowledgement |
 | 8 | Queue → Billing | `clinic.admin@` | **Bill** the arrived appointment, then on Billing record a payment and open **Receipt** | The receipt prints, and says *Statement* until something is paid |
+| 9 | Clinician | `doctor@` | Back on the patient, **Sign and close encounter** | The note becomes final and the record closes to them: the page says *"nothing on this patient is visible to you right now"*. Say why — access came from the open treatment relationship, which signing ends. Nothing is lost (G-84) |
 
 Registration is not on this list because the workstation does not do it yet: new
 patients are registered in the Flutter app (`api_register_patient`, from the

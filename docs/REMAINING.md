@@ -6,10 +6,13 @@ the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
 Last measured 2026-11-13: 144 migrations · 59 pgTAP files / 1278 assertions ·
-999 Dart tests (1 skipped) · 25 Playwright tests · 14 asserted demo screenshots.
+999 Dart tests (1 skipped) · 25 Playwright tests · 15 asserted demo screenshots.
 
 Done since the first draft of this list: **G-67** (a result analyte must belong to
-the ordered panel) and **G-65** (optimistic lock on encounters).
+the ordered panel), **G-65** (optimistic lock on encounters), and the two things
+that came out of walking the demo: a visit could never be **signed** from the
+workstation (the action existed, no screen called it), and the Save form never
+posted `encounterId`, so every save minted a new empty encounter.
 
 ## Buildable now — in the order I would do them
 
@@ -28,6 +31,11 @@ the ordered panel) and **G-65** (optimistic lock on encounters).
 
 ## Needs a decision, not more code
 
+- **G-84 — the author cannot read the note they signed.** Access comes from the
+  open treatment relationship, which signing ends, so the record closes to the
+  person who wrote it. Correct for a colleague, wrong for the author, and there is
+  no addendum path. The branch that would fix it is patient-wide unless it is
+  narrowed per category — a design decision plus an ADR, not a widen.
 - **G-82 — a contraindicated interaction offers the same override picker as a
   major one.** Either contraindications get their own vocabulary (prescriber
   re-authorisation only) or the dispense is refused outright. Then enforce it in

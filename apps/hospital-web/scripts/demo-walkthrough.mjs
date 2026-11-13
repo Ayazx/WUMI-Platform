@@ -82,7 +82,7 @@ await doctor.getByRole("status").filter({ hasText: /order/i }).waitFor();
 
 await doctor.getByLabel("Medication").selectOption({ index: 0 });
 await doctor.getByRole("button", { name: "Prescribe" }).click();
-await doctor.getByRole("status").filter({ hasText: /prescribed/i }).waitFor();
+await doctor.getByRole("status").filter({ hasText: /prescription/i }).waitFor();
 await shot(doctor, "clinician-ordered");
 
 // ── the lab results it and signs ───────────────────────────────────────────────
@@ -112,6 +112,7 @@ await doctor.goto(`${BASE}/patients/${PATIENT}`);
 const results = doctor.locator("section", { hasText: "Recent results" });
 must(await results.getByText(label).isVisible(), "the released result is not in Recent results");
 await shot(doctor, "clinician-result-visible");
+
 
 // ── the pharmacy acknowledges the interaction and dispenses ────────────────────
 const pharmacy = await signIn("pharmacist@wumihealth.dev");
@@ -163,6 +164,14 @@ await shot(cashier, "invoice-paid");
 await cashier.getByRole("link", { name: /receipt/i }).click();
 await cashier.waitForURL(/\/receipt$/, { timeout: 20_000 });
 await shot(cashier, "receipt");
+
+
+// Last: the clinician closes the visit. Signing ends the treatment relationship, so the record stops
+// being open to them — the page says so instead of showing an empty chart (G-84).
+await doctor.goto(`${BASE}/patients/${PATIENT}`);
+await doctor.getByRole("button", { name: "Sign and close encounter" }).click();
+await doctor.getByRole("status").filter({ hasText: /signed/i }).waitFor();
+await shot(doctor, "clinician-signed");
 
 await browser.close();
 console.log(`\n${step} screenshots. Every step asserted against the screen.`);
