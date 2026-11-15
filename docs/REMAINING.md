@@ -35,33 +35,64 @@ posted `encounterId`, so every save minted a new empty encounter.
 
 ## Buildable now — in the order I would do them
 
-1. **G-06 — merge/unmerge.** Built end to end (ADR-0012): the pointer, the permission,
-   the RPCs, family reads, the write refusal, and a `/merge` desk. What is left is the
-   resolver in the read RPCs that still take an id at face value (clinician summary, care
-   thread) and a list on the record of what was merged into it.
-2. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
-   durable for four safe operations; nothing shows it.
+> **Wave 1 of the backend program is landed** (2026-11-15): P-01 identity and access, P-02
+> front-desk identity, P-03 the author reads what they signed, P-06 the rate limiter,
+> P-08 the two invariant gates, P-14 the five decision notes. Measured after it:
+> **68 pgTAP files / 1372 assertions PASS** (baseline 60 / 1300), and 4 new workstation
+> screens or controls. Each closure is recorded in `ARCHITECTURAL-GAPS.md` with its
+> assertion count.
+
+1. **G-18 / G-30 / G-35 — rate limiting, read half.** Writes are covered by one trigger on
+   all 63 tables (ADR-0013). Reads are not, and the remainder is *counted* rather than
+   described: `authz.rate_limit_unwired()` reports 94 writing + 50 reading `api_*`. Wire
+   `authz.rate_limit` into the reading RPCs, most expensive first (export, FHIR, summaries).
+2. **G-06 — merge/unmerge, the last read path.** The pointer, the permission, the RPCs,
+   family reads, the write refusal and the `/merge` desk are built. What is left is the
+   resolver in `api_get_clinician_summary` and `api_get_care_thread`, a list on the record
+   of what was merged into it, and an undo control on `/merge`.
+3. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
+   durable for four safe operations; nothing shows it. `outbox_entries` has no
+   `user_id`/`organization_id`, so no desk can honestly show "your pending writes" until
+   that column exists.
 
 
 
 ## Needs a decision, not more code
 
-- **G-84 — the author cannot read the note they signed.** Access comes from the
-  open treatment relationship, which signing ends, so the record closes to the
-  person who wrote it. Correct for a colleague, wrong for the author, and there is
-  no addendum path. The branch that would fix it is patient-wide unless it is
-  narrowed per category — a design decision plus an ADR, not a widen.
+- **G-85 — an administrator can deny any permission to anyone, at any facility.**
+  `api_admin_set_override` checks that a *grant* is a subset of the caller's own
+  permissions; the *deny* branch has no such check, and deny wins. A global
+  administrator can lock a facility's only administrator out of `staff.manage`
+  with no way back from inside that facility. Found 2026-11-15 while measuring the
+  super-admin blast radius. Needs a rule: deny only what you hold, or deny is
+  super-admin break-glass.
+- **G-41 — how far a super-admin should reach.** Measured, not narrowed:
+  `docs/security/SUPER-ADMIN-REACH.md` lists the 30 RPCs a global membership reaches
+  across tenants and the 7 of 18 permissions it holds everywhere. Three proposals in
+  §6, none implemented, each with a cost.
 - **G-82 — a contraindicated interaction offers the same override picker as a
   major one.** Either contraindications get their own vocabulary (prescriber
   re-authorisation only) or the dispense is refused outright. Then enforce it in
   the RPC, not the picker. Clinical policy.
-- **G-83 / G-28 — the front desk cannot look a patient up.** `api_lookup_patient`
-  is gated on `encounter.write`. Either a narrow front-desk identity permission
-  (demographics only, audited) or Reception stays a clinician surface.
+- **G-83 / G-28 — closed 2026-11-15.** A narrow `identity.lookup` permission and a
+  demographics-only lookup; the clinical lookup is unchanged. Kept here only so the
+  decision's shape is on record: the desk got a second, smaller door rather than a
+  wider one.
 - **G-66 — numeric observation values are plaintext.** Encrypting numbers costs
   range queries and trending; the decision is a product one, not a code one.
-- **G-42 / G-50 — retention and legal hold.** Both need legal input before a job
-  can be written that deletes anything.
+  → `decisions/G-66-numeric-observation-values.md` (recommends: keep plaintext, encrypt
+  `patients` demographics first).
+- **G-42 — retention.** Which period per record class, and what removes it. Needs
+  legal input before a job can be written that deletes anything.
+  → `decisions/G-42-retention.md` (recommends: policy table + dry run now, no destructive job).
+- **G-50 — legal hold.** Nothing to honour it yet, so it must ship with G-42's dry run.
+  → `decisions/G-50-legal-hold.md` (recommends: `legal_holds` table + one shared helper).
+- **G-44 — deletion/anonymisation.** No erasure exists, and a hard delete is blocked by
+  `RESTRICT` FKs on invoices and identity verifications.
+  → `decisions/G-44-deletion-anonymisation.md` (recommends: request + dry run now, anonymise
+  only after legal answers).
+- **G-47 — de-identification for research.** Blocked on what a dataset may contain, not on code.
+  → `decisions/G-47-de-identification.md` (recommends: versioned, per-dataset-salted snapshot).
 - **G-24 — Urdu/RTL on the workstation.** Mobile is localised; the web is
   English-only. Whether the web needs it is a market decision.
 - **G-22 — the pitch deck still calls billing and rails "future"; both ship.**

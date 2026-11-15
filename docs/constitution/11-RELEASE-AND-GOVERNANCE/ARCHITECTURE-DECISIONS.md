@@ -262,3 +262,56 @@ Rejected alternatives:
 Consequences:
 Reverse if:
 ```
+
+---
+
+## ADR-0013 — Rate limiting lives in a trigger, and the coverage is counted
+
+**Status:** Accepted · 2026-11-15 · P-06 · gaps G-18, G-30, G-35
+
+### Context
+
+Three search RPCs and break-glass had a limit; the other ~140 `api_*` functions had none. A stolen
+session could hammer the database, and an expensive export cost the same as a cheap list.
+
+### Options
+
+1. **PostgREST pre-request hook** (`pgrst.db_pre_request` on `authenticator`). One function, every
+   request, no edits. *Tried and rejected.* On this stack (PostgREST reporting 16.5 behind Kong) the
+   setting was accepted by the role, `NOTIFY pgrst, 'reload config'` was issued, the REST container was
+   restarted, and the hook function was **never called** — a probe table stayed empty across a real
+   `POST /rest/v1/rpc/`. An enforcement point that cannot be shown to fire is not an enforcement point.
+   It would also only cover PostgREST traffic, not a direct SQL caller.
+2. **A guard call at the top of every `api_*`.** Precise, but 94 of 144 functions write and all of them
+   would need editing in one migration — the change that breaks a call path nobody tested — and it still
+   misses a direct SQL writer.
+3. **A trigger on every table.** Every write passes through it regardless of which function or client
+   made it, which is the same argument the audit trigger already won.
+
+### Decision
+
+Option 3 for writes: `authz.rate_limit_write()` attached to all 63 public base tables, bucket
+`db_write`, 240 rows per caller per minute. It skips when `auth.uid()` is null, so migrations, the seed,
+`pg_cron` and pgTAP fixtures are not throttled — throttling infrastructure would make the database
+unusable rather than safer.
+
+Option 2 remains for reads, and it is **measured, not assumed**: `authz.rate_limit_unwired()` lists every
+`api_*` whose body does not call `authz.rate_limit`, with a `writes` flag. At the time of writing that is
+**94 writing and 50 reading functions**. The pgTAP gate asserts the list only shrinks.
+
+### Consequences
+
+- A write burst is refused at the table with `rate_limited`, whichever RPC made it, including a future
+  writer that forgets.
+- Reads are not yet covered. G-18 and G-30 stay **partially closed** with a count, not "done".
+- The 240/minute ceiling is a judgement, not a measurement of real clinic behaviour — no clinic has run
+  on this system. It is the first number to revisit after real sessions.
+- A legitimate bulk import by a signed-in user would hit the ceiling. Today no such import exists; if one
+  is added it must run as infrastructure or take an explicit exemption, and that exemption is itself a
+  gap.
+
+### The test that proves it
+
+`supabase/tests/rate_limit_test.sql` — 8 assertions: the budget counts, refuses the call after it, is
+per-user, fires at the table on the 241st write, leaves reads alone, and does not throttle a caller with
+no identity.
