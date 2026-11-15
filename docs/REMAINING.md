@@ -29,6 +29,10 @@ that came out of walking the demo: a visit could never be **signed** from the
 workstation (the action existed, no screen called it), and the Save form never
 posted `encounterId`, so every save minted a new empty encounter.
 
+> **The backend-completion program is specified** in
+> `docs/prompts/BACKEND-COMPLETION-MASTER-PROMPT.md`: 14 work packages, four waves, the
+> agent topology and the acceptance gates. The list below is the human-sized version.
+
 ## Buildable now — in the order I would do them
 
 1. **G-06 — merge/unmerge.** Built end to end (ADR-0012): the pointer, the permission,
