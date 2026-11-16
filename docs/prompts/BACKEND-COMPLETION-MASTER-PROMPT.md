@@ -569,3 +569,40 @@ touches; the verifier reads the diff and the tests, not the whole repo. If a lan
 three files it has not read, it reports `BLOCKED — needs recon` and the orchestrator
 dispatches `explore`.
 
+
+---
+
+## 13. Progress ledger — measured, not remembered
+
+**Last updated:** 2026-11-15. Numbers here were taken from a clean `db reset` followed by the
+two suites; anything older is in `docs/REMAINING.md`.
+
+| Package | State | What proves it |
+|---|---|---|
+| P-01 identity & access | **done** | membership windows inside `authz.has_permission`; RPC-only membership writes; `api_get_access_matrix`, `api_get_user_permissions`, add/change/end membership; session revocation; record export. 42 pgTAP assertions across 4 files |
+| P-02 front desk | **done** | `identity.lookup` + `api_lookup_patient_demographics` (masked CNIC, year only, audited before the result, 60/h) |
+| P-03 author reads own visit | **done** | `authz.authored_encounter` scopes the grant to one visit; `api_get_encounter_visit` |
+| P-04 merge tail | **done** | `api_list_merged_into` |
+| P-06 rate limiting | **partial** | writes: one trigger on all 63 tables. reads: 7 of 56 budgeted (…168); the rest counted by `authz.rate_limit_unwired()`. Hook approach rejected on measurement (ADR-0013) |
+| P-07 freeze + incidents | **done (DB + screen)** | `api_set_facility_freeze`, `incidents` + 3 RPCs, `/operations`, `docs/operations/RUNBOOK.md`, `INCIDENTS.md`. 10 + 8 + 7 assertions |
+| P-08 gates | **done** | tenant RPC gate (21 tables, 27 allowlisted with reasons) + PHI-log gate inside `npm run lint`; both demonstrated failing on planted violations |
+| P-11 verification surface | **done, with the provider wall stated** | `/reception` badge + start; `api_list_identity_services` decides what is on offer; only the local mock is enabled, so nothing real is verified |
+| P-12 compliance artefacts | **partial** | processors register, lineage RPC, notice version in the chart read. Retention / deletion / de-identification / legal hold remain **decision notes only** (`docs/decisions/`) |
+| P-14 decision notes | **done** | G-42, G-44, G-47, G-50, G-66, and G-85 (deny override) |
+| P-05 offline correctness | **not started** | |
+| P-09 FHIR + terminology | **not started** | |
+| P-10 scheduling / inbox recovery | **not started** | |
+| P-13 clinical safety policy | **blocked on a named clinician** | |
+
+**Two defects this program created and then fixed, both found by measurement rather than review.**
+Recorded because the pattern matters more than the fix:
+
+- **G-87** — a chart read was marked `STABLE` while it writes an audit row. PostgREST runs a
+  `STABLE` function in a read-only transaction, so every chart read failed and the workstation
+  said "This record is not open to you". pgTAP could not see it: it calls functions in a
+  read-write transaction. The browser suite caught it. Rule: a function that audits its own
+  reads is `VOLATILE`.
+- **G-86** — a permission guard of the shape `has_permission(...) or current_role_at(...) =
+  'super_admin'` evaluated to `NULL` for any authenticated caller with no membership row, and
+  `IF NULL` does not raise. Four RPCs were reachable by a patient account. Rule: never let a
+  permission decision evaluate to `NULL`.
