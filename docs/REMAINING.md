@@ -75,8 +75,9 @@ posted `encounterId`, so every save minted a new empty encounter.
   permissions; the *deny* branch has no such check, and deny wins. A global
   administrator can lock a facility's only administrator out of `staff.manage`
   with no way back from inside that facility. Found 2026-11-15 while measuring the
-  super-admin blast radius. Needs a rule: deny only what you hold, or deny is
-  super-admin break-glass.
+  super-admin blast radius. **Decision note written:** `docs/decisions/G-85-deny-override.md`
+  — four options, recommendation (deny is super_admin-only and subset-checked), the six
+  assertions that would prove it, and what each option costs. Unsigned: no code changed.
 - **G-41 — how far a super-admin should reach.** Measured, not narrowed:
   `docs/security/SUPER-ADMIN-REACH.md` lists the 30 RPCs a global membership reaches
   across tenants and the 7 of 18 permissions it holds everywhere. Three proposals in
