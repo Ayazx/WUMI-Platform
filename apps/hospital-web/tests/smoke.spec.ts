@@ -49,9 +49,13 @@ test("reception looks a patient up by CNIC", async ({ page }) => {
   await page.goto("/reception");
   await page.getByLabel("CNIC or card").fill(CNIC);
   await page.getByRole("button", { name: "Search" }).click();
-  // The result card names the patient; never assert on a generated record id.
-  await expect(page.getByRole("heading", { name: /Dev/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: /Open chart/ })).toBeVisible();
+  // P-02 (…155): the desk gets identity, not the chart. The CNIC comes back masked and the birth date
+  // is a year, and there is deliberately no link into the record.
+  const row = page.getByRole("row", { name: /Dev Patient/ });
+  await expect(row).toBeVisible();
+  await expect(row.getByText(/\*\*\*\*-\d{4}/)).toBeVisible();
+  await expect(row.getByText(/^19\d{2}$/)).toBeVisible();
+  await expect(page.getByRole("link", { name: /Open chart/ })).toHaveCount(0);
 });
 
 test("unknown identifier reports no record", async ({ page }) => {

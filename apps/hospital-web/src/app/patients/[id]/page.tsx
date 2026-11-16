@@ -143,7 +143,7 @@ export default async function PatientPage({
             same access check — will not refuse. The route still answers 403 if it does. */}
         <a
           href={`/api/patients/${id}/export`}
-          className="text-accent-ink underline-offset-2 hover:underline"
+          className="text-accent-ink underline underline-offset-2"
         >
           Download record
         </a>
