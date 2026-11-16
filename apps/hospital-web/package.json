@@ -6,7 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint && node scripts/check-tokens.mjs",
+    "lint": "eslint && node scripts/check-tokens.mjs && node scripts/check-phi-logs.mjs",
     "test:e2e": "playwright test"
   },
   "dependencies": {

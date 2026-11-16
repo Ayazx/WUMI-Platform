@@ -138,6 +138,15 @@ export default async function PatientPage({
         {access.consent_encounters ? "granted" : "not granted"} · labs{" "}
         {access.consent_labs ? "granted" : "not granted"} · prescriptions{" "}
         {access.consent_prescriptions ? "granted" : "not granted"}
+        {" · "}
+        {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
+            same access check — will not refuse. The route still answers 403 if it does. */}
+        <a
+          href={`/api/patients/${id}/export`}
+          className="text-accent-ink underline-offset-2 hover:underline"
+        >
+          Download record
+        </a>
       </p>
 
       {(sp.ok || sp.err) && (

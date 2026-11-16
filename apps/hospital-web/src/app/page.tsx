@@ -123,6 +123,10 @@ export default async function Home() {
           {today(facility?.timezone)} · {user?.email} ·{" "}
           <span className="text-ink-2">{claims.role ?? "no role"}</span>
           {claims.aal && <> · session {claims.aal}</>}
+          {" · "}
+          <Link href="/sessions" className="text-accent-ink underline-offset-2 hover:underline">
+            sessions
+          </Link>
         </p>
       </header>
 

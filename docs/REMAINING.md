@@ -5,7 +5,7 @@ register in `constitution/13-ROADMAP/ARCHITECTURAL-GAPS.md` holds the detail and
 the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
-Last measured 2026-11-13: 150 migrations · 60 pgTAP files / 1300 assertions ·
+Last measured 2026-11-15: 163 migrations · 74 pgTAP files / 1413 assertions ·
 999 Dart tests (1 skipped) · 32 Playwright tests · 15 asserted demo screenshots.
 
 Done since the first draft of this list: **G-25** — no client wrote `provenance` at
@@ -35,21 +35,30 @@ posted `encounterId`, so every save minted a new empty encounter.
 
 ## Buildable now — in the order I would do them
 
-> **Wave 1 of the backend program is landed** (2026-11-15): P-01 identity and access, P-02
-> front-desk identity, P-03 the author reads what they signed, P-06 the rate limiter,
-> P-08 the two invariant gates, P-14 the five decision notes. Measured after it:
-> **68 pgTAP files / 1372 assertions PASS** (baseline 60 / 1300), and 4 new workstation
-> screens or controls. Each closure is recorded in `ARCHITECTURAL-GAPS.md` with its
-> assertion count.
+> **Waves 1–2 of the backend program are landed** (2026-11-15): P-01 identity and access,
+> P-02 front-desk identity, P-03 the author reads what they signed, P-04 the merge tail,
+> P-06 the rate limiter, P-07 facility freeze + incidents (G-52/G-53/G-54), P-08 the two
+> invariant gates, P-12 lineage, the processor register and the notice version in the chart
+> read (G-45/G-46/G-49), P-14 the five decision notes. Measured after it: **74 pgTAP files /
+> 1413 assertions PASS** (baseline 60 / 1300), 4 new workstation screens or controls. Each
+> closure is recorded in `ARCHITECTURAL-GAPS.md` with its assertion count.
+>
+> Wave 2 also closed **G-86**, which no test was written to find: `processors_notice_test`
+> asserted a patient could not read the processor register, and it read every row. The cause
+> was a permission guard evaluating to NULL (`false OR NULL`), which PL/pgSQL's `IF` does not
+> treat as a refusal — four RPCs could be reached by any authenticated account with no current
+> membership row. Fixed at the source plus an existence-leak in the incident RPCs.
 
 1. **G-18 / G-30 / G-35 — rate limiting, read half.** Writes are covered by one trigger on
    all 63 tables (ADR-0013). Reads are not, and the remainder is *counted* rather than
    described: `authz.rate_limit_unwired()` reports 94 writing + 50 reading `api_*`. Wire
    `authz.rate_limit` into the reading RPCs, most expensive first (export, FHIR, summaries).
 2. **G-06 — merge/unmerge, the last read path.** The pointer, the permission, the RPCs,
-   family reads, the write refusal and the `/merge` desk are built. What is left is the
-   resolver in `api_get_clinician_summary` and `api_get_care_thread`, a list on the record
-   of what was merged into it, and an undo control on `/merge`.
+   family reads, the write refusal, the `/merge` desk and `api_list_merged_into` (the record's
+   own list of what was merged into it) are built. What is left is the resolver in
+   `api_get_clinician_summary` and `api_get_care_thread` — deliberately not done, because a
+   family-wide summary would read a duplicate's rows under a consent never granted for them —
+   and an undo control on `/merge`. The summary half needs a decision on family-level consent.
 3. **G-12 — no staff-facing queue and no conflict detection.** The outbox is
    durable for four safe operations; nothing shows it. `outbox_entries` has no
    `user_id`/`organization_id`, so no desk can honestly show "your pending writes" until

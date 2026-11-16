@@ -8,9 +8,12 @@ const human: Record<string, string> = {
     "Your role cannot open patient records. Ask a clinician or an administrator to look this up.",
   not_authenticated: "Your session expired. Sign in again.",
   lookup_input_required: "Type a CNIC or scan a card first.",
+  rate_limited:
+    "Too many searches from this account in the last hour. Nothing was searched. Wait until the hour is up, then try once more.",
   invalid_argument: "That value is not valid. Check it and try again.",
   insufficient_authority: "You do not have permission for this action.",
   not_found: "No matching record.",
+  patient_not_found: "No such patient record.",
   contraindicated_blocked:
     "Blocked by a safety check. A pharmacist must record a reason to proceed.",
   already_claimed: "Someone else has already taken this item. Refresh the list.",
@@ -53,6 +56,9 @@ const human: Record<string, string> = {
   encounter_not_editable:
     "That visit is signed and closed. A change now needs an addendum, not an edit.",
   encounter_not_found: "No such visit on this record.",
+  encounter_not_finalized:
+    "This visit is not signed yet, so it is edited rather than amended. Nothing was added.",
+  addendum_text_required: "Type the addendum before saving.",
   linked_encounter_locked_or_invalid:
     "The visit this belongs to is closed, so nothing can be added to it.",
   invalid_encounter_class: "That visit type is not one the facility offers (for example AMB or EMER).",
