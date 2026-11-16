@@ -5,7 +5,7 @@ register in `constitution/13-ROADMAP/ARCHITECTURAL-GAPS.md` holds the detail and
 the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
-Last measured 2026-11-15: 168 migrations · 78 pgTAP files / 1433 assertions ·
+Last measured 2026-11-15: 167 migrations · 78 pgTAP files / 1433 assertions ·
 999 Dart tests (1 skipped) · 39 Playwright tests · 15 asserted demo screenshots.
 
 Done since the first draft of this list: **G-25** — no client wrote `provenance` at
