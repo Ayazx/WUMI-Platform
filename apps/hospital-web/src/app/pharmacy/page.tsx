@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { InboxRefresh } from "@/components/inbox-refresh";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptPrescription, dispensePrescription } from "./actions";
 
@@ -53,12 +54,13 @@ export default async function PharmacyPage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
-  const [{ data, error }, { data: mine }] = await Promise.all([
+  const [{ data, error }, { data: mine }, { data: pollSeconds }] = await Promise.all([
     supabase.rpc("api_get_pharmacy_inbox", {}),
     // The inbox withholds the drug name until a script is claimed (D6-28/D6-39), and a pharmacist
     // must not dispense blind — so claimed rows get their name from the my-work list, which is
     // exactly the surface that may show it.
     supabase.rpc("api_get_pharmacy_prescriptions", {}),
+    supabase.rpc("inbox_poll_interval_seconds"),
   ]);
 
   const names = new Map(
@@ -94,6 +96,7 @@ export default async function PharmacyPage({
   return (
     <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
+      <InboxRefresh intervalSeconds={Number(pollSeconds ?? 30)} />
       <h1 className="mb-1 text-2xl font-semibold">Pharmacy inbox</h1>
       <p className="mb-6 text-sm text-ink-3">
         {waiting} waiting to be claimed · {rows.length} in the inbox

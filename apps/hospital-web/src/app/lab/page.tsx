@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Nav } from "@/components/nav";
+import { InboxRefresh } from "@/components/inbox-refresh";
 import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptOrder } from "./actions";
@@ -25,7 +26,10 @@ export default async function LabPage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("api_get_lab_inbox", {});
+  const [{ data, error }, { data: pollSeconds }] = await Promise.all([
+    supabase.rpc("api_get_lab_inbox", {}),
+    supabase.rpc("inbox_poll_interval_seconds"),
+  ]);
 
   const orders = (data ?? []) as Order[];
   const waiting = orders.filter((o) => !o.accepted).length;
@@ -33,6 +37,7 @@ export default async function LabPage({
   return (
     <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
+      <InboxRefresh intervalSeconds={Number(pollSeconds ?? 30)} />
       <h1 className="mb-1 text-2xl font-semibold">Lab inbox</h1>
       <p className="mb-6 text-sm text-ink-3">
         {waiting} waiting to be claimed · {orders.length} in the inbox

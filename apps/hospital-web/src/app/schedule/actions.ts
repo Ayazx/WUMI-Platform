@@ -17,10 +17,32 @@ export async function bookAppointment(formData: FormData) {
     p_description: String(formData.get("description") ?? "") || null,
   });
 
-  const result = (data ?? {}) as { booked?: boolean; reason?: string; detail?: string };
+  type Alternative = { start: string; end: string; start_local: string; end_local: string };
+  const result = (data ?? {}) as {
+    booked?: boolean;
+    reason?: string;
+    detail?: string;
+    alternatives?: Alternative[];
+  };
   if (error || !result.booked) {
     const reason = error?.message ?? [result.reason, result.detail].filter(Boolean).join(": ");
-    redirect(`/schedule?date=${day}&err=${encodeURIComponent(reason || "booking_failed")}`);
+    // Carry the search context back with the refusal. Without `q` the returning page has no
+    // patient to book, so it hid the alternatives card that existed precisely to recover this click.
+    const q = String(formData.get("q") ?? "");
+    const practitionerId = String(formData.get("practitionerId") ?? "");
+    const params = new URLSearchParams({ date: day, err: reason || "booking_failed" });
+    if (q) params.set("q", q);
+    if (practitionerId) params.set("practitioner", practitionerId);
+    // `alternatives` is the SAME recovery payload the availability engine produced on the
+    // server (migration …0172). Carry it to the desk so a loser can pick one without
+    // re-searching; nothing is reserved here, the retry still goes through the RPC.
+    if (result.reason === "slot_taken") {
+      const alternatives = (result.alternatives ?? []).map(
+        ({ start, end, start_local, end_local }) => ({ start, end, start_local, end_local }),
+      );
+      if (alternatives.length) params.set("alts", JSON.stringify(alternatives));
+    }
+    redirect(`/schedule?${params.toString()}`);
   }
 
   redirect("/queue?ok=booked");

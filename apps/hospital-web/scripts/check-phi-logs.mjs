@@ -70,8 +70,7 @@ function commentedOut(text, index) {
   return ["//", "--", "*", "/*"].some((marker) => before.startsWith(marker));
 }
 
-function scan(file) {
-  const text = readFileSync(file, "utf8");
+export function scanText(text, file) {
   const re = file.endsWith(".sql") ? SQL_LOG : TS_LOG;
   const hits = [];
   re.lastIndex = 0;
@@ -96,6 +95,32 @@ function scan(file) {
   return hits;
 }
 
+function scan(file) {
+  return scanText(readFileSync(file, "utf8"), file);
+}
+
+/**
+ * A gate that only ever runs on a clean tree proves nothing. These planted violations and their clean
+ * controls run on EVERY invocation, so a broken regex or a skipped scan fails the gate instead of
+ * printing a reassuring "no identifier in a log statement".
+ */
+function selfTest() {
+  const cases = [
+    ["console.error('save failed', patient_id);", "self-test.ts", true, "TS identifier"],
+    ["console.log('saved', requestId);", "self-test.ts", false, "TS clean control"],
+    ["raise notice 'patient %', v_patient_id;", "self-test.sql", true, "SQL identifier"],
+    ["raise notice 'saved %', v_request_id;", "self-test.sql", false, "SQL clean control"],
+  ];
+  const failures = cases.filter(([text, file, expected]) =>
+    (scanText(text, file).length > 0) !== expected,
+  );
+  if (failures.length) {
+    console.error("phi logs: SELF-TEST FAILED — the gate can no longer detect a planted violation: " +
+      failures.map((f) => f[3]).join(", "));
+    process.exit(1);
+  }
+}
+
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
@@ -110,11 +135,17 @@ if (existsSync(MIGRATIONS)) {
     if (name.endsWith(".sql")) files.push(join(MIGRATIONS, name));
   }
 } else {
-  console.warn(
-    `phi logs: migrations not found at ${MIGRATIONS} — SQL half skipped (set WUMI_MIGRATIONS_DIR)`,
+  // Fail CLOSED. The old warning let CI print "no identifier in a log statement" while scanning none of
+  // the SQL. The migrations live in the sibling wumi-health repo; CI must check it out and set
+  // WUMI_MIGRATIONS_DIR, exactly as the e2e job already does.
+  console.error(
+    `phi logs: migrations not found at ${MIGRATIONS} — refusing to claim the SQL half is clean. ` +
+      `Set WUMI_MIGRATIONS_DIR to the checked-out wumi-health/supabase/migrations directory.`,
   );
+  process.exit(1);
 }
 
+selfTest();
 const hits = files.flatMap(scan);
 
 if (hits.length) {

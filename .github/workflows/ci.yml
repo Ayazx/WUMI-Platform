@@ -23,6 +23,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # G-31 scans SQL migrations too. The schema lives in the sibling private repo, so CI must
+      # check it out. WUMI_SCHEMA_REPO_TOKEN is a PAT with read access to Ayazx/WUMI-V1.01; until it
+      # exists the PHI gate fails closed instead of silently scanning only src/.
+      - name: Check out schema for the PHI gate
+        uses: actions/checkout@v4
+        with:
+          repository: Ayazx/WUMI-V1.01
+          path: wumi-health
+          token: ${{ secrets.WUMI_SCHEMA_REPO_TOKEN }}
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -32,8 +42,10 @@ jobs:
       - name: Install (lockfile-strict)
         run: npm ci
 
-      - name: Lint (includes the design-token gate, G-75)
+      - name: Lint (design-token gate G-75 + PHI-log gate G-31, both with planted-violation self-tests)
         run: npm run lint
+        env:
+          WUMI_MIGRATIONS_DIR: ${{ github.workspace }}/wumi-health/supabase/migrations
 
       - name: Typecheck + production build
         run: npm run build

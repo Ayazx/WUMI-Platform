@@ -315,3 +315,38 @@ Option 2 remains for reads, and it is **measured, not assumed**: `authz.rate_lim
 `supabase/tests/rate_limit_test.sql` — 8 assertions: the budget counts, refuses the call after it, is
 per-user, fires at the table on the 241st write, leaves reads alone, and does not throttle a caller with
 no identity.
+
+---
+
+## ADR-0014 — Offline payload encryption uses a keystore-held AES key, not SQLCipher
+
+**Status:** ACCEPTED 2026-11-17 · P-05
+**Context:** queued outbox payloads held PHI in plaintext in the device database. Two options were
+measurable: SQLCipher (encrypts the whole file; needs a new dependency and a schema migration for an
+already-shipped DB) or AES-GCM through the project's existing `ColumnCipher`, with the 256-bit key in
+`flutter_secure_storage` (Android Keystore / iOS Keychain).
+**Decision:** use the existing `ColumnCipher` path with an injectable key for tests. No new dependency;
+every enqueue goes through `OutboxDatabase.enqueue`, so there is one insertion path to audit.
+**What it costs:** the key's hardware backing is `[UNVERIFIED]` — this environment has no device or
+platform channel to measure it, and the global test harness mocks that channel with a fixed key. Raw
+bytes and restart survival are proven by `test/core/outbox_conflict_test.dart`; "hardware-backed" is
+not claimed.
+**What breaks if reversed:** importing SQLCipher later would require a migration of existing queues
+and a new dependency decision. The dead-letter/conflict machinery is independent of the cipher and
+would not change.
+
+## ADR-0015 — FHIR mapping lives in the database, not a TypeScript module
+
+**Status:** ACCEPTED 2026-11-17 · P-09
+**Context:** the export could be a TS mapping layer beside the server surface, or SQL functions next
+to the data they serialise. The workstation, the mobile app and any future client must produce the
+same bundle.
+**Decision:** emit the bundle in `public.api_export_fhir_bundle(p_patient_id)` (…0169), behind the
+same `authz.has_patient_access` gate as the chart and record export. A download writes one audited
+disclosure row. Full rationale and the resource → table → columns mapping table are in
+`docs/interop/FHIR-EXPORT.md`.
+**What it costs:** mapping logic is SQL, which is harder to unit-test in isolation than TS; the
+golden-bundle pgTAP fixture is the compensating control (27 seeded resources compared field by field).
+Structural JSON validation only — no external FHIR validator was assumed or run.
+**What breaks if reversed:** a TS mapper would become a second place where a clinical code is
+interpreted, and two clients could disagree about what "this patient's FHIR" means.

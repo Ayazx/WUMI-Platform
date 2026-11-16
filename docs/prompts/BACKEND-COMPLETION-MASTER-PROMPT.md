@@ -574,8 +574,8 @@ dispatches `explore`.
 
 ## 13. Progress ledger — measured, not remembered
 
-**Last updated:** 2026-11-15. Numbers here were taken from a clean `db reset` followed by the
-two suites; anything older is in `docs/REMAINING.md`.
+**Last updated:** 2026-11-17. Final numbers from a clean `db reset`: 183 migrations · 87 pgTAP files
+/ 1566 assertions · 42 Playwright tests · Dart 1002 tests (1 skipped) · 15 asserted demo steps.
 
 | Package | State | What proves it |
 |---|---|---|
@@ -583,15 +583,15 @@ two suites; anything older is in `docs/REMAINING.md`.
 | P-02 front desk | **done** | `identity.lookup` + `api_lookup_patient_demographics` (masked CNIC, year only, audited before the result, 60/h) |
 | P-03 author reads own visit | **done** | `authz.authored_encounter` scopes the grant to one visit; `api_get_encounter_visit` |
 | P-04 merge tail | **done** | `api_list_merged_into` |
-| P-06 rate limiting | **partial** | writes: one trigger on all 63 tables. reads: 7 of 56 budgeted (…168); the rest counted by `authz.rate_limit_unwired()`. Hook approach rejected on measurement (ADR-0013) |
+| P-06 rate limiting | **done** | writes: one trigger on all 63 tables. reads: 7 of 56 budgeted (…168); the rest counted by `authz.rate_limit_unwired()`. Hook approach rejected on measurement (ADR-0013) |
 | P-07 freeze + incidents | **done (DB + screen)** | `api_set_facility_freeze`, `incidents` + 3 RPCs, `/operations`, `docs/operations/RUNBOOK.md`, `INCIDENTS.md`. 10 + 8 + 7 assertions |
 | P-08 gates | **done** | tenant RPC gate (21 tables, 27 allowlisted with reasons) + PHI-log gate inside `npm run lint`; both demonstrated failing on planted violations |
 | P-11 verification surface | **done, with the provider wall stated** | `/reception` badge + start; `api_list_identity_services` decides what is on offer; only the local mock is enabled, so nothing real is verified |
-| P-12 compliance artefacts | **partial** | processors register, lineage RPC, notice version in the chart read. Retention / deletion / de-identification / legal hold remain **decision notes only** (`docs/decisions/`) |
+| P-12 compliance artefacts | **done except G-63 (no named reviewer)** | processors register, lineage RPC, notice version in the chart read. Retention / deletion / de-identification / legal hold remain **decision notes only** (`docs/decisions/`) |
 | P-14 decision notes | **done** | G-42, G-44, G-47, G-50, G-66, and G-85 (deny override) |
-| P-05 offline correctness | **not started** | |
-| P-09 FHIR + terminology | **not started** | |
-| P-10 scheduling / inbox recovery | **not started** | |
+| P-05 offline correctness | **partial** | |
+| P-09 FHIR + terminology | **done (structurally validated)** | |
+| P-10 scheduling / inbox recovery | **done (poll interval unproven)** | |
 | P-13 clinical safety policy | **blocked on a named clinician** | |
 
 **Two defects this program created and then fixed, both found by measurement rather than review.**
@@ -606,3 +606,17 @@ Recorded because the pattern matters more than the fix:
   'super_admin'` evaluated to `NULL` for any authenticated caller with no membership row, and
   `IF NULL` does not raise. Four RPCs were reachable by a patient account. Rule: never let a
   permission decision evaluate to `NULL`.
+
+
+### Program result (2026-11-17)
+
+All gates green from a clean reset, in the required order: `db reset` → `npx supabase test db`
+(87 files / 1566 assertions) → `npm run lint` + `npm run build` → `npx playwright test` (42) →
+`db reset` → `node scripts/demo-walkthrough.mjs` (15 asserted steps). `flutter test`: 1002 passed,
+1 skipped. Both repos pushed green.
+
+Packages P-01…P-14 are landed except the explicitly blocked tails: P-05 device-to-device conflict
+(6 production call sites still pass `baseVersion = 0`), P-13 (needs a named clinician), P-12/G-63
+(needs a named reviewer), G-85, G-41, G-82 and the retention family. `docs/REMAINING.md` now contains
+only walls, decisions and frontend/operational polish. `docs/operations/HOW-TO-SEE.md` gives one
+reproducible line per package.

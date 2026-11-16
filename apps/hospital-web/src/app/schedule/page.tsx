@@ -34,9 +34,22 @@ export default async function SchedulePage({
     practitioner?: string;
     err?: string;
     booked?: string;
+    alts?: string;
   }>;
 }) {
   const sp = await searchParams;
+
+  // The recovery payload from a slot_taken refusal. The server action only carries the
+  // four fields a booking form needs; the RPC remains the authority for the retry.
+  let alternatives: Slot[] = [];
+  if (sp.alts) {
+    try {
+      const parsed = JSON.parse(sp.alts) as Slot[];
+      if (Array.isArray(parsed)) alternatives = parsed;
+    } catch {
+      alternatives = [];
+    }
+  }
   const supabase = await createServerSupabase();
 
   const [{ data: facilities }, { data: practitioners }] = await Promise.all([
@@ -170,6 +183,8 @@ export default async function SchedulePage({
                   <input type="hidden" name="start" value={s.start} />
                   <input type="hidden" name="end" value={s.end} />
                   <input type="hidden" name="date" value={date} />
+                <input type="hidden" name="q" value={q} />
+                  <input type="hidden" name="q" value={q} />
                   <SubmitButton className="w-full rounded-lg border border-line-strong bg-raised px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
                     {label}
                   </SubmitButton>
@@ -183,6 +198,30 @@ export default async function SchedulePage({
                 </span>
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {alternatives.length > 0 && patient && facility && (
+        <section className="mb-6" aria-label="Alternative times">
+          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
+            Alternative times · {alternatives.length}
+          </h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6">
+            {alternatives.map((s) => (
+              <form key={s.start} action={bookAppointment}>
+                <input type="hidden" name="patientId" value={patient.patient_id} />
+                <input type="hidden" name="practitionerId" value={practitionerId} />
+                <input type="hidden" name="organizationId" value={facility.id} />
+                <input type="hidden" name="start" value={s.start} />
+                <input type="hidden" name="end" value={s.end} />
+                <input type="hidden" name="date" value={date} />
+                <input type="hidden" name="q" value={q} />
+                <SubmitButton className="w-full rounded-lg border border-accent/40 bg-accent-surface/30 px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
+                  {s.start_local}–{s.end_local}
+                </SubmitButton>
+              </form>
+            ))}
           </div>
         </section>
       )}

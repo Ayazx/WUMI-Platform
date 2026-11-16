@@ -112,7 +112,7 @@ export default async function ReceptionPage({
   }[];
   const usableService = services.find((s) => s.usable) ?? null;
 
-  const verifications: Record<string, { status: string; verified_at: string | null }> = {};
+  const verifications: Record<string, { status: string; verified_at: string | null; service_code: string | null; provider_code: string | null }> = {};
   if (organizationId && rows.length > 0) {
     const answers = await Promise.all(
       rows.map((r) =>
@@ -125,7 +125,7 @@ export default async function ReceptionPage({
       ),
     );
     for (const a of answers) {
-      const list = (a.data ?? []) as { status: string; verified_at: string | null }[];
+      const list = (a.data ?? []) as { status: string; verified_at: string | null; service_code: string | null; provider_code: string | null }[];
       if (list.length > 0) verifications[a.id] = list[0];
     }
   }
@@ -164,17 +164,19 @@ export default async function ReceptionPage({
         {code && <Banner tone="warn">{refusal(code)}</Banner>}
 
         {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
-        {sp.ok === "pending" && (
-          <Banner tone="warn">
-            Sent to {usableService?.provider_name ?? "the provider"}. It has not answered yet — this
-            deployment has no adapter that calls back automatically, so the record stays pending until
-            a result is recorded.
-          </Banner>
-        )}
-        {sp.ok === "verified" && <Banner>Identity verified and recorded against this record.</Banner>}
-        {sp.ok && !["pending", "verified"].includes(sp.ok) && (
-          <Banner tone="warn">The provider answered: {sp.ok}. Nothing was verified.</Banner>
-        )}
+        {sp.ok === "pending" &&
+          Object.values(verifications).some((v) => v.status === "pending") && (
+            <Banner tone="warn">
+              Sent to {usableService?.provider_name ?? "the provider"}. It has not answered yet — this
+              deployment has no adapter that calls back automatically, so the record stays pending
+              until a result is recorded.
+            </Banner>
+          )}
+        {/*
+          `ok` is never evidence. An earlier version printed "verified" and "the provider answered"
+          straight from the URL, so anyone could craft a link that claimed an event that did not exist.
+          A verdict is only ever read from api_list_identity_verifications and shown in the badge.
+        */}
 
         {!code && rows.length > 0 && (
           <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line">
@@ -227,7 +229,7 @@ export default async function ReceptionPage({
                         if (!v) {
                           return (
                             <span className="rounded border border-line-strong px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-3">
-                              Not verified
+                              Not checked
                             </span>
                           );
                         }
@@ -240,9 +242,12 @@ export default async function ReceptionPage({
                         return (
                           <span
                             className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${tone}`}
-                            title={v.verified_at ? `verified ${v.verified_at.slice(0, 16).replace("T", " ")}` : undefined}
                           >
-                            {v.status}
+                            {v.status === "verified"
+                              ? `Verified by ${v.provider_code ?? "unknown provider"}${v.verified_at ? ` on ${v.verified_at.slice(0, 10)}` : ""}`
+                              : v.status === "pending"
+                                ? `Pending — ${v.service_code ?? "provider"} has not answered`
+                                : `${v.status} — ${v.provider_code ?? "unknown provider"}`}
                           </span>
                         );
                       })()}

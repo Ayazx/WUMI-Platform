@@ -20,7 +20,7 @@ test("reception offers only the configured provider and records a pending verifi
 
   // The badge reflects history, so this asserts the shape rather than one value: an absent
   // verification reads "Not verified", a previous run's reads "pending". Neither is a failure.
-  await expect(row.getByText(/Not verified|pending/i)).toBeVisible();
+  await expect(row.getByText(/Not checked|Pending/i)).toBeVisible();
 
   // The action names the provider it will use. NADRA must not appear as a usable option.
   const verify = row.getByRole("button", { name: /Verify CNIC/i });
@@ -34,4 +34,16 @@ test("reception offers only the configured provider and records a pending verifi
   await expect(
     page.getByRole("row", { name: /Dev Patient/ }).getByText(/pending/i),
   ).toBeVisible();
+});
+
+/**
+ * A crafted URL must not become a verdict. The page used to print "Identity verified" and
+ * "The provider answered: X" straight from ?ok=, with no event row behind either claim.
+ */
+test("a crafted ok=verified link cannot claim an event that does not exist", async ({ page }) => {
+  await page.goto(`/reception?q=${encodeURIComponent(CNIC)}&ok=verified`);
+  await expect(page.getByText(/Identity verified and recorded/i)).toHaveCount(0);
+  await expect(page.getByText(/The provider answered/i)).toHaveCount(0);
+  const row = page.getByRole("row", { name: /Dev Patient/ });
+  await expect(row.getByText(/verified by/i)).toHaveCount(0);
 });

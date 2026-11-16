@@ -9,7 +9,7 @@ const human: Record<string, string> = {
   not_authenticated: "Your session expired. Sign in again.",
   lookup_input_required: "Type a CNIC or scan a card first.",
   rate_limited:
-    "Too many searches from this account in the last hour. Nothing was searched. Wait until the hour is up, then try once more.",
+    "Too many requests from this account in this window. Nothing further was read or written. Wait until the window ends, then try once more.",
   invalid_argument: "That value is not valid. Check it and try again.",
   insufficient_authority: "You do not have permission for this action.",
   not_found: "No matching record.",
@@ -17,6 +17,8 @@ const human: Record<string, string> = {
   contraindicated_blocked:
     "Blocked by a safety check. A pharmacist must record a reason to proceed.",
   already_claimed: "Someone else has already taken this item. Refresh the list.",
+  slot_taken:
+    "Someone else just took that time. Pick one of the alternative times below, or choose another day.",
   conflict: "The record changed while you were working. Reload and try again.",
   encounter_conflict:
     "A colleague saved this encounter while you were writing. Reload to see their note — your text has not been saved.",

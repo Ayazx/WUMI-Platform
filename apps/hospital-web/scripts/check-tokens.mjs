@@ -21,14 +21,32 @@ function* walk(dir) {
   }
 }
 
+export function findLiterals(text, file) {
+  const hits = [];
+  text.split("\n").forEach((line, i) => {
+    const match = line.match(PALETTE) ?? line.match(HEX);
+    if (match) hits.push(`${file}:${i + 1}  ${match[0]}`);
+  });
+  return hits;
+}
+
+// A clean-tree-only grep proves nothing: a broken regex still prints the reassuring line below.
+// These planted violations run on every invocation.
+const selfTest = [
+  [findLiterals('className="text-red-300"', "self-test.tsx"), true, "palette literal"],
+  [findLiterals('style={{ color: "#450a0a" }}', "self-test.tsx"), true, "hex literal"],
+  [findLiterals('className="text-danger border-line"', "self-test.tsx"), false, "token control"],
+];
+const failed = selfTest.filter(([hits, expected]) => (hits.length > 0) !== expected);
+if (failed.length) {
+  console.error("design tokens: SELF-TEST FAILED — the gate can no longer detect a planted literal: " +
+    failed.map((f) => f[2]).join(", "));
+  process.exit(1);
+}
+
 const hits = [];
 for (const file of walk("src")) {
-  readFileSync(file, "utf8")
-    .split("\n")
-    .forEach((line, i) => {
-      const match = line.match(PALETTE) ?? line.match(HEX);
-      if (match) hits.push(`${file}:${i + 1}  ${match[0]}`);
-    });
+  hits.push(...findLiterals(readFileSync(file, "utf8"), file));
 }
 
 if (hits.length) {

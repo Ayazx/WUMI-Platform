@@ -1,0 +1,811 @@
+{
+  "note": "Golden fixture: deterministic resource fields only. Timestamp keys (period/effectiveDateTime/issued/authoredOn/recorded/lastUpdated) and random Provenance ids are deliberately omitted; the pgTAP test compares every other field and checks timestamps for presence.",
+  "type": "collection",
+  "entry": [
+    {
+      "fullUrl": "Patient/e0000000-0000-0000-0000-0000000000d1",
+      "resource": {
+        "id": "e0000000-0000-0000-0000-0000000000d1",
+        "name": [
+          {
+            "given": [
+              "Dev"
+            ],
+            "family": "Patient"
+          }
+        ],
+        "gender": "male",
+        "birthDate": "1990-04-12",
+        "identifier": [
+          {
+            "value": "WMH-9JSS8YD=",
+            "system": "urn:wumi:app-id"
+          }
+        ],
+        "resourceType": "Patient"
+      }
+    },
+    {
+      "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d1",
+      "resource": {
+        "id": "ec000000-0000-0000-0000-0000000000d1",
+        "note": [
+          {
+            "text": "Routine check-up. BP mildly elevated; advised lifestyle changes and follow-up in 3 months."
+          }
+        ],
+        "class": {
+          "code": "AMB",
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "display": "AMB"
+        },
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "diagnosis": [
+          {
+            "condition": {
+              "text": "Essential (primary) hypertension",
+              "coding": [
+                {
+                  "code": "I10",
+                  "system": "http://hl7.org/fhir/sid/icd-10",
+                  "display": "Essential (primary) hypertension"
+                }
+              ]
+            }
+          }
+        ],
+        "reasonCode": [
+          {
+            "text": "Patient presented for a routine annual check-up."
+          }
+        ],
+        "resourceType": "Encounter"
+      }
+    },
+    {
+      "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d2",
+      "resource": {
+        "id": "ec000000-0000-0000-0000-0000000000d2",
+        "note": [
+          {
+            "text": "Follow-up. Fasting glucose improved on metformin. Continue current plan."
+          }
+        ],
+        "class": {
+          "code": "AMB",
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "display": "AMB"
+        },
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "diagnosis": [
+          {
+            "condition": {
+              "text": "Type 2 diabetes mellitus without complications",
+              "coding": [
+                {
+                  "code": "E11.9",
+                  "system": "http://hl7.org/fhir/sid/icd-10",
+                  "display": "Type 2 diabetes mellitus without complications"
+                }
+              ]
+            }
+          }
+        ],
+        "reasonCode": [
+          {
+            "text": "Follow-up for blood pressure and glucose review."
+          }
+        ],
+        "resourceType": "Encounter"
+      }
+    },
+    {
+      "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d3",
+      "resource": {
+        "id": "ec000000-0000-0000-0000-0000000000d3",
+        "note": [
+          {
+            "text": "Sore throat and mild fever x3 days. Throat mildly injected, no exudate. Advised rest, fluids, symptomatic care; review if not settling."
+          }
+        ],
+        "class": {
+          "code": "AMB",
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "display": "AMB"
+        },
+        "status": "finished",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "diagnosis": [
+          {
+            "condition": {
+              "text": "Acute upper respiratory infection, unspecified",
+              "coding": [
+                {
+                  "code": "J06.9",
+                  "system": "http://hl7.org/fhir/sid/icd-10",
+                  "display": "Acute upper respiratory infection, unspecified"
+                }
+              ]
+            }
+          }
+        ],
+        "reasonCode": [
+          {
+            "text": "Presented with sore throat and low-grade fever."
+          }
+        ],
+        "resourceType": "Encounter"
+      }
+    },
+    {
+      "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d4",
+      "resource": {
+        "id": "ec000000-0000-0000-0000-0000000000d4",
+        "class": {
+          "code": "AMB",
+          "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
+          "display": "AMB"
+        },
+        "status": "in-progress",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "resourceType": "Encounter"
+      }
+    },
+    {
+      "fullUrl": "ServiceRequest/5a000000-0000-0000-0000-0000000000a1",
+      "resource": {
+        "id": "5a000000-0000-0000-0000-0000000000a1",
+        "code": {
+          "text": "CBC panel - Blood by Automated count",
+          "coding": [
+            {
+              "code": "58410-2",
+              "system": "http://loinc.org",
+              "display": "CBC panel - Blood by Automated count"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Unclaimed CBC for the dev lab inbox (routine)."
+          }
+        ],
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "ServiceRequest"
+      }
+    },
+    {
+      "fullUrl": "ServiceRequest/5a000000-0000-0000-0000-0000000000a2",
+      "resource": {
+        "id": "5a000000-0000-0000-0000-0000000000a2",
+        "code": {
+          "text": "Comprehensive metabolic 2000 panel - Serum or Plasma",
+          "coding": [
+            {
+              "code": "24323-8",
+              "system": "http://loinc.org",
+              "display": "Comprehensive metabolic 2000 panel - Serum or Plasma"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Unclaimed CMP for the dev lab inbox (urgent)."
+          }
+        ],
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "ServiceRequest"
+      }
+    },
+    {
+      "fullUrl": "ServiceRequest/5a000000-0000-0000-0000-0000000000a3",
+      "resource": {
+        "id": "5a000000-0000-0000-0000-0000000000a3",
+        "code": {
+          "text": "Lipid 1996 panel - Serum or Plasma",
+          "coding": [
+            {
+              "code": "24331-1",
+              "system": "http://loinc.org",
+              "display": "Lipid 1996 panel - Serum or Plasma"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Lab order to be pre-accepted by the Dev Diagnostic Lab (In-progress once 05-02 lands)."
+          }
+        ],
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "ServiceRequest"
+      }
+    },
+    {
+      "fullUrl": "ServiceRequest/5e000000-0000-0000-0000-0000000000d1",
+      "resource": {
+        "id": "5e000000-0000-0000-0000-0000000000d1",
+        "code": {
+          "text": "CBC panel - Blood by Automated count",
+          "coding": [
+            {
+              "code": "58410-2",
+              "system": "http://loinc.org",
+              "display": "CBC panel - Blood by Automated count"
+            }
+          ]
+        },
+        "note": [
+          {
+            "text": "Rule out bacterial infection given persistent fever."
+          }
+        ],
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "ServiceRequest"
+      }
+    },
+    {
+      "fullUrl": "ServiceRequest/ef000000-0000-0000-0000-0000000000e3",
+      "resource": {
+        "id": "ef000000-0000-0000-0000-0000000000e3",
+        "code": {
+          "text": "Lipid panel",
+          "coding": [
+            {
+              "display": "Lipid panel"
+            }
+          ]
+        },
+        "intent": "order",
+        "status": "completed",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "ServiceRequest"
+      }
+    },
+    {
+      "fullUrl": "DiagnosticReport/d5000000-0000-0000-0000-0000000000d1",
+      "resource": {
+        "id": "d5000000-0000-0000-0000-0000000000d1",
+        "code": {
+          "text": "Hemoglobin A1c/Hemoglobin.total in Blood",
+          "coding": [
+            {
+              "code": "4548-4",
+              "system": "http://loinc.org",
+              "display": "Hemoglobin A1c/Hemoglobin.total in Blood"
+            }
+          ]
+        },
+        "result": [],
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "conclusion": "HbA1c 6.8% \u2014 improved glycaemic control. Continue metformin; recheck in 3 months.",
+        "resourceType": "DiagnosticReport"
+      }
+    },
+    {
+      "fullUrl": "DiagnosticReport/df000000-0000-0000-0000-0000000000e4",
+      "resource": {
+        "id": "df000000-0000-0000-0000-0000000000e4",
+        "code": {
+          "text": "Lipid panel \u2014 resulted",
+          "coding": [
+            {
+              "display": "Lipid panel \u2014 resulted"
+            }
+          ]
+        },
+        "result": [],
+        "status": "final",
+        "basedOn": [
+          {
+            "reference": "ServiceRequest/ef000000-0000-0000-0000-0000000000e3"
+          }
+        ],
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "conclusion": "Total cholesterol borderline; LDL within target. Recheck in 6 months.",
+        "resourceType": "DiagnosticReport"
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000001",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000001",
+        "code": {
+          "text": "Systolic blood pressure",
+          "coding": [
+            {
+              "code": "8480-6",
+              "system": "http://loinc.org",
+              "display": "Systolic blood pressure"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d1"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "mmHg",
+          "unit": "mmHg",
+          "value": 138,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000002",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000002",
+        "code": {
+          "text": "Systolic blood pressure",
+          "coding": [
+            {
+              "code": "8480-6",
+              "system": "http://loinc.org",
+              "display": "Systolic blood pressure"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "mmHg",
+          "unit": "mmHg",
+          "value": 128,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000003",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000003",
+        "code": {
+          "text": "Heart rate",
+          "coding": [
+            {
+              "code": "8867-4",
+              "system": "http://loinc.org",
+              "display": "Heart rate"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d1"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "beats/min",
+          "unit": "beats/min",
+          "value": 82,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000004",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000004",
+        "code": {
+          "text": "Heart rate",
+          "coding": [
+            {
+              "code": "8867-4",
+              "system": "http://loinc.org",
+              "display": "Heart rate"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "beats/min",
+          "unit": "beats/min",
+          "value": 76,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000005",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000005",
+        "code": {
+          "text": "Body weight",
+          "coding": [
+            {
+              "code": "29463-7",
+              "system": "http://loinc.org",
+              "display": "Body weight"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d1"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "kg",
+          "unit": "kg",
+          "value": 84,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000006",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000006",
+        "code": {
+          "text": "Body weight",
+          "coding": [
+            {
+              "code": "29463-7",
+              "system": "http://loinc.org",
+              "display": "Body weight"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "kg",
+          "unit": "kg",
+          "value": 81,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000007",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000007",
+        "code": {
+          "text": "Fasting glucose",
+          "coding": [
+            {
+              "code": "1558-6",
+              "system": "http://loinc.org",
+              "display": "Fasting glucose"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d1"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "mg/dL",
+          "unit": "mg/dL",
+          "value": 132,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000008",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000008",
+        "code": {
+          "text": "Fasting glucose",
+          "coding": [
+            {
+              "code": "1558-6",
+              "system": "http://loinc.org",
+              "display": "Fasting glucose"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "mg/dL",
+          "unit": "mg/dL",
+          "value": 108,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-000000000009",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-000000000009",
+        "code": {
+          "text": "Body mass index (BMI)",
+          "coding": [
+            {
+              "code": "39156-5",
+              "system": "http://loinc.org",
+              "display": "Body mass index (BMI)"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d1"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "kg/m2",
+          "unit": "kg/m2",
+          "value": 27.4,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-00000000000a",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-00000000000a",
+        "code": {
+          "text": "Body mass index (BMI)",
+          "coding": [
+            {
+              "code": "39156-5",
+              "system": "http://loinc.org",
+              "display": "Body mass index (BMI)"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "kg/m2",
+          "unit": "kg/m2",
+          "value": 26.4,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-00000000000b",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-00000000000b",
+        "code": {
+          "text": "Systolic blood pressure",
+          "coding": [
+            {
+              "code": "8480-6",
+              "system": "http://loinc.org",
+              "display": "Systolic blood pressure"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "mmHg",
+          "unit": "mmHg",
+          "value": 124,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "Observation/0b000000-0000-0000-0000-00000000000c",
+      "resource": {
+        "id": "0b000000-0000-0000-0000-00000000000c",
+        "code": {
+          "text": "Body temperature",
+          "coding": [
+            {
+              "code": "8310-5",
+              "system": "http://loinc.org",
+              "display": "Body temperature"
+            }
+          ]
+        },
+        "status": "final",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "Observation",
+        "valueQuantity": {
+          "code": "\u00b0C",
+          "unit": "\u00b0C",
+          "value": 37.8,
+          "system": "http://unitsofmeasure.org"
+        }
+      }
+    },
+    {
+      "fullUrl": "MedicationRequest/3d000000-0000-0000-0000-0000000000d3",
+      "resource": {
+        "id": "3d000000-0000-0000-0000-0000000000d3",
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d3"
+        },
+        "resourceType": "MedicationRequest",
+        "dosageInstruction": [
+          {
+            "text": "Take one tablet every 6 hours as needed, max 4 per day."
+          }
+        ],
+        "medicationCodeableConcept": {
+          "text": "Paracetamol 500mg tablet",
+          "coding": [
+            {
+              "code": "PARA-500",
+              "system": "urn:wumi:formulary",
+              "display": "Paracetamol 500mg tablet"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "MedicationRequest/ed000000-0000-0000-0000-0000000000d1",
+      "resource": {
+        "id": "ed000000-0000-0000-0000-0000000000d1",
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d2"
+        },
+        "resourceType": "MedicationRequest",
+        "dosageInstruction": [
+          {
+            "text": "Take one tablet twice daily with meals."
+          }
+        ],
+        "medicationCodeableConcept": {
+          "text": "Metformin 500mg tablet",
+          "coding": [
+            {
+              "code": "METF-500",
+              "system": "urn:wumi:formulary",
+              "display": "Metformin 500mg tablet"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "fullUrl": "MedicationRequest/ed000000-0000-0000-0000-0000000000e2",
+      "resource": {
+        "id": "ed000000-0000-0000-0000-0000000000e2",
+        "intent": "order",
+        "status": "active",
+        "subject": {
+          "reference": "Patient/e0000000-0000-0000-0000-0000000000d1"
+        },
+        "encounter": {
+          "reference": "Encounter/ec000000-0000-0000-0000-0000000000d4"
+        },
+        "resourceType": "MedicationRequest",
+        "dosageInstruction": [
+          {
+            "text": "Refill \u2014 continue as before."
+          }
+        ],
+        "priorPrescription": {
+          "reference": "MedicationRequest/ed000000-0000-0000-0000-0000000000d1"
+        },
+        "medicationCodeableConcept": {
+          "text": "Metformin 500mg tablet",
+          "coding": [
+            {
+              "code": "METF-500",
+              "system": "urn:wumi:formulary",
+              "display": "Metformin 500mg tablet"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "resourceType": "Bundle"
+}

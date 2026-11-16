@@ -14,9 +14,9 @@ if it were a fact.
 
 | Processor | Role | Data | Where | Contract | Verified |
 |---|---|---|---|---|---|
-| Supabase (infrastructure) | infrastructure | All application data: Postgres, auth sessions, storage | Vendor region per project settings | `unknown` | 2026-11-15 |
-| Kong (local API gateway) | infrastructure | Requests in transit; no durable storage claimed | Local container | `unknown` | 2026-11-15 |
-| Mailpit (local dev mail) | telecom | Dev-only email capture | Local container | `none` | 2026-11-15 |
+| Supabase (infrastructure) | infrastructure | All application data: Postgres, auth sessions, storage | Vendor region per project settings | `unknown` | never — no human check |
+| Kong (local API gateway) | infrastructure | Requests in transit; no durable storage claimed | Local container | `unknown` | never — no human check |
+| Mailpit (local dev mail) | telecom | Dev-only email capture | Local container | `none` | never — no human check |
 
 Three rows is not a complete register. It is the set of processors this stack **proves** by running.
 
@@ -49,7 +49,9 @@ Three rows is not a complete register. It is the set of processors this stack **
 - A row is added **before** the integration ships, not after.
 - `contract_status` is set by whoever has the document in hand, never by inference from a vendor's
   marketing page.
-- `verified_at` is set to the date a human checked the claims in that row. A stale date is information;
+- `verified_at` is NULL until a human checks the claims in that row and sets it deliberately. The
+  migration originally seeded it with `now()`, which falsely claimed an inspection nobody performed;
+  …0182 cleared it. A stale date is information;
   a missing date is not.
 - No patient data in `data_processed`. Describe the category, never an example.
 
