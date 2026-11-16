@@ -11,6 +11,7 @@ const links = [
   { href: "/lab", label: "Lab" },
   { href: "/pharmacy", label: "Pharmacy" },
   { href: "/merge", label: "Merge" },
+  { href: "/operations", label: "Operations" },
 ];
 
 export function Nav() {

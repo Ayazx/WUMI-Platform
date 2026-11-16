@@ -21,6 +21,10 @@ const routes = [
   "/unavailable",
   // The merge desk (ADR-0012) — a screen an administrator uses alone.
   "/merge",
+  // P-07: the operations desk — freeze control, incident list, incident log.
+  "/operations",
+  // P-01: the device list a person uses to sign themselves out elsewhere.
+  "/sessions",
   "/patients/e0000000-0000-0000-0000-0000000000d1",
   // Seeded issued invoice (G-21): a stable id, not a live one.
   "/billing/b1000000-0000-0000-0000-000000000001",

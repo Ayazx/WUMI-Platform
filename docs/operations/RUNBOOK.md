@@ -11,6 +11,11 @@ When writes at a facility are making a problem worse — a suspected charging bu
 runaway, anything that corrupts as it runs — stop the writes without stopping the clinic's ability to
 read.
 
+**On the workstation:** `/operations` → "Stop all writes". The reason field is required, and the
+screen shows the same state a SQL caller would read back.
+
+**From SQL:**
+
 ```sql
 select public.api_set_facility_freeze(
   '<facility uuid>',
@@ -44,7 +49,15 @@ containment is only as trustworthy as the facility's own staff mid-incident. If 
 rogue administrator, the freeze must be applied and held by a super_admin instead. There is no
 separation of duties on unfreeze yet — flagged as a deliberate gap.
 
+The screen reads the current state through `api_get_facility_state(facility)`, which reports the
+newest freeze row — `frozen = false` after a lift, with the reason it was lifted.
+
 ## 2. Record the incident (G-54)
+
+**On the workstation:** `/operations` lists open incidents (sev1 first), acknowledges with one button,
+and resolves with a summary. The list is `api_list_incidents(facility, open_only)`.
+
+**From SQL:**
 
 ```sql
 select public.api_log_incident('<facility uuid>', 'sev2', '<one-line title>');
