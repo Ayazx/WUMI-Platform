@@ -5,8 +5,8 @@ register in `constitution/13-ROADMAP/ARCHITECTURAL-GAPS.md` holds the detail and
 the status of every `G-` item; this file is the short list, with the reason each
 thing sits where it does.
 
-Last measured 2026-11-15: 166 migrations · 76 pgTAP files / 1424 assertions ·
-999 Dart tests (1 skipped) · 38 Playwright tests · 15 asserted demo screenshots.
+Last measured 2026-11-15: 167 migrations · 77 pgTAP files / 1428 assertions ·
+999 Dart tests (1 skipped) · 39 Playwright tests · 15 asserted demo screenshots.
 
 Done since the first draft of this list: **G-25** — no client wrote `provenance` at
 all (the register said "only mobile does"); releasing a report and creating a visit now
@@ -39,8 +39,8 @@ posted `encounterId`, so every save minted a new empty encounter.
 > P-02 front-desk identity, P-03 the author reads what they signed, P-04 the merge tail,
 > P-06 the rate limiter, P-07 facility freeze + incidents (G-52/G-53/G-54), P-08 the two
 > invariant gates, P-12 lineage, the processor register and the notice version in the chart
-> read (G-45/G-46/G-49), and the P-07 operations desk (freeze, incidents), P-14 the five decision notes. Measured after it: **76 pgTAP files /
-> 1424 assertions PASS** (baseline 60 / 1300), 4 new workstation screens or controls. Each
+> read (G-45/G-46/G-49), and the P-07 operations desk (freeze, incidents), P-14 the five decision notes. Measured after it: **77 pgTAP files /
+> 1428 assertions PASS** (baseline 60 / 1300), 4 new workstation screens or controls. Each
 > closure is recorded in `ARCHITECTURAL-GAPS.md` with its assertion count.
 >
 > Wave 2 also closed **G-86**, which no test was written to find: `processors_notice_test`

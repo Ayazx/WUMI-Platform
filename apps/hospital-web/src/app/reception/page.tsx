@@ -4,6 +4,7 @@ import { Nav } from "@/components/nav";
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
+import { verifyIdentity } from "./actions";
 
 export const instant = false;
 
@@ -39,7 +40,7 @@ const nameOf = (r: Row) =>
 export default async function ReceptionPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; ok?: string; err?: string }>;
 }) {
   const sp = await searchParams;
   const q = (sp.q ?? "").trim();
@@ -96,6 +97,39 @@ export default async function ReceptionPage({
     r.cnic_masked ??
     (digits.length === 13 ? `****-${digits.slice(-4)}` : q ? `Card ${q.slice(0, 4)}…` : "—");
 
+  // Identity verification (G-77). What the desk may offer is whatever the database says is configured:
+  // the local mock is enabled, NADRA is disabled, and the screen must not pretend otherwise.
+  const { data: facilityRows } = await supabase.from("facilities").select("id").limit(1);
+  const organizationId = (facilityRows?.[0] as { id?: string } | undefined)?.id ?? null;
+
+  const { data: serviceRows } = organizationId
+    ? await supabase.rpc("api_list_identity_services", { p_organization_id: organizationId })
+    : { data: [] as unknown[] };
+  const services = (serviceRows ?? []) as {
+    service_code: string;
+    provider_name: string;
+    usable: boolean;
+  }[];
+  const usableService = services.find((s) => s.usable) ?? null;
+
+  const verifications: Record<string, { status: string; verified_at: string | null }> = {};
+  if (organizationId && rows.length > 0) {
+    const answers = await Promise.all(
+      rows.map((r) =>
+        supabase
+          .rpc("api_list_identity_verifications", {
+            p_organization_id: organizationId,
+            p_patient_id: r.patient_id,
+          })
+          .then(({ data }) => ({ id: r.patient_id, data })),
+      ),
+    );
+    for (const a of answers) {
+      const list = (a.data ?? []) as { status: string; verified_at: string | null }[];
+      if (list.length > 0) verifications[a.id] = list[0];
+    }
+  }
+
   return (
     <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
@@ -129,12 +163,25 @@ export default async function ReceptionPage({
       <div className="mt-6 max-w-4xl" aria-live="polite">
         {code && <Banner tone="warn">{refusal(code)}</Banner>}
 
+        {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+        {sp.ok === "pending" && (
+          <Banner tone="warn">
+            Sent to {usableService?.provider_name ?? "the provider"}. It has not answered yet — this
+            deployment has no adapter that calls back automatically, so the record stays pending until
+            a result is recorded.
+          </Banner>
+        )}
+        {sp.ok === "verified" && <Banner>Identity verified and recorded against this record.</Banner>}
+        {sp.ok && !["pending", "verified"].includes(sp.ok) && (
+          <Banner tone="warn">The provider answered: {sp.ok}. Nothing was verified.</Banner>
+        )}
+
         {!code && rows.length > 0 && (
           <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line">
             <table className="w-full text-left text-sm">
               <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
                 <tr>
-                  {["App id", "Name", "Sex", "Born", "CNIC", "App status", ""].map((h, i) => (
+                  {["App id", "Name", "Sex", "Born", "CNIC", "App status", "Identity", ""].map((h, i) => (
                     <th key={i} className="px-3 py-2 font-medium">
                       {h}
                     </th>
@@ -173,6 +220,46 @@ export default async function ReceptionPage({
                       >
                         {r.claim_state === "unclaimed" ? "App not claimed" : "App active"}
                       </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      {(() => {
+                        const v = verifications[r.patient_id];
+                        if (!v) {
+                          return (
+                            <span className="rounded border border-line-strong px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-ink-3">
+                              Not verified
+                            </span>
+                          );
+                        }
+                        const tone =
+                          v.status === "verified"
+                            ? "border-success/40 bg-success-surface text-success"
+                            : v.status === "pending"
+                              ? "border-warn/40 bg-warn-surface text-warn"
+                              : "border-danger/40 bg-danger-surface text-danger";
+                        return (
+                          <span
+                            className={`rounded border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${tone}`}
+                            title={v.verified_at ? `verified ${v.verified_at.slice(0, 16).replace("T", " ")}` : undefined}
+                          >
+                            {v.status}
+                          </span>
+                        );
+                      })()}
+                      {organizationId && usableService && verifications[r.patient_id]?.status !== "verified" && (
+                        <form action={verifyIdentity} className="mt-1">
+                          <input type="hidden" name="organizationId" value={organizationId} />
+                          <input type="hidden" name="patientId" value={r.patient_id} />
+                          <input type="hidden" name="serviceCode" value={usableService.service_code} />
+                          <input type="hidden" name="back" value={`/reception?q=${encodeURIComponent(q)}`} />
+                          <button
+                            type="submit"
+                            className="text-xs text-accent-ink underline underline-offset-2"
+                          >
+                            Verify CNIC ({usableService.provider_name})
+                          </button>
+                        </form>
+                      )}
                     </td>
                     <td className="px-3 py-2">
                       <Link

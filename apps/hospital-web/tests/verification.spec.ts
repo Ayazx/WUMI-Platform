@@ -1,0 +1,37 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * G-77 on screen: the reception desk can start an identity verification, and the badge tells the truth
+ * about what came back.
+ *
+ * The provider this deployment can actually reach is the local mock (`mock.cnic`, status enabled).
+ * NADRA ships disabled (ADR-0011), so the screen must offer the mock by name and never imply NADRA
+ * answered. The verification stays `pending` because nothing in this deployment calls back.
+ */
+const CNIC = "35201-1222333-4";
+
+test("reception offers only the configured provider and records a pending verification", async ({
+  page,
+}) => {
+  await page.goto(`/reception?q=${encodeURIComponent(CNIC)}`);
+
+  const row = page.getByRole("row", { name: /Dev Patient/ });
+  await expect(row).toBeVisible();
+
+  // The badge reflects history, so this asserts the shape rather than one value: an absent
+  // verification reads "Not verified", a previous run's reads "pending". Neither is a failure.
+  await expect(row.getByText(/Not verified|pending/i)).toBeVisible();
+
+  // The action names the provider it will use. NADRA must not appear as a usable option.
+  const verify = row.getByRole("button", { name: /Verify CNIC/i });
+  await expect(verify).toBeVisible();
+  await expect(verify).toContainText(/Mock/i);
+
+  await verify.click();
+
+  // Honest outcome: sent, not answered.
+  await expect(page.getByRole("status").first()).toContainText(/has not answered yet/i);
+  await expect(
+    page.getByRole("row", { name: /Dev Patient/ }).getByText(/pending/i),
+  ).toBeVisible();
+});
