@@ -86,9 +86,9 @@ export default async function OperationsPage({
       <header className="mb-6">
         <h1 className="text-2xl font-semibold">Operations</h1>
         <p className="mt-1 max-w-prose text-sm text-ink-3">
-          {facility ? facility.name : "No facility is visible to your account."} Freezing stops every
-          write at this facility — whichever screen makes it. Reads keep working, and nobody loses a
-          role.
+          {facility ? `${facility.name}.` : "No facility is visible to your account."} Freezing stops
+          every write at this facility — whichever screen makes it. Reads keep working, and nobody
+          loses a role.
         </p>
       </header>
 
