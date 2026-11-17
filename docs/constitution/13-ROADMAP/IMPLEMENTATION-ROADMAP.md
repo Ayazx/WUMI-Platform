@@ -90,3 +90,10 @@ matters to a demo until this is fixed.
 Multi-tenant SaaS billing, a mobile web client, a second database, a
 microservice split, and a design refresh of the marketing site. Each is a
 distraction from a facility being able to run a day on Wumi.
+
+## Addendum — milestone 003 status (2026-11-17)
+
+Device-side `baseVersion` capture and same-device sequencing are implemented and locally verified in
+team 05's `hive/05-frontend` worktree (1008 Dart tests, analyze clean). The milestone is **not accepted**:
+the required two-device test from team 09 and the security verdict from team 08 have not landed.
+No merge into main until both gates pass. ADR-0016 Phase 2 stays unscheduled.

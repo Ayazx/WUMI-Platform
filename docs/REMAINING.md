@@ -65,3 +65,10 @@ A ✅ anywhere in this repository means "works end to end on seeded data in one 
 one language, one facility archetype". Zero real clinics, zero paying customers, zero usability
 sessions and zero screen-reader sessions. Accessibility has automated axe coverage, not a human
 session; performance has no measured p95; FHIR has structural validation, not external conformance.
+
+## Milestone 003 — offline synchronization (2026-11-17, in progress)
+
+- **Device implementation**: team 05 produced patient-scoped baseVersion capture, same-device rebasing after accepted replay, restart-safe encrypted envelope, and 6 new Dart tests. Verified by chief: `flutter analyze` clean and `flutter test` 1008 passed in `hive/05-frontend` worktree. **Not integrated**: QA two-device test and security approval are still outstanding; the integration gate requires both.
+- Server-side token movement (…0187), replay no-op skip and `staff_state_change` preservation are already integrated and pushed from directive 002.
+- **Blocked on**: team 09's two-device test (`test/core/two_device_conflict_test.dart`, not produced) and team 08's `OUTBOX-REPLAY-SECURITY.md` verdict (not produced). Engineering blocker, not a founder decision.
+- Dashboard Phase 2 remains unscheduled until this milestone is accepted.
