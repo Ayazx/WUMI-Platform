@@ -93,7 +93,10 @@ distraction from a facility being able to run a day on Wumi.
 
 ## Addendum — milestone 003 status (2026-11-17)
 
-Device-side `baseVersion` capture and same-device sequencing are implemented and locally verified in
-team 05's `hive/05-frontend` worktree (1008 Dart tests, analyze clean). The milestone is **not accepted**:
-the required two-device test from team 09 and the security verdict from team 08 have not landed.
-No merge into main until both gates pass. ADR-0016 Phase 2 stays unscheduled.
+**ACCEPTED 2026-11-17.** Device-side `baseVersion` capture, same-device rebasing, guard application
+proof (…0189), production-callback tests and two-device replay tests landed in wumi-health. QA and
+security independently APPROVED after one REJECT cycle. Clean reset + 90 pgTAP files / 1606 assertions,
+Flutter 1013 tests, analyze clean. Residual [UNPROVEN]: real handset/keystore, joined Supabase+Dart
+E2E, guard/target split race R1. **Next milestone: ADR-0016 Phase 2 — mount the shared shell once,
+migrate 16 pages off local Nav, preserve capability nav + fail-closed org resolution, full browser/axe
+regression.**

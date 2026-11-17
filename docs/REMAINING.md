@@ -72,3 +72,7 @@ session; performance has no measured p95; FHIR has structural validation, not ex
 - Server-side token movement (…0187), replay no-op skip and `staff_state_change` preservation are already integrated and pushed from directive 002.
 - **Blocked on**: team 09's two-device test (`test/core/two_device_conflict_test.dart`, not produced) and team 08's `OUTBOX-REPLAY-SECURITY.md` verdict (not produced). Engineering blocker, not a founder decision.
 - Dashboard Phase 2 remains unscheduled until this milestone is accepted.
+
+### Milestone 003 accepted (2026-11-17) — residual honest gaps
+
+QA and security independently APPROVED integration after a security REJECT was fixed (guard application proof, version-token ownership, deterministic patient resolution). Integrated in wumi-health. Still `[UNPROVEN]`: real handset/platform keystore backing, a joined Supabase+Dart two-device run (both layers tested separately), and the guard/target split-transaction race R1 in `OUTBOX-DB-CONCURRENCY.md` §5. ADR-0016 Phase 2 may now be scheduled as the next milestone.
