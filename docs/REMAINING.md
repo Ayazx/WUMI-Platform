@@ -76,3 +76,7 @@ session; performance has no measured p95; FHIR has structural validation, not ex
 ### Milestone 003 accepted (2026-11-17) — residual honest gaps
 
 QA and security independently APPROVED integration after a security REJECT was fixed (guard application proof, version-token ownership, deterministic patient resolution). Integrated in wumi-health. Still `[UNPROVEN]`: real handset/platform keystore backing, a joined Supabase+Dart two-device run (both layers tested separately), and the guard/target split-transaction race R1 in `OUTBOX-DB-CONCURRENCY.md` §5. ADR-0016 Phase 2 may now be scheduled as the next milestone.
+
+### ADR-0016 Phase 2 accepted (2026-11-18)
+
+Shared shell mounted once in `src/app/(shell)/layout.tsx`; 17 pages moved (the ADR said 16 but omitted `/outbox`), local Nav imports removed, receipt kept nav-free, facility switching clears patient context. QA and security APPROVED after two QA REJECT cycles (tautological refusal assertion, vacuous receipt test, dead multi-org branch, missing owner/receptionist cases) were fixed. Measured from clean reset: 91 pgTAP files / 1617 assertions, 55 Playwright tests (20 axe routes), lint/build green, website freeze PASS. Residuals: `perm_catalog` 300/hour can be exhausted by repeated local suite runs; facility data on some pages still uses `facilities.limit(1)` rather than the switched org (pre-existing, tracked).

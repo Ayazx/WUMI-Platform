@@ -1,20 +1,19 @@
 import Link from "next/link";
 import {
   readDashboardCapabilities,
-  readMyFacilities,
-  resolveOrganizationId,
   visibleLinks,
 } from "@/lib/dashboard-nav";
+import { activeOrganization, readFacilities } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /**
- * ADR-0016 Phase 1. Pages still mount this component; the links themselves come
- * from the database capability set at one membership-resolved organization.
- * A hidden link is a courtesy only — every route keeps its own RPC gate.
+ * ADR-0016 — mounted once by the shell. Links come from the database capability
+ * set at the actively selected organization. A hidden link is a courtesy only —
+ * every route keeps its own RPC gate.
  */
 export async function Nav() {
   const supabase = await createServerSupabase();
-  const organizationId = resolveOrganizationId(await readMyFacilities(supabase));
+  const organizationId = await activeOrganization(await readFacilities(supabase));
   const capabilities = organizationId
     ? await readDashboardCapabilities(supabase, organizationId)
     : null;
@@ -29,7 +28,7 @@ export async function Nav() {
         Wumi
       </span>
       {links.length === 0 && (
-        <p role="status" className="mr-3 text-xs text-warn">
+        <p className="mr-3 text-xs text-warn" data-testid="nav-notice">
           No facility selected. Desk links are hidden; each page still checks its own authority.
         </p>
       )}

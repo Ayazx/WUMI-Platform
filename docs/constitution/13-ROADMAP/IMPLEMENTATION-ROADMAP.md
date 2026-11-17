@@ -97,6 +97,10 @@ distraction from a facility being able to run a day on Wumi.
 proof (…0189), production-callback tests and two-device replay tests landed in wumi-health. QA and
 security independently APPROVED after one REJECT cycle. Clean reset + 90 pgTAP files / 1606 assertions,
 Flutter 1013 tests, analyze clean. Residual [UNPROVEN]: real handset/keystore, joined Supabase+Dart
-E2E, guard/target split race R1. **Next milestone: ADR-0016 Phase 2 — mount the shared shell once,
-migrate 16 pages off local Nav, preserve capability nav + fail-closed org resolution, full browser/axe
-regression.**
+E2E, guard/target split race R1.
+
+**ADR-0016 Phase 2 ACCEPTED 2026-11-18.** Shared shell mounted once; 17 pages migrated off local Nav;
+receipt nav-free; facility switch clears patient context. QA/security APPROVED after two REJECT cycles.
+Clean reset + 91 pgTAP files / 1617 assertions, 55 Playwright tests, lint/build green, website freeze PASS.
+Next milestone: choose the highest-value item from REMAINING (G-85 decision, p95 measurement, or the
+facility data-source mismatch now visible in the shell).
