@@ -350,3 +350,33 @@ golden-bundle pgTAP fixture is the compensating control (27 seeded resources com
 Structural JSON validation only — no external FHIR validator was assumed or run.
 **What breaks if reversed:** a TS mapper would become a second place where a clinical code is
 interpreted, and two clients could disagree about what "this patient's FHIR" means.
+
+---
+
+## ADR-0017 — Eligible offline writes share one patient version token
+
+**Status:** ACCEPTED 2026-11-17 · P-05 / G-27 · migration `…0186`
+**Context:** `authz.outbox_current_version()` derives the conflict token from
+`patients.updated_at` in microseconds for every outbox-eligible operation. Identity
+writes already bumped that column, but consent grant/revoke and the three
+self-asserted-fact RPCs did not, so two devices editing those records offline saw
+an identical token and the database guard could not detect the conflict.
+**Decision:** each of the five eligible target RPCs bumps `patients.updated_at =
+now()` after a successful write. The token definition is deliberately UNCHANGED.
+**Rejected:** (a) a new per-patient revision counter — every baseline already
+queued on a device holds a microsecond token and would be invalidated on rollout;
+(b) doing the comparison in Dart — two clients would own the rule; (c) table
+triggers on `consents` / `allergy_intolerances` / `conditions` — smaller diff but
+they would bump the token for every writer, including clinician-entered facts and
+no-op re-grants, widening behaviour beyond the five eligible operations.
+**Caveat (accepted):** `now()` is transaction-start time, so two writes to the
+same patient within ONE transaction carry the same token. Each of these RPCs
+performs one patient-scoped write, so this is acceptable; a future multi-write RPC
+must not assume the token advances inside its transaction.
+**Consequences:** conflict detection now has a moving token for all eligible ops.
+It is still NOT live end to end: Flutter capture sites pass `baseVersion = 0`, and
+a cold offline start has no cached token (blocker B). Until both close, device-
+to-device detection remains `[UNPROVEN]`.
+**Reverse if:** a target RPC starts writing several patient rows in one transaction
+and needs per-write ordering — then introduce a versioning scheme with an explicit
+back-compat branch for queued baselines.

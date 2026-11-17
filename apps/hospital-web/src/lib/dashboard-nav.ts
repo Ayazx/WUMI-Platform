@@ -1,0 +1,97 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+
+/**
+ * ADR-0016 §5/§6 — one registry, one fixed 15-key capability shape.
+ * `billing` also covers /billing/[id] and the nav-free printable receipt; `lab`
+ * covers /lab/[orderId]; `patients` and `visits` cover their [id] sub-routes.
+ * `patients` and `visits` have no index route, so they carry no nav link.
+ */
+export const CAPABILITY_KEYS = [
+  "overview",
+  "reception",
+  "queue",
+  "schedule",
+  "worklist",
+  "patients",
+  "visits",
+  "billing",
+  "rails",
+  "lab",
+  "pharmacy",
+  "merge",
+  "operations",
+  "sessions",
+  "outbox",
+] as const;
+
+export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
+export type Capabilities = Record<CapabilityKey, boolean>;
+
+export type NavLink = { key: CapabilityKey; href: string; label: string };
+
+export const NAV_LINKS: readonly NavLink[] = [
+  { key: "overview", href: "/", label: "Overview" },
+  { key: "reception", href: "/reception", label: "Reception" },
+  { key: "queue", href: "/queue", label: "Queue" },
+  { key: "schedule", href: "/schedule", label: "Schedule" },
+  { key: "worklist", href: "/worklist", label: "Worklist" },
+  { key: "billing", href: "/billing", label: "Billing" },
+  { key: "rails", href: "/rails", label: "Rails" },
+  { key: "lab", href: "/lab", label: "Lab" },
+  { key: "pharmacy", href: "/pharmacy", label: "Pharmacy" },
+  { key: "merge", href: "/merge", label: "Merge" },
+  { key: "operations", href: "/operations", label: "Operations" },
+  { key: "sessions", href: "/sessions", label: "Sessions" },
+  { key: "outbox", href: "/outbox", label: "Offline queue" },
+];
+
+/** Unknown, missing or non-boolean capabilities hide their link. No capability set means no links. */
+export function visibleLinks(capabilities: Capabilities | null): readonly NavLink[] {
+  if (!capabilities) return [];
+  return NAV_LINKS.filter((link) => capabilities[link.key] === true);
+}
+
+/** ADR-0016 C-7 — exact contract of public.api_get_my_facilities() (migration …0188). */
+export type FacilityRow = { organization_id: string; name: string; role: string };
+
+/**
+ * Single source for the active org: the caller's active facilities as returned by
+ * the RPC. No parallel facility_memberships SELECT, no facilities.limit(1).
+ */
+export async function readMyFacilities(supabase: SupabaseClient): Promise<FacilityRow[]> {
+  const { data, error } = await supabase.rpc("api_get_my_facilities");
+  if (error || !Array.isArray(data)) return [];
+  return data as FacilityRow[];
+}
+
+/**
+ * Exactly one distinct concrete organization resolves it. Zero, several, or a
+ * malformed row fail closed — the caller then shows a "no facility selected"
+ * state, never a blank nav and never a silent first pick (C-8, S-4, TI-01).
+ */
+export function resolveOrganizationId(facilities: readonly FacilityRow[]): string | null {
+  const orgs = new Set(
+    facilities
+      .map((row) => row?.organization_id)
+      .filter((id): id is string => typeof id === "string" && id.length > 0),
+  );
+  return orgs.size === 1 ? [...orgs][0] : null;
+}
+
+/** PostgREST returns jsonb; only strict booleans under known keys count as granted. */
+export async function readDashboardCapabilities(
+  supabase: SupabaseClient,
+  organizationId: string,
+): Promise<Capabilities | null> {
+  if (!organizationId) return null;
+
+  const { data, error } = await supabase.rpc("api_get_my_dashboard_capabilities", {
+    p_organization_id: organizationId,
+  });
+  if (error || data === null || typeof data !== "object" || Array.isArray(data)) return null;
+
+  const raw = data as Record<string, unknown>;
+  const capabilities = {} as Capabilities;
+  for (const key of CAPABILITY_KEYS) capabilities[key] = raw[key] === true;
+  return capabilities;
+}

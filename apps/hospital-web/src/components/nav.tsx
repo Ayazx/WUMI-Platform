@@ -1,20 +1,25 @@
 import Link from "next/link";
+import {
+  readDashboardCapabilities,
+  readMyFacilities,
+  resolveOrganizationId,
+  visibleLinks,
+} from "@/lib/dashboard-nav";
+import { createServerSupabase } from "@/lib/supabase/server";
 
-const links = [
-  { href: "/", label: "Overview" },
-  { href: "/reception", label: "Reception" },
-  { href: "/queue", label: "Queue" },
-  { href: "/schedule", label: "Schedule" },
-  { href: "/worklist", label: "Worklist" },
-  { href: "/billing", label: "Billing" },
-  { href: "/rails", label: "Rails" },
-  { href: "/lab", label: "Lab" },
-  { href: "/pharmacy", label: "Pharmacy" },
-  { href: "/merge", label: "Merge" },
-  { href: "/operations", label: "Operations" },
-];
+/**
+ * ADR-0016 Phase 1. Pages still mount this component; the links themselves come
+ * from the database capability set at one membership-resolved organization.
+ * A hidden link is a courtesy only — every route keeps its own RPC gate.
+ */
+export async function Nav() {
+  const supabase = await createServerSupabase();
+  const organizationId = resolveOrganizationId(await readMyFacilities(supabase));
+  const capabilities = organizationId
+    ? await readDashboardCapabilities(supabase, organizationId)
+    : null;
+  const links = visibleLinks(capabilities);
 
-export function Nav() {
   return (
     <nav
       aria-label="Main"
@@ -23,13 +28,18 @@ export function Nav() {
       <span className="mr-4 text-xs font-medium uppercase tracking-[0.2em] text-accent-ink">
         Wumi
       </span>
-      {links.map((l) => (
+      {links.length === 0 && (
+        <p role="status" className="mr-3 text-xs text-warn">
+          No facility selected. Desk links are hidden; each page still checks its own authority.
+        </p>
+      )}
+      {links.map((link) => (
         <Link
-          key={l.href}
-          href={l.href}
+          key={link.key}
+          href={link.href}
           className="rounded-[var(--radius-sm)] px-3 py-1.5 text-sm text-ink-2 hover:bg-raised hover:text-ink"
         >
-          {l.label}
+          {link.label}
         </Link>
       ))}
       <form action="/auth/signout" method="post" className="ml-auto">
