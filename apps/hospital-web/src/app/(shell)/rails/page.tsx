@@ -1,3 +1,4 @@
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -23,11 +24,7 @@ const money = (n: number) =>
 
 export default async function RailsPage() {
   const supabase = await createServerSupabase();
-  const { data: facilities } = await supabase
-    .from("facilities")
-    .select("id, name")
-    .limit(1);
-  const facility = facilities?.[0] as { id: string; name: string } | undefined;
+  const facility = await selectedFacility(supabase);
 
   const { data, error } = facility
     ? await supabase.rpc("api_get_rails_ledger", {

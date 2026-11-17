@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -33,14 +34,10 @@ export default async function QueuePage({
   const sp = await searchParams;
   const supabase = await createServerSupabase();
 
-  const [{ data: facilities }, { data: practitioners }] = await Promise.all([
-    supabase.from("facilities").select("id, name, timezone").limit(1),
+  const [facility, { data: practitioners }] = await Promise.all([
+    selectedFacilityDetail(supabase),
     supabase.from("practitioners").select("id, given_name, family_name").eq("active", true),
   ]);
-
-  const facility = facilities?.[0] as
-    | { id: string; name: string; timezone: string }
-    | undefined;
   const people = (practitioners ?? []) as {
     id: string;
     given_name: string;

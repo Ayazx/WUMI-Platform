@@ -1,3 +1,4 @@
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
 import { Button } from "@/components/ui/button";
@@ -41,11 +42,7 @@ export default async function OperationsPage({
   const sp = await searchParams;
   const supabase = await createServerSupabase();
 
-  const { data: facilityRows } = await supabase
-    .from("facilities")
-    .select("id, name")
-    .limit(1);
-  const facility = facilityRows?.[0] as { id: string; name: string } | undefined;
+  const facility = await selectedFacility(supabase);
 
   const [{ data: stateData, error: stateError }, { data: incidentData }] = await Promise.all([
     facility

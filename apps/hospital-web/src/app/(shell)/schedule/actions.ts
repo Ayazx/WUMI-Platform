@@ -1,17 +1,19 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { requireActiveFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /** Books a slot and bounces back to the schedule with the refusal reason, if any. */
 export async function bookAppointment(formData: FormData) {
   const supabase = await createServerSupabase();
+  const facility = await requireActiveFacility(supabase);
   const day = String(formData.get("date") ?? "");
 
   const { data, error } = await supabase.rpc("api_book_appointment", {
     p_patient_id: String(formData.get("patientId") ?? ""),
     p_practitioner_id: String(formData.get("practitionerId") ?? ""),
-    p_organization_id: String(formData.get("organizationId") ?? ""),
+    p_organization_id: facility.organization_id,
     p_start_time: String(formData.get("start") ?? ""),
     p_end_time: String(formData.get("end") ?? ""),
     p_description: String(formData.get("description") ?? "") || null,

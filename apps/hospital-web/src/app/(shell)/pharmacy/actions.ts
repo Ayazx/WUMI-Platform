@@ -2,16 +2,17 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireActiveFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /** Claims a prescription for this pharmacy. */
 export async function acceptPrescription(formData: FormData) {
   const supabase = await createServerSupabase();
-  const { data: facilities } = await supabase.from("facilities").select("id").limit(1);
+  const facility = await requireActiveFacility(supabase);
 
   const { error } = await supabase.rpc("api_accept_medication_request", {
     p_medication_request_id: String(formData.get("requestId") ?? ""),
-    p_organization_id: (facilities?.[0]?.id as string) ?? null,
+    p_organization_id: facility.organization_id,
   });
   if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
 

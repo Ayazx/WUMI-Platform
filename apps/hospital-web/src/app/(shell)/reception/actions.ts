@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireActiveFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /**
@@ -13,7 +14,13 @@ import { createServerSupabase } from "@/lib/supabase/server";
  */
 export async function verifyIdentity(formData: FormData) {
   const supabase = await createServerSupabase();
-  const organizationId = String(formData.get("organizationId") ?? "");
+  let organizationId: string;
+  try {
+    organizationId = (await requireActiveFacility(supabase)).organization_id;
+  } catch (error) {
+    const target = String(formData.get("back") ?? "/reception");
+    redirect(`${target}${target.includes("?") ? "&" : "?"}err=${encodeURIComponent(error instanceof Error ? error.message : "not_authorized")}`);
+  }
   const patientId = String(formData.get("patientId") ?? "");
   const serviceCode = String(formData.get("serviceCode") ?? "");
   const back = String(formData.get("back") ?? "/reception");

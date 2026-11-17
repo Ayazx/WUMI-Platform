@@ -28,7 +28,7 @@ export async function Nav() {
         Wumi
       </span>
       {links.length === 0 && (
-        <p className="mr-3 text-xs text-warn" data-testid="nav-notice">
+        <p role="status" className="mr-3 text-xs text-warn">
           No facility selected. Desk links are hidden; each page still checks its own authority.
         </p>
       )}

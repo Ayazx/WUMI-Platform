@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 
@@ -35,8 +36,7 @@ export default async function BillingPage({
   const sp = await searchParams;
   const supabase = await createServerSupabase();
 
-  const { data: facilities } = await supabase.from("facilities").select("id, name").limit(1);
-  const facility = facilities?.[0] as { id: string; name: string } | undefined;
+  const facility = await selectedFacility(supabase);
 
   const { data, error } = facility
     ? await supabase.rpc("api_list_invoices", {

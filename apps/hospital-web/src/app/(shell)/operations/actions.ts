@@ -2,15 +2,27 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireActiveFacility } from "@/lib/facility-context";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /** Every path here lands back on /operations with the RPC's own code, never a bare "error". */
 const back = (key: string, value: string) =>
   redirect(`/operations?${key}=${encodeURIComponent(value)}`);
 
+/** Fail closed with the named refusal; never fall back to a client org id. */
+async function actionOrganizationId(supabase: SupabaseClient) {
+  try {
+    return (await requireActiveFacility(supabase)).organization_id;
+  } catch (error) {
+    back("err", error instanceof Error ? error.message : "not_authorized");
+    throw error;
+  }
+}
+
 export async function setFreeze(formData: FormData) {
   const supabase = await createServerSupabase();
-  const organizationId = String(formData.get("organizationId") ?? "");
+  const organizationId = await actionOrganizationId(supabase);
   const frozen = String(formData.get("frozen") ?? "") === "true";
   const reason = String(formData.get("reason") ?? "").trim();
 
@@ -27,7 +39,7 @@ export async function setFreeze(formData: FormData) {
 
 export async function logIncident(formData: FormData) {
   const supabase = await createServerSupabase();
-  const organizationId = String(formData.get("organizationId") ?? "");
+  const organizationId = await actionOrganizationId(supabase);
   const severity = String(formData.get("severity") ?? "");
   const title = String(formData.get("title") ?? "").trim();
 

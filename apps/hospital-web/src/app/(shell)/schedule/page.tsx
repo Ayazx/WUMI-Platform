@@ -1,3 +1,4 @@
+import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -51,14 +52,10 @@ export default async function SchedulePage({
   }
   const supabase = await createServerSupabase();
 
-  const [{ data: facilities }, { data: practitioners }] = await Promise.all([
-    supabase.from("facilities").select("id, name, timezone").limit(1),
+  const [facility, { data: practitioners }] = await Promise.all([
+    selectedFacilityDetail(supabase),
     supabase.from("practitioners").select("id, given_name, family_name").eq("active", true),
   ]);
-
-  const facility = facilities?.[0] as
-    | { id: string; name: string; timezone: string }
-    | undefined;
   const practitionerId = sp.practitioner ?? (practitioners?.[0]?.id as string | undefined);
   const date = sp.date ?? dayIn(facility?.timezone ?? "Asia/Karachi");
   const q = (sp.q ?? "").trim();

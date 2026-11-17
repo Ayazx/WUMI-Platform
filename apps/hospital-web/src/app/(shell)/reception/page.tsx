@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -98,8 +99,7 @@ export default async function ReceptionPage({
 
   // Identity verification (G-77). What the desk may offer is whatever the database says is configured:
   // the local mock is enabled, NADRA is disabled, and the screen must not pretend otherwise.
-  const { data: facilityRows } = await supabase.from("facilities").select("id").limit(1);
-  const organizationId = (facilityRows?.[0] as { id?: string } | undefined)?.id ?? null;
+  const organizationId = (await selectedFacility(supabase))?.organization_id ?? null;
 
   const { data: serviceRows } = organizationId
     ? await supabase.rpc("api_list_identity_services", { p_organization_id: organizationId })

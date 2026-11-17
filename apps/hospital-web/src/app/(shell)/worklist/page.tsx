@@ -1,3 +1,4 @@
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -6,9 +7,12 @@ type Row = Record<string, unknown>;
 
 export default async function WorklistPage() {
   const supabase = await createServerSupabase();
-  const { data, error } = await supabase.rpc("api_get_clinician_worklist", {
-    p_organization_id: null,
-  });
+  const facility = await selectedFacility(supabase);
+  const { data, error } = facility
+    ? await supabase.rpc("api_get_clinician_worklist", {
+        p_organization_id: facility.organization_id,
+      })
+    : { data: null, error: { message: "No active facility for this account" } };
 
   const payload = (data ?? {}) as Record<string, unknown>;
   const counts = (payload.counts ?? {}) as Record<string, number>;

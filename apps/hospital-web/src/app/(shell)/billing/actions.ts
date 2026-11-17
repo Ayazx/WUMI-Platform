@@ -2,14 +2,13 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireActiveFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 async function facility() {
   const supabase = await createServerSupabase();
-  const { data } = await supabase.from("facilities").select("id").limit(1);
-  const organizationId = (data?.[0]?.id as string) ?? null;
-  if (!organizationId) throw new Error("no facility in scope for this account");
-  return { supabase, organizationId };
+  const facility = await requireActiveFacility(supabase);
+  return { supabase, organizationId: facility.organization_id };
 }
 
 const reason = (data: unknown, error: { message: string } | null) =>

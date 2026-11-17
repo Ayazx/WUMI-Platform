@@ -90,3 +90,20 @@ Shared shell mounted once in `src/app/(shell)/layout.tsx`; 17 pages moved (the A
 - HIVE registry moved to its own database with append-only events, state machine, idempotency and
   reviewed-role gates; backup/restore and 6-way concurrency verified.
 - QA and security re-reviews are in progress; no claim of acceptance until their decisions land.
+
+### MASTER-006 cycle 2 — facility context (2026-11-18)
+
+One server-derived selected facility now drives every data page and action; client-supplied
+organization ids are ignored, and hidden org inputs are inert. Ported from `hive/05-frontend` onto
+current main file-by-file because that worktree's branch base was stale (1031d41) — no stale branch
+was merged. QA and security both APPROVED with named residuals.
+
+Measured: lint clean, production build PASS, facility pure unit tests 7/7, Playwright **58 PASS**
+from a clean reset. Residual, not hidden:
+- id-keyed PHI routes (patient export, receipt, patient/chart, lab/pharmacy inboxes) still authorize by
+  DB membership, NOT by the active facility. A multi-facility user can open another owned org's record
+  by id. Not unauthorized tenant access; the selector is UX for those routes until their RPCs take an org.
+- `api_get_clinician_worklist` still falls back to `ORDER BY facility_id LIMIT 1` when passed NULL; no
+  app caller passes NULL now, but other callers could. Membership validity window is not checked in
+  that fallback (rows remain own-user only).
+- `perm_catalog` 300/hour can be exhausted by repeated page loads/actions; fail-closed `not_authorized`.

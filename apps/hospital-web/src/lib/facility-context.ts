@@ -1,7 +1,15 @@
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import { readMyFacilities, resolveOrganizationId, type FacilityRow } from "./dashboard-nav";
+import {
+  readMyFacilities,
+  type FacilityRow,
+} from "./dashboard-nav";
+import {
+  NoActiveFacilityError,
+  selectFacility,
+  type SelectedFacility,
+} from "./facility-selection";
 
 /** ADR-0016 S-5 — the explicit active facility, chosen from the caller's own memberships. */
 export const ACTIVE_ORG_COOKIE = "wumi_active_org";
@@ -27,6 +35,41 @@ export async function activeOrganization(
   facilities: readonly FacilityRow[],
 ): Promise<string | null> {
   const chosen = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
-  if (chosen && facilities.some((row) => row.organization_id === chosen)) return chosen;
-  return resolveOrganizationId(facilities);
+  return selectFacility(facilities, chosen)?.organization_id ?? null;
+}
+
+/** The authoritative selected facility for a READ. Null is a fail-closed state. */
+export async function selectedFacility(
+  supabase: SupabaseClient,
+): Promise<SelectedFacility | null> {
+  const facilities = await readFacilities(supabase);
+  const chosen = (await cookies()).get(ACTIVE_ORG_COOKIE)?.value;
+  return selectFacility(facilities, chosen);
+}
+
+/**
+ * The authoritative selected facility for a WRITE. A caller with zero, several
+ * unresolved, forged or revoked facilities gets a named refusal instead of a
+ * client-supplied or first-row organization id.
+ */
+export async function requireActiveFacility(
+  supabase: SupabaseClient,
+): Promise<SelectedFacility> {
+  const facility = await selectedFacility(supabase);
+  if (!facility) throw new NoActiveFacilityError();
+  return facility;
+}
+
+/** Facility master detail (timezone) for pages that render local times. */
+export async function selectedFacilityDetail(
+  supabase: SupabaseClient,
+): Promise<{ id: string; name: string; timezone: string } | null> {
+  const facility = await selectedFacility(supabase);
+  if (!facility) return null;
+  const { data } = await supabase
+    .from("facilities")
+    .select("id, name, timezone")
+    .eq("id", facility.organization_id)
+    .maybeSingle();
+  return (data as { id: string; name: string; timezone: string } | null) ?? null;
 }

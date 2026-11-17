@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Banner } from "@/components/ui/banner";
+import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { serverClaims } from "@/lib/auth/claims";
 
@@ -26,13 +27,7 @@ export default async function Home({
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: facilityRows } = await supabase
-    .from("facilities")
-    .select("id, name, timezone")
-    .limit(1);
-  const facility = facilityRows?.[0] as
-    | { id: string; name: string; timezone: string }
-    | undefined;
+  const facility = await selectedFacilityDetail(supabase);
 
   const { data: practitioners } = await supabase
     .from("practitioners")
