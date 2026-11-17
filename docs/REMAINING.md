@@ -80,3 +80,13 @@ QA and security independently APPROVED integration after a security REJECT was f
 ### ADR-0016 Phase 2 accepted (2026-11-18)
 
 Shared shell mounted once in `src/app/(shell)/layout.tsx`; 17 pages moved (the ADR said 16 but omitted `/outbox`), local Nav imports removed, receipt kept nav-free, facility switching clears patient context. QA and security APPROVED after two QA REJECT cycles (tautological refusal assertion, vacuous receipt test, dead multi-org branch, missing owner/receptionist cases) were fixed. Measured from clean reset: 91 pgTAP files / 1617 assertions, 55 Playwright tests (20 axe routes), lint/build green, website freeze PASS. Residuals: `perm_catalog` 300/hour can be exhausted by repeated local suite runs; facility data on some pages still uses `facilities.limit(1)` rather than the switched org (pre-existing, tracked).
+
+### MASTER-006 cycle 1 (2026-11-18)
+
+- R1 compare-and-set landed on six eligible RPCs; old overloads dropped; baseline persisted across
+  process restart. **Residual**: never-synced device (`baseVersion=0`) still uses last-write-wins.
+- `authz.can_admin_user` membership windows fixed (expired/future caller and target refused), with 6
+  pgTAP assertions; the prior "has_permission validity window" entry was stale and is withdrawn.
+- HIVE registry moved to its own database with append-only events, state machine, idempotency and
+  reviewed-role gates; backup/restore and 6-way concurrency verified.
+- QA and security re-reviews are in progress; no claim of acceptance until their decisions land.

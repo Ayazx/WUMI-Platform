@@ -142,3 +142,18 @@ is a diagnostic instrument, not a product invariant. The product invariant is
   `…0187` itself is committed on `main` at `c25efa5`. Measurements were taken
   against the local stack with head `…0187`, not against that worktree. No
   migration or test file was created in either worktree by this review.
+
+## MASTER-006 update — R1 status (2026-11-18)
+
+R1 is **substantially reduced, not fully closed**. The guard transaction (T1) and target transaction
+(T2) remain separate. The six eligible target RPCs now take `p_base_version` and perform a
+compare-and-set on `patients.updated_at` in the same transaction as the business write
+(migrations …0191/…0192); an interleaved device fails with `outbox_conflict` and its whole write rolls
+back. The unguarded old overloads were dropped (…0193) so a mixed-version caller cannot bypass CAS,
+and the device persists the last known token so a process restart does not silently send 0.
+
+Residual, stated: a device that has **never** synced has no baseline (`0`), and the guard skips its
+check for `0`. Such a write still uses last-write-wins. The client baseline is an optimistic-concurrency
+token, not an authorization token; a buggy or hostile client can always suppress detection on its own
+record. `r1_compare_and_set_test.sql` proves the CAS path with two distinct guard acceptances and one
+stale apply; real-device and joined Supabase+Dart validation remain `[UNPROVEN]`.
