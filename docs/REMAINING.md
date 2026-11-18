@@ -107,3 +107,16 @@ from a clean reset. Residual, not hidden:
   app caller passes NULL now, but other callers could. Membership validity window is not checked in
   that fallback (rows remain own-user only).
 - `perm_catalog` 300/hour can be exhausted by repeated page loads/actions; fail-closed `not_authorized`.
+
+
+### MASTER-007 cycles 1–2 (2026-11-18)
+
+- **Worklist scope fixed** (`wumi-health 0194`): explicit org is authoritative; NULL resolves only
+  with exactly one valid active membership; multiple/zero/expired fail closed. The Flutter worklist
+  now resolves one facility explicitly and asks for a choice when several exist, so no legitimate
+  single-facility workflow regressed. Multi-facility mobile still has no picker — it fails with a
+  sentence, which is honest but unfinished UX.
+- **First measured p95 published** in `docs/operations/PERFORMANCE.md`: loopback floors
+  p95 16 ms (c1) / 176 ms (c20) on the zero-write `api_list_specialties` endpoint; no clinical p95 yet.
+- **Persistent supervisor** cycles in the HIVE registry: dispatch → rollover → restart without
+  duplicate cycles verified with a controlled smoke task.

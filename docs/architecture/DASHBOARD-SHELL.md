@@ -79,7 +79,7 @@ Reception is a *desk*, not an archetype: it belongs to `clinic`, and today its l
 | `/reception` | clinic (desk) | doctor | `encounter.write` (current RPC gate) | `api_lookup_patient_demographics` → `api_lookup_patient` | admins refused — G-83 |
 | `/queue` | clinic | doctor | `appointment.write` | `api_get_provider_schedule` | — |
 | `/schedule` | clinic | doctor | `availability.write` / `appointment.write` | `api_get_available_slots` | — |
-| `/worklist` | doctor | nurse, clinic | `encounter.write` | `api_get_clinician_worklist` | **passes null org — fix required** |
+| `/worklist` | doctor | nurse, clinic | `encounter.write` | `api_get_clinician_worklist` | **fixed in MASTER-007: explicit facility only; NULL fails closed** |
 | `/patients/[id]` | doctor | nurse | `authz.has_patient_access` (consent at call time) | `api_get_patient_record`, `api_get_clinician_summary` | refusal branch already honest |
 | `/visits/[id]` | doctor | nurse | authored visit | `api_get_encounter_visit` | addendum author-only |
 | `/merge` | admin, clinic, hospital | — | `patient.merge` (ADR-0012; not listed in ACCESS-CONTROL §2 — resolve) | `api_has_permission` | existing UI gate |

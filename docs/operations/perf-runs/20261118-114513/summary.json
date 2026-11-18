@@ -1,0 +1,21 @@
+{
+  "target": "api_list_specialties",
+  "url": "http://127.0.0.1:64321/rest/v1/rpc/api_list_specialties",
+  "method": "POST",
+  "concurrency_1": {
+    "n": 200,
+    "p50_ms": 8.0,
+    "p95_ms": 16.0,
+    "p99_ms": 25.0,
+    "max_ms": 31.0
+  },
+  "concurrency_20": {
+    "n": 200,
+    "p50_ms": 37.0,
+    "p95_ms": 176.0,
+    "p99_ms": 232.0,
+    "max_ms": 252.0
+  },
+  "sample_bytes": 8815,
+  "caveat": "loopback floors; not clinic-LAN p95; zero-write anon endpoint only"
+}
