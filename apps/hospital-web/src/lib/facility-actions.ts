@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
+import { defaultCapabilityCache } from "./dashboard-nav";
 import { readFacilities, ACTIVE_ORG_COOKIE, CONTEXT_COOKIES } from "./facility-context";
 import { createServerSupabase } from "./supabase/server";
 
@@ -15,9 +16,17 @@ import { createServerSupabase } from "./supabase/server";
  */
 export async function switchFacility(formData: FormData) {
   const organizationId = String(formData.get("organizationId") ?? "");
-  const facilities = await readFacilities(await createServerSupabase());
+  const supabase = await createServerSupabase();
+  const facilities = await readFacilities(supabase);
   if (!organizationId || !facilities.some((row) => row.organization_id === organizationId)) {
     redirect("/?err=facility_not_available");
+  }
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (user?.id) {
+    defaultCapabilityCache.invalidateUser(user.id);
   }
 
   const store = await cookies();

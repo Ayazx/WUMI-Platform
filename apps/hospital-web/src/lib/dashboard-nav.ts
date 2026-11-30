@@ -96,12 +96,102 @@ export function resolveOrganizationId(facilities: readonly FacilityRow[]): strin
   return orgs.size === 1 ? [...orgs][0] : null;
 }
 
+/** G-18 — short-TTL per-(userId, organizationId) capability cache. */
+export const CAPABILITY_CACHE_TTL_MS = 20_000;
+export const CAPABILITY_CACHE_MAX_ENTRIES = 500;
+
+type CapabilityCacheEntry = {
+  value: Capabilities;
+  expiresAt: number;
+};
+
+export type CapabilityCache = {
+  get: (userId: string, organizationId: string) => Capabilities | undefined;
+  set: (userId: string, organizationId: string, value: Capabilities) => void;
+  invalidateUser: (userId: string) => void;
+  clear: () => void;
+  readonly size: number;
+};
+
+export type CapabilityCacheOptions = {
+  ttlMs?: number;
+  maxEntries?: number;
+  now?: () => number;
+};
+
+/**
+ * Fail-closed, bounded, short-TTL in-memory cache keyed strictly by
+ * `${userId}:${organizationId}`. Errors and nulls are never stored, and
+ * callers receive a shallow copy so mutations cannot poison the cache.
+ */
+export function createCapabilityCache(options?: CapabilityCacheOptions): CapabilityCache {
+  const ttlMs = options?.ttlMs ?? CAPABILITY_CACHE_TTL_MS;
+  const maxEntries = options?.maxEntries ?? CAPABILITY_CACHE_MAX_ENTRIES;
+  const now = options?.now ?? (() => Date.now());
+  const store = new Map<string, CapabilityCacheEntry>();
+
+  const cacheKey = (userId: string, organizationId: string) => `${userId}:${organizationId}`;
+
+  return {
+    get(userId: string, organizationId: string): Capabilities | undefined {
+      if (!userId || !organizationId) return undefined;
+      const key = cacheKey(userId, organizationId);
+      const entry = store.get(key);
+      if (!entry) return undefined;
+      if (entry.expiresAt <= now()) {
+        store.delete(key);
+        return undefined;
+      }
+      return { ...entry.value };
+    },
+    set(userId: string, organizationId: string, value: Capabilities): void {
+      if (!userId || !organizationId || !value || maxEntries <= 0 || ttlMs <= 0) return;
+      const key = cacheKey(userId, organizationId);
+      if (store.has(key)) store.delete(key);
+      while (store.size >= maxEntries) {
+        const oldest = store.keys().next().value;
+        if (oldest === undefined) break;
+        store.delete(oldest);
+      }
+      store.set(key, { value: { ...value }, expiresAt: now() + ttlMs });
+    },
+    invalidateUser(userId: string): void {
+      if (!userId) return;
+      const prefix = `${userId}:`;
+      for (const key of store.keys()) {
+        if (key.startsWith(prefix)) store.delete(key);
+      }
+    },
+    clear(): void {
+      store.clear();
+    },
+    get size(): number {
+      return store.size;
+    },
+  };
+}
+
+export const defaultCapabilityCache = createCapabilityCache();
+
+export type ReadCapabilitiesOptions = {
+  userId?: string | null;
+  cache?: CapabilityCache;
+};
+
 /** PostgREST returns jsonb; only strict booleans under known keys count as granted. */
 export async function readDashboardCapabilities(
   supabase: SupabaseClient,
   organizationId: string,
+  options?: ReadCapabilitiesOptions,
 ): Promise<Capabilities | null> {
   if (!organizationId) return null;
+
+  const userId = options?.userId ?? null;
+  const cache = options?.cache ?? defaultCapabilityCache;
+  if (userId) {
+    const cached = cache.get(userId, organizationId);
+    if (cached) return cached;
+  }
 
   const { data, error } = await supabase.rpc("api_get_my_dashboard_capabilities", {
     p_organization_id: organizationId,
@@ -111,5 +201,9 @@ export async function readDashboardCapabilities(
   const raw = data as Record<string, unknown>;
   const capabilities = {} as Capabilities;
   for (const key of CAPABILITY_KEYS) capabilities[key] = raw[key] === true;
+
+  if (userId) {
+    cache.set(userId, organizationId, capabilities);
+  }
   return capabilities;
 }

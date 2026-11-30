@@ -33,10 +33,23 @@ const getCachedFacilitiesResult = cache(async (): Promise<FacilitiesResult> => {
   return readMyFacilitiesResult(supabase);
 });
 
+const getCachedUserId = cache(async (): Promise<string | null> => {
+  const supabase = await createServerSupabase();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user?.id) return null;
+  return user.id;
+});
+
 const getCachedCapabilities = cache(
   async (organizationId: string): Promise<Capabilities | null> => {
-    const supabase = await createServerSupabase();
-    return readDashboardCapabilities(supabase, organizationId);
+    const [supabase, userId] = await Promise.all([
+      createServerSupabase(),
+      getCachedUserId(),
+    ]);
+    return readDashboardCapabilities(supabase, organizationId, { userId });
   },
 );
 

@@ -95,12 +95,51 @@ body {
 }
 
 /* A receipt is meant to leave the screen. Navigation and controls do not travel with it. */
+@page {
+  margin: 10mm;
+}
+
 @media print {
+  :root {
+    --surface-base: #ffffff;
+    --surface-raised: #ffffff;
+    --surface-sunken: #ffffff;
+    --border: #000000;
+    --border-strong: #000000;
+
+    --text-primary: #000000;
+    --text-secondary: #111111;
+    --text-muted: #222222;
+    --text-subtle: #333333;
+
+    --accent: #000000;
+    --accent-hover: #000000;
+    --accent-text: #000000;
+    --accent-surface: #ffffff;
+  }
+
   nav,
   .print\:hidden {
     display: none !important;
   }
+
+  html,
   body {
-    background: #fff;
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* 80mm thermal paper: tighten margins and font scale so columns never clip. */
+@media print and (max-width: 90mm) {
+  @page {
+    margin: 3mm;
+  }
+
+  body {
+    font-size: 11px;
+    line-height: 1.3;
   }
 }

@@ -76,7 +76,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const name = [person.given_name, person.family_name].filter(Boolean).join(" ");
 
   return (
-    <main className="mx-auto max-w-2xl bg-surface p-8 text-ink print:p-0">
+    <main className="mx-auto max-w-2xl bg-surface p-8 text-ink print:mx-0 print:max-w-none print:bg-white print:p-0 print:text-black">
       <div className="mb-6 flex items-center justify-between print:hidden">
         <a href={`/billing/${invoice.id}`} className="text-xs text-accent-ink underline">
           ← Invoice
@@ -84,12 +84,14 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <PrintButton />
       </div>
 
-      <header className="mb-6 border-b border-line pb-4">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-ink">Wumi Health</p>
-        <h1 className="mt-1 text-xl font-semibold">
+      <header className="mb-6 border-b border-line pb-4 print:mb-4 print:border-black print:pb-2">
+        <p className="text-xs uppercase tracking-[0.2em] text-accent-ink print:text-black">
+          Wumi Health{facility.name ? ` · ${facility.name}` : ""}
+        </p>
+        <h1 className="mt-1 text-xl font-semibold print:text-base">
           {invoice.amount_paid > 0 ? "Receipt" : "Statement"} {invoice.number}
         </h1>
-        <p className="mt-1 text-sm text-ink-3">
+        <p className="mt-1 text-sm text-ink-3 print:text-xs print:text-black">
           {when(invoice.issued_at)} · {invoice.status}
           {invoice.status === "void" && " — this invoice was voided"}
         </p>
@@ -97,68 +99,90 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
 
       {patientError && <Banner tone="warn">{refusal(patientError.message)}</Banner>}
 
-      <section className="mb-6 text-sm">
-        <p className="text-xs uppercase tracking-wide text-ink-4">Patient</p>
-        <p className="font-medium">{name || "—"}</p>
-        <p className="font-mono text-xs text-ink-3">{person.app_id ?? ""}</p>
+      <section className="mb-6 text-sm print:mb-4 print:break-inside-avoid print:text-xs">
+        <p className="text-xs uppercase tracking-wide text-ink-4 print:text-black">Patient</p>
+        <p className="font-medium break-words">{name || "—"}</p>
+        <p className="font-mono text-xs text-ink-3 print:text-black">{person.app_id ?? ""}</p>
       </section>
 
-      <table className="mb-6 w-full text-left text-sm">
-        <thead className="border-b border-line text-xs uppercase tracking-wide text-ink-4">
+      <table className="mb-6 w-full border-collapse text-left text-sm print:mb-4 print:text-xs">
+        <thead className="border-b border-line text-xs uppercase tracking-wide text-ink-4 print:border-black print:text-black">
           <tr>
-            <th className="py-2 font-medium">Item</th>
-            <th className="py-2 text-right font-medium">Qty</th>
-            <th className="py-2 text-right font-medium">Unit</th>
-            <th className="py-2 text-right font-medium">Amount</th>
+            <th className="py-2 pr-2 font-medium print:py-1">Item</th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Qty</th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Unit</th>
+            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Amount</th>
           </tr>
         </thead>
         <tbody>
           {invoice.lines.map((l) => (
-            <tr key={l.id} className="border-b border-line/60">
-              <td className="py-2">{l.description}</td>
-              <td className="py-2 text-right tabular-nums">{Number(l.quantity)}</td>
-              <td className="py-2 text-right tabular-nums">{formatMoney(l.unit_price, invoice.currency)}</td>
-              <td className="py-2 text-right tabular-nums">{formatMoney(l.amount, invoice.currency)}</td>
+            <tr
+              key={l.id}
+              className="border-b border-line/60 print:break-inside-avoid print:border-black/40"
+            >
+              <td className="py-2 pr-2 align-top break-words print:py-1">{l.description}</td>
+              <td className="py-2 pl-2 text-right align-top tabular-nums whitespace-nowrap print:py-1">
+                {Number(l.quantity)}
+              </td>
+              <td className="py-2 pl-2 text-right align-top tabular-nums whitespace-nowrap print:py-1">
+                {formatMoney(l.unit_price, invoice.currency)}
+              </td>
+              <td className="py-2 pl-2 text-right align-top tabular-nums whitespace-nowrap print:py-1">
+                {formatMoney(l.amount, invoice.currency)}
+              </td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <dl className="ms-auto grid w-64 gap-1 text-sm">
-        <div className="flex justify-between">
-          <dt className="text-ink-3">Total</dt>
-          <dd className="tabular-nums">{formatMoney(invoice.total, invoice.currency)}</dd>
+      <dl className="ms-auto grid w-full max-w-64 gap-1 text-sm print:break-inside-avoid print:text-xs">
+        <div className="flex justify-between gap-3">
+          <dt className="text-ink-3 print:text-black">Total</dt>
+          <dd className="tabular-nums whitespace-nowrap">
+            {formatMoney(invoice.total, invoice.currency)}
+          </dd>
         </div>
-        <div className="flex justify-between">
-          <dt className="text-ink-3">Paid</dt>
-          <dd className="tabular-nums">{formatMoney(invoice.amount_paid, invoice.currency)}</dd>
+        <div className="flex justify-between gap-3">
+          <dt className="text-ink-3 print:text-black">Paid</dt>
+          <dd className="tabular-nums whitespace-nowrap">
+            {formatMoney(invoice.amount_paid, invoice.currency)}
+          </dd>
         </div>
-        <div className="flex justify-between border-t border-line pt-1 font-semibold">
+        <div className="flex justify-between gap-3 border-t border-line pt-1 font-semibold print:border-black">
           <dt>Balance</dt>
-          <dd className="tabular-nums">{formatMoney(invoice.outstanding, invoice.currency)}</dd>
+          <dd className="tabular-nums whitespace-nowrap">
+            {formatMoney(invoice.outstanding, invoice.currency)}
+          </dd>
         </div>
       </dl>
 
-      <section className="mt-8 text-sm">
-        <h2 className="mb-2 text-xs uppercase tracking-wide text-ink-4">Payments</h2>
+      <section className="mt-8 text-sm print:mt-4 print:break-inside-avoid print:text-xs">
+        <h2 className="mb-2 text-xs uppercase tracking-wide text-ink-4 print:text-black">
+          Payments
+        </h2>
         {invoice.payments.length === 0 ? (
-          <p className="text-ink-3">No payment recorded against this invoice.</p>
+          <p className="text-ink-3 print:text-black">No payment recorded against this invoice.</p>
         ) : (
           <ul className="grid gap-1">
             {invoice.payments.map((p) => (
-              <li key={p.id} className="flex justify-between border-b border-line/60 py-1">
-                <span className="text-ink-2">
+              <li
+                key={p.id}
+                className="flex items-baseline justify-between gap-3 border-b border-line/60 py-1 print:border-black/40"
+              >
+                <span className="min-w-0 break-words text-ink-2 print:text-black">
                   {when(p.received_at)} · {p.method}
                   {p.reference ? ` · ${p.reference}` : ""}
                 </span>
-                <span className="tabular-nums">{formatMoney(p.amount, invoice.currency)}</span>
+                <span className="shrink-0 tabular-nums whitespace-nowrap">
+                  {formatMoney(p.amount, invoice.currency)}
+                </span>
               </li>
             ))}
           </ul>
         )}
       </section>
 
-      <p className="mt-8 text-xs text-ink-4">
+      <p className="mt-8 text-xs text-ink-4 print:mt-4 print:text-[10px] print:text-black">
         Printed from the invoice as recorded. Correcting a payment or voiding the invoice changes
         what this receipt shows.
       </p>

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   CAPABILITY_KEYS,
+  createCapabilityCache,
   readDashboardCapabilities,
   resolveOrganizationId,
   visibleLinks,
@@ -83,4 +84,133 @@ test("capability RPC: error, non-object, no org -> null", async () => {
     await readDashboardCapabilities(fakeSupabase({ data: all(true), error: null }), ""),
     null,
   );
+});
+
+test("G-18 capability cache: repeated reads for same (userId, orgId) within TTL hit cache once", async () => {
+  let calls = 0;
+  let clock = 1_000;
+  const cache = createCapabilityCache({ ttlMs: 20_000, maxEntries: 500, now: () => clock });
+  const supabase = {
+    rpc: async () => {
+      calls += 1;
+      return { data: { overview: true, billing: true }, error: null };
+    },
+  };
+
+  const first = await readDashboardCapabilities(supabase, "org-1", { userId: "user-1", cache });
+  clock += 5_000;
+  const second = await readDashboardCapabilities(supabase, "org-1", { userId: "user-1", cache });
+  clock += 14_999;
+  const third = await readDashboardCapabilities(supabase, "org-1", { userId: "user-1", cache });
+
+  assert.equal(calls, 1);
+  assert.equal(first?.overview, true);
+  assert.equal(first?.billing, true);
+  assert.deepEqual(second, first);
+  assert.deepEqual(third, first);
+
+  // Past TTL: cache expires and re-fetches from RPC.
+  clock += 1;
+  await readDashboardCapabilities(supabase, "org-1", { userId: "user-1", cache });
+  assert.equal(calls, 2);
+});
+
+test("G-18 capability cache: different orgId or userId never shares cache", async () => {
+  let calls = 0;
+  const cache = createCapabilityCache({ ttlMs: 20_000, maxEntries: 500 });
+  const makeSupabase = (grants) => ({
+    rpc: async () => {
+      calls += 1;
+      return { data: grants, error: null };
+    },
+  });
+
+  const u1OrgA = await readDashboardCapabilities(
+    makeSupabase({ overview: true, billing: true }),
+    "org-a",
+    { userId: "user-1", cache },
+  );
+  const u1OrgB = await readDashboardCapabilities(
+    makeSupabase({ overview: true, billing: false, lab: true }),
+    "org-b",
+    { userId: "user-1", cache },
+  );
+  const u2OrgA = await readDashboardCapabilities(
+    makeSupabase({ overview: true, billing: false, pharmacy: true }),
+    "org-a",
+    { userId: "user-2", cache },
+  );
+
+  assert.equal(calls, 3);
+  assert.equal(u1OrgA?.billing, true);
+  assert.equal(u1OrgB?.billing, false);
+  assert.equal(u1OrgB?.lab, true);
+  assert.equal(u2OrgA?.billing, false);
+  assert.equal(u2OrgA?.pharmacy, true);
+});
+
+test("G-18 capability cache: RPC error or null is NEVER cached (fail-closed)", async () => {
+  let calls = 0;
+  const cache = createCapabilityCache({ ttlMs: 20_000, maxEntries: 500 });
+
+  const failing = {
+    rpc: async () => {
+      calls += 1;
+      return { data: null, error: new Error("rate_limited") };
+    },
+  };
+  const nullData = {
+    rpc: async () => {
+      calls += 1;
+      return { data: null, error: null };
+    },
+  };
+  const recovered = {
+    rpc: async () => {
+      calls += 1;
+      return { data: { overview: true, queue: true }, error: null };
+    },
+  };
+
+  assert.equal(
+    await readDashboardCapabilities(failing, "org-1", { userId: "user-1", cache }),
+    null,
+  );
+  assert.equal(cache.size, 0);
+
+  assert.equal(
+    await readDashboardCapabilities(nullData, "org-1", { userId: "user-1", cache }),
+    null,
+  );
+  assert.equal(cache.size, 0);
+
+  const ok = await readDashboardCapabilities(recovered, "org-1", { userId: "user-1", cache });
+  assert.equal(ok?.overview, true);
+  assert.equal(ok?.queue, true);
+  assert.equal(calls, 3);
+  assert.equal(cache.size, 1);
+});
+
+test("G-18 capability cache: bounded maxEntries evicts oldest and missing userId bypasses cache", async () => {
+  const cache = createCapabilityCache({ ttlMs: 20_000, maxEntries: 2 });
+  let calls = 0;
+  const supabase = {
+    rpc: async () => {
+      calls += 1;
+      return { data: { overview: true }, error: null };
+    },
+  };
+
+  await readDashboardCapabilities(supabase, "org-1", { userId: "u1", cache });
+  await readDashboardCapabilities(supabase, "org-2", { userId: "u1", cache });
+  await readDashboardCapabilities(supabase, "org-3", { userId: "u1", cache });
+  assert.equal(cache.size, 2);
+  assert.equal(cache.get("u1", "org-1"), undefined);
+  assert.ok(cache.get("u1", "org-2"));
+  assert.ok(cache.get("u1", "org-3"));
+
+  // Missing userId must bypass cache (fail-closed, never shares across unknown callers).
+  await readDashboardCapabilities(supabase, "org-2", { userId: null, cache });
+  await readDashboardCapabilities(supabase, "org-2", { userId: "", cache });
+  assert.equal(calls, 5);
 });
