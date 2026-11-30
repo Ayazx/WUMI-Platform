@@ -2,12 +2,14 @@
   "name": "hospital-web",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint && node scripts/check-tokens.mjs && node scripts/check-phi-logs.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:unit": "node --test scripts/*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

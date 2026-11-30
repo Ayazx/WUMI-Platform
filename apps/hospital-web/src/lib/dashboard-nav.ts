@@ -54,14 +54,32 @@ export function visibleLinks(capabilities: Capabilities | null): readonly NavLin
 /** ADR-0016 C-7 — exact contract of public.api_get_my_facilities() (migration …0188). */
 export type FacilityRow = { organization_id: string; name: string; role: string };
 
+export type FacilitiesResult = {
+  facilities: FacilityRow[];
+  error: string | null;
+};
+
+/**
+ * Single source for the active org: the caller's active facilities as returned by
+ * the RPC. Distinguishes RPC errors from empty memberships so callers can surface
+ * rate-limit or network failures instead of masquerading as "no facility".
+ */
+export async function readMyFacilitiesResult(
+  supabase: SupabaseClient,
+): Promise<FacilitiesResult> {
+  const { data, error } = await supabase.rpc("api_get_my_facilities");
+  if (error) return { facilities: [], error: error.message };
+  if (!Array.isArray(data)) return { facilities: [], error: "invalid_facilities_response" };
+  return { facilities: data as FacilityRow[], error: null };
+}
+
 /**
  * Single source for the active org: the caller's active facilities as returned by
  * the RPC. No parallel facility_memberships SELECT, no facilities.limit(1).
  */
 export async function readMyFacilities(supabase: SupabaseClient): Promise<FacilityRow[]> {
-  const { data, error } = await supabase.rpc("api_get_my_facilities");
-  if (error || !Array.isArray(data)) return [];
-  return data as FacilityRow[];
+  const { facilities } = await readMyFacilitiesResult(supabase);
+  return facilities;
 }
 
 /**

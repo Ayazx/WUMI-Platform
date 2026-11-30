@@ -1,8 +1,9 @@
 import { Nav } from "@/components/nav";
-import { Button } from "@/components/ui/button";
-import { readFacilities, activeOrganization } from "@/lib/facility-context";
+import { Banner } from "@/components/ui/banner";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { refusal } from "@/lib/errors";
+import { activeOrganization, readFacilitiesResult } from "@/lib/facility-context";
 import { switchFacility } from "@/lib/facility-actions";
-import { createServerSupabase } from "@/lib/supabase/server";
 
 /**
  * ADR-0016 Phase 2 — one shell for every protected route. Pages own data and
@@ -10,13 +11,14 @@ import { createServerSupabase } from "@/lib/supabase/server";
  * and sign-out. Visual tokens are unchanged from the per-page chrome.
  */
 export async function Shell({ children }: { children: React.ReactNode }) {
-  const facilities = await readFacilities(await createServerSupabase());
+  const { facilities, error: facilitiesError } = await readFacilitiesResult();
   const organizationId = await activeOrganization(facilities);
   const current = facilities.find((row) => row.organization_id === organizationId);
 
   return (
     <main className="min-h-screen bg-surface p-8 text-ink">
       <Nav />
+      {facilitiesError && <Banner tone="danger">{refusal(facilitiesError)}</Banner>}
       {facilities.length > 1 ? (
         <form
           action={switchFacility}
@@ -31,13 +33,16 @@ export async function Shell({ children }: { children: React.ReactNode }) {
             defaultValue={organizationId ?? ""}
             className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm"
           >
+            <option value="">Select facility…</option>
             {facilities.map((row) => (
               <option key={row.organization_id} value={row.organization_id}>
                 {row.name} · {row.role}
               </option>
             ))}
           </select>
-          <Button type="submit">Switch facility</Button>
+          <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
+            Switch facility
+          </SubmitButton>
         </form>
       ) : current ? (
         <p className="mb-6 text-xs text-ink-3">Facility: {current.name}</p>

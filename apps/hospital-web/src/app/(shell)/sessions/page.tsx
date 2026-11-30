@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { revokeOtherSessions, revokeSession } from "./actions";
 
@@ -81,9 +81,9 @@ export default async function SessionsPage({
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <form action={revokeOtherSessions}>
-          <Button type="submit" variant="danger">
+          <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger/20">
             Sign out every other device
-          </Button>
+          </SubmitButton>
         </form>
         <p className="text-xs text-ink-4">This device stays signed in.</p>
       </div>
@@ -126,7 +126,9 @@ export default async function SessionsPage({
                   {!s.is_current && (
                     <form action={revokeSession}>
                       <input type="hidden" name="sessionId" value={s.session_id} />
-                      <Button type="submit">Sign out</Button>
+                      <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-raised">
+                        Sign out
+                      </SubmitButton>
                     </form>
                   )}
                 </td>

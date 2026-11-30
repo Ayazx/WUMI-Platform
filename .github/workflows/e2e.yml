@@ -61,7 +61,7 @@ jobs:
         working-directory: schema
         run: |
           supabase start
-          supabase db reset --no-seed || supabase db reset
+          supabase db reset
           supabase test db
 
       - name: Export local keys

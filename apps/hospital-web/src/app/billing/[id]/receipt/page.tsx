@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
+import { Banner } from "@/components/ui/banner";
 import { PrintButton } from "@/components/print-button";
+import { formatMoney } from "@/lib/money.mjs";
 
 export const instant = false;
 
@@ -22,10 +25,8 @@ type Invoice = {
   amount_paid: number;
   outstanding: number;
   patient_id: string;
+  organization_id: string;
 };
-
-const money = (currency: string, amount: number) =>
-  `${currency} ${Number(amount).toLocaleString("en-PK", { minimumFractionDigits: 2 })}`;
 
 const when = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }) : "—";
@@ -41,18 +42,34 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   const supabase = await createServerSupabase();
 
+  const facility = await selectedFacility(supabase);
+  if (!facility) {
+    return (
+      <main className="mx-auto max-w-2xl p-8 text-ink">
+        <Banner tone="danger">{refusal("not_authorized")}</Banner>
+      </main>
+    );
+  }
+
   const { data, error } = await supabase.rpc("api_get_invoice", { p_invoice_id: id });
   if (error) {
     return (
       <main className="mx-auto max-w-2xl p-8 text-ink">
-        <p role="status" className="text-sm text-danger">{refusal(error.message)}</p>
+        <Banner tone="danger">{refusal(error.message)}</Banner>
       </main>
     );
   }
   const invoice = (data ?? null) as Invoice | null;
   if (!invoice) notFound();
+  if (invoice.organization_id !== facility.organization_id) {
+    return (
+      <main className="mx-auto max-w-2xl p-8 text-ink">
+        <Banner tone="danger">{refusal("not_authorized")}</Banner>
+      </main>
+    );
+  }
 
-  const { data: patient } = await supabase.rpc("api_get_patient_record", {
+  const { data: patient, error: patientError } = await supabase.rpc("api_get_patient_record", {
     p_patient_id: invoice.patient_id,
   });
   const person = (patient ?? {}) as Record<string, string>;
@@ -78,6 +95,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </p>
       </header>
 
+      {patientError && <Banner tone="warn">{refusal(patientError.message)}</Banner>}
+
       <section className="mb-6 text-sm">
         <p className="text-xs uppercase tracking-wide text-ink-4">Patient</p>
         <p className="font-medium">{name || "—"}</p>
@@ -98,25 +117,25 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
             <tr key={l.id} className="border-b border-line/60">
               <td className="py-2">{l.description}</td>
               <td className="py-2 text-right tabular-nums">{Number(l.quantity)}</td>
-              <td className="py-2 text-right tabular-nums">{money(invoice.currency, l.unit_price)}</td>
-              <td className="py-2 text-right tabular-nums">{money(invoice.currency, l.amount)}</td>
+              <td className="py-2 text-right tabular-nums">{formatMoney(l.unit_price, invoice.currency)}</td>
+              <td className="py-2 text-right tabular-nums">{formatMoney(l.amount, invoice.currency)}</td>
             </tr>
           ))}
         </tbody>
       </table>
 
-      <dl className="ml-auto grid w-64 gap-1 text-sm">
+      <dl className="ms-auto grid w-64 gap-1 text-sm">
         <div className="flex justify-between">
           <dt className="text-ink-3">Total</dt>
-          <dd className="tabular-nums">{money(invoice.currency, invoice.total)}</dd>
+          <dd className="tabular-nums">{formatMoney(invoice.total, invoice.currency)}</dd>
         </div>
         <div className="flex justify-between">
           <dt className="text-ink-3">Paid</dt>
-          <dd className="tabular-nums">{money(invoice.currency, invoice.amount_paid)}</dd>
+          <dd className="tabular-nums">{formatMoney(invoice.amount_paid, invoice.currency)}</dd>
         </div>
         <div className="flex justify-between border-t border-line pt-1 font-semibold">
           <dt>Balance</dt>
-          <dd className="tabular-nums">{money(invoice.currency, invoice.outstanding)}</dd>
+          <dd className="tabular-nums">{formatMoney(invoice.outstanding, invoice.currency)}</dd>
         </div>
       </dl>
 
@@ -132,7 +151,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                   {when(p.received_at)} · {p.method}
                   {p.reference ? ` · ${p.reference}` : ""}
                 </span>
-                <span className="tabular-nums">{money(invoice.currency, p.amount)}</span>
+                <span className="tabular-nums">{formatMoney(p.amount, invoice.currency)}</span>
               </li>
             ))}
           </ul>

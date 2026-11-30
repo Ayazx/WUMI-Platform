@@ -1,28 +1,55 @@
 import { NextResponse } from "next/server";
+import { refusal, refusalHttpStatus } from "@/lib/errors";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /**
- * GET /api/v1/patients/lookup?cnic=… or ?card=…
- * Thin wrapper over the audited RPC the mobile app already uses — the lookup
- * rules (masking, permission checks, audit) stay in the database.
+ * POST /api/v1/patients/lookup — { cnic?, card? }
+ * Thin wrapper over the audited RPC; accepts identifiers in the JSON body so
+ * raw CNICs and card tokens never appear in URLs or server access logs.
  */
-export async function GET(request: Request) {
-  const url = new URL(request.url);
-  const cnic = url.searchParams.get("cnic")?.trim() || null;
-  const card = url.searchParams.get("card")?.trim() || null;
-
-  if (!cnic && !card) {
-    return NextResponse.json(
-      { error: "cnic or card is required" },
-      { status: 400 },
-    );
-  }
-
+export async function POST(request: Request) {
   const supabase = await createServerSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (!user) {
+    return NextResponse.json(
+      { data: null, error: { code: "not_authenticated", message: refusal("not_authenticated") } },
+      { status: 401 },
+    );
+  }
+
+  const facility = await selectedFacility(supabase);
+  if (!facility) {
+    return NextResponse.json(
+      { data: null, error: { code: "not_authorized", message: refusal("not_authorized") } },
+      { status: 403 },
+    );
+  }
+
+  let body: { cnic?: unknown; card?: unknown } = {};
+  try {
+    body = (await request.json()) as { cnic?: unknown; card?: unknown };
+  } catch {
+    return NextResponse.json(
+      { data: null, error: { code: "invalid_argument", message: refusal("invalid_argument") } },
+      { status: 400 },
+    );
+  }
+
+  const cnic = typeof body.cnic === "string" ? body.cnic.trim() || null : null;
+  const card = typeof body.card === "string" ? body.card.trim() || null : null;
+
+  if (!cnic && !card) {
+    return NextResponse.json(
+      {
+        data: null,
+        error: { code: "lookup_input_required", message: refusal("lookup_input_required") },
+      },
+      { status: 400 },
+    );
+  }
 
   const { data, error } = await supabase.rpc("api_lookup_patient", {
     p_cnic: cnic,
@@ -30,9 +57,24 @@ export async function GET(request: Request) {
   });
 
   if (error) {
-    const status = error.code === "42501" ? 403 : 400;
-    return NextResponse.json({ error: error.message }, { status });
+    return NextResponse.json(
+      { data: null, error: { code: error.message, message: refusal(error.message) } },
+      { status: refusalHttpStatus(error.message) },
+    );
   }
 
-  return NextResponse.json({ patient: data });
+  return NextResponse.json({ data: { patient: data }, error: null });
+}
+
+export async function GET() {
+  return NextResponse.json(
+    {
+      data: null,
+      error: {
+        code: "method_not_allowed",
+        message: "Use POST with a JSON body so identifiers stay out of URLs.",
+      },
+    },
+    { status: 405 },
+  );
 }

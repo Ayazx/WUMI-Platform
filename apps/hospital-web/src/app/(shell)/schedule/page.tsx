@@ -1,8 +1,10 @@
+import { cookies } from "next/headers";
 import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
+import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { bookAppointment } from "./actions";
+import { bookAppointment, lookupSchedulePatient } from "./actions";
 
 export const instant = false;
 
@@ -15,6 +17,15 @@ type Slot = {
   timezone: string;
   slot_minutes: number;
   taken: boolean;
+};
+
+type SchedulePatient = {
+  patient_id: string;
+  app_id: string;
+  given_name: string;
+  family_name: string;
+  gender: string;
+  birth_date: string;
 };
 
 const dayIn = (timeZone: string) =>
@@ -30,17 +41,15 @@ export default async function SchedulePage({
 }: {
   searchParams: Promise<{
     date?: string;
-    q?: string;
     practitioner?: string;
     err?: string;
     booked?: string;
     alts?: string;
+    lookup?: string;
   }>;
 }) {
   const sp = await searchParams;
 
-  // The recovery payload from a slot_taken refusal. The server action only carries the
-  // four fields a booking form needs; the RPC remains the authority for the retry.
   let alternatives: Slot[] = [];
   if (sp.alts) {
     try {
@@ -52,29 +61,23 @@ export default async function SchedulePage({
   }
   const supabase = await createServerSupabase();
 
-  const [facility, { data: practitioners }] = await Promise.all([
+  const [facility, { data: practitioners, error: practitionersError }] = await Promise.all([
     selectedFacilityDetail(supabase),
     supabase.from("practitioners").select("id, given_name, family_name").eq("active", true),
   ]);
   const practitionerId = sp.practitioner ?? (practitioners?.[0]?.id as string | undefined);
   const date = sp.date ?? dayIn(facility?.timezone ?? "Asia/Karachi");
-  const q = (sp.q ?? "").trim();
-  const digits = q.replace(/\D/g, "");
 
-  // api_lookup_patient takes exactly one identifier: a 13-digit CNIC, or a scanned
-  // card's opaque token. The WMH- health-card number is a record id, not a card token.
-  const { data: found, error: lookupError } = q
-    ? await supabase.rpc("api_lookup_patient", {
-        p_cnic: digits.length === 13 ? digits : null,
-        p_card_token: digits.length === 13 ? null : q,
-      })
-    : { data: null, error: null };
-
-  const patient =
-    (found as { found?: boolean; patient_id?: string })?.found &&
-    (found as { patient_id?: string }).patient_id
-      ? (found as Record<string, string>)
-      : null;
+  let patient: SchedulePatient | null = null;
+  const rawPatient = (await cookies()).get("wumi_schedule_patient")?.value;
+  if (rawPatient) {
+    try {
+      const parsed = JSON.parse(rawPatient) as SchedulePatient;
+      if (parsed?.patient_id) patient = parsed;
+    } catch {
+      patient = null;
+    }
+  }
 
   const { data: slotData, error: slotError } =
     facility && practitionerId
@@ -89,19 +92,18 @@ export default async function SchedulePage({
 
   return (
     <div>
-
       <h1 className="mb-1 text-2xl font-semibold">Schedule</h1>
       <p className="mb-6 text-sm text-ink-3">
         {facility?.name ?? "No facility"} · {facility?.timezone ?? "—"} ·{" "}
         {slots.length} open slot{slots.length === 1 ? "" : "s"}
       </p>
 
-      <form className="mb-8 flex flex-wrap items-end gap-3" method="get">
+      <form action={lookupSchedulePatient} className="mb-8 flex flex-wrap items-end gap-3">
         <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
           Patient CNIC or card
           <input
             name="q"
-            defaultValue={q}
+            autoComplete="off"
             placeholder="CNIC 35201-1222333-4 or card token"
             className="rounded-lg border border-line-strong bg-raised px-3 py-2 text-sm text-ink"
           />
@@ -136,16 +138,14 @@ export default async function SchedulePage({
         </SubmitButton>
       </form>
 
-      {(sp.err || lookupError || slotError) && (
-        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {refusal(sp.err ?? lookupError?.message ?? slotError?.message)}
-        </p>
+      {(sp.err || practitionersError || slotError) && (
+        <Banner tone="warn">
+          {refusal(sp.err ?? practitionersError?.message ?? slotError?.message)}
+        </Banner>
       )}
 
-      {q && !patient && (
-        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          No record found for that identifier.
-        </p>
+      {sp.lookup === "none" && !patient && (
+        <Banner tone="warn">No record found for that identifier.</Banner>
       )}
 
       {patient && (
@@ -178,8 +178,6 @@ export default async function SchedulePage({
                   <input type="hidden" name="start" value={s.start} />
                   <input type="hidden" name="end" value={s.end} />
                   <input type="hidden" name="date" value={date} />
-                <input type="hidden" name="q" value={q} />
-                  <input type="hidden" name="q" value={q} />
                   <SubmitButton className="w-full rounded-lg border border-line-strong bg-raised px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
                     {label}
                   </SubmitButton>
@@ -211,7 +209,6 @@ export default async function SchedulePage({
                 <input type="hidden" name="start" value={s.start} />
                 <input type="hidden" name="end" value={s.end} />
                 <input type="hidden" name="date" value={date} />
-                <input type="hidden" name="q" value={q} />
                 <SubmitButton className="w-full rounded-lg border border-accent/40 bg-accent-surface/30 px-2 py-2 text-sm tabular-nums hover:border-accent hover:text-accent-ink">
                   {s.start_local}–{s.end_local}
                 </SubmitButton>

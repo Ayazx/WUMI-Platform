@@ -36,6 +36,12 @@ export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const isPublic =
     path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/unavailable");
+  const isApi = path.startsWith("/api/");
+
+  // API routes return JSON status codes (401/403/503) instead of HTML login/MFA redirects.
+  if (isApi) {
+    return response;
+  }
 
   // A dead server is not a signed-out user. Without this, an outage sent every desk to the sign-in
   // page, where their correct password failed too — which teaches staff that the app is broken

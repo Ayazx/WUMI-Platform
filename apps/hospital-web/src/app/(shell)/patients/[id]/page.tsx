@@ -13,7 +13,7 @@ type Summary = {
     allergies?: Record<string, string>[];
     active_problems?: Record<string, string>[];
     current_medications?: Record<string, string>[];
-    recent_results?: Record<string, string>[];
+    recent_results?: Record<string, unknown>[];
   };
   timeline?: unknown[];
 };
@@ -90,6 +90,7 @@ export default async function PatientPage({
     period_start: string | null;
     reason: string | null;
     note: string | null;
+    assessment: string | null;
     updated_at: string;
   }[];
   const draft = visits.find((v) => v.status === "in-progress");
@@ -208,12 +209,17 @@ export default async function PatientPage({
                   <option key={m.code} value={`${m.code}|${m.display}`}>{m.display}</option>
                 ))}
               </select>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 <select name="frequency" aria-label="Frequency" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm">
                   {["OD", "BD", "TDS", "QID"].map((f) => <option key={f} value={f}>{f}</option>)}
                 </select>
                 <input name="durationDays" aria-label="Duration (days)" type="number" min="1" defaultValue="7" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm" />
                 <input name="dispenseQuantity" aria-label="Dispense quantity" type="number" min="1" defaultValue="14" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm" />
+                <select name="doseUnit" aria-label="Dose unit" defaultValue="tablet" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm">
+                  {["tablet", "capsule", "ml", "mg", "mcg", "vial", "puff", "drop", "unit"].map((u) => (
+                    <option key={u} value={u}>{u}</option>
+                  ))}
+                </select>
               </div>
               <input name="instructions" placeholder="Instructions (after meals…)" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
               <label className="flex items-center gap-2 text-xs text-warn">
@@ -259,7 +265,9 @@ export default async function PatientPage({
                 <span className="rounded bg-raised px-2 py-0.5 text-xs uppercase text-ink-3">
                   {v.status}
                 </span>
-                <span className="text-ink-2">{v.reason ?? "—"}</span>
+                <Link href={`/visits/${v.id}`} className="text-accent-ink hover:underline">
+                  {v.reason ?? "View visit"}
+                </Link>
                 <span className="ml-auto text-xs text-ink-4">
                   {v.period_start?.slice(0, 16).replace("T", " ")}
                 </span>
@@ -277,10 +285,10 @@ export default async function PatientPage({
 
       <section className="mt-8 rounded-xl border border-line bg-raised p-5">
         <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-          New encounter
+          {draft ? "Continue open visit" : "New encounter"}
         </h2>
 
-        <form action={saveEncounter} className="grid gap-3">
+        <form key={draft?.updated_at ?? "new"} action={saveEncounter} className="grid gap-3">
           <input type="hidden" name="patientId" value={id} />
           {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
               save — which is why a patient's history filled with empty in-progress visits. */}
@@ -290,18 +298,21 @@ export default async function PatientPage({
           <input type="hidden" name="expectedUpdatedAt" value={draft?.updated_at ?? ""} />
           <input
             name="reason"
+            defaultValue={draft?.reason ?? ""}
             placeholder="Reason for visit"
             className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
           <textarea
             name="note"
             rows={5}
+            defaultValue={draft?.note ?? ""}
             placeholder="Clinical note"
             className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
           <textarea
             name="assessment"
             rows={3}
+            defaultValue={draft?.assessment ?? ""}
             placeholder="Assessment"
             className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
           />
@@ -337,50 +348,64 @@ function Panel({
   nameKey,
 }: {
   title: string;
-  rows?: Record<string, string>[];
+  rows?: Record<string, unknown>[];
   nameKey: string;
 }) {
+  const visible = (rows ?? []).filter((r) => r.status !== "entered-in-error");
   return (
     <section className="rounded-xl border border-line bg-raised p-5">
       <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
-        {title} · {rows?.length ?? 0}
+        {title} · {visible.length}
       </h2>
       <ul className="space-y-1 text-sm text-ink-2">
-        {(rows ?? []).slice(0, 8).map((r, i) => (
-          <li key={i} className="flex items-baseline gap-2">
-            <span>
-              {r[nameKey] ??
-                r.code_display ??
-                r.medication_code_display ??
-                r.display ??
-                "—"}
-            </span>
-            {/* A result without its number is a filename. The flag is the database's own
-                interpretation, computed on write against the reference range. */}
-            {(r.value_quantity != null || r.value_string) && (
-              <span className="text-xs tabular-nums text-ink-3">
-                {r.value_quantity ?? r.value_string}
-                {r.value_unit ? ` ${r.value_unit}` : ""}
+        {visible.slice(0, 8).map((r, i) => {
+          const isProvisional =
+            r.is_provisional === true ||
+            r.is_provisional === "true" ||
+            r.status === "preliminary";
+          return (
+            <li key={i} className="flex items-baseline gap-2">
+              <span>
+                {String(
+                  r[nameKey] ??
+                    r.code_display ??
+                    r.medication_code_display ??
+                    r.display ??
+                    "—",
+                )}
               </span>
-            )}
-            {r.interpretation && (
-              <span
-                className={`rounded px-1 text-[10px] font-semibold uppercase ${
-                  ["L", "H", "LL", "HH", "A"].includes(String(r.interpretation))
-                    ? "bg-danger-surface text-danger"
-                    : "text-ink-4"
-                }`}
-              >
-                {r.interpretation}
-              </span>
-            )}
-          </li>
-        ))}
+              {/* A result without its number is a filename. The flag is the database's own
+                  interpretation, computed on write against the reference range. */}
+              {(r.value_quantity != null || Boolean(r.value_string)) && (
+                <span className="text-xs tabular-nums text-ink-3">
+                  {String(r.value_quantity ?? r.value_string)}
+                  {r.value_unit ? ` ${String(r.value_unit)}` : ""}
+                </span>
+              )}
+              {Boolean(r.interpretation) && (
+                <span
+                  className={`rounded px-1 text-[10px] font-semibold uppercase ${
+                    ["L", "H", "LL", "HH", "A"].includes(String(r.interpretation))
+                      ? "bg-danger-surface text-danger"
+                      : "text-ink-4"
+                  }`}
+                >
+                  {String(r.interpretation)}
+                </span>
+              )}
+              {isProvisional && (
+                <span className="rounded border border-warn/40 bg-warn-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn">
+                  PROVISIONAL
+                </span>
+              )}
+            </li>
+          );
+        })}
         {/* Never truncate silently: a list that hides four medications reads as a complete list. */}
-        {(rows?.length ?? 0) > 8 && (
-          <li className="text-ink-4">and {(rows?.length ?? 0) - 8} more</li>
+        {visible.length > 8 && (
+          <li className="text-ink-4">and {visible.length - 8} more</li>
         )}
-        {!rows?.length && <li className="text-ink-4">None.</li>}
+        {visible.length === 0 && <li className="text-ink-4">None.</li>}
       </ul>
     </section>
   );

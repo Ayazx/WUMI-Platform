@@ -1,8 +1,12 @@
+import { cache } from "react";
 import { cookies } from "next/headers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 import {
-  readMyFacilities,
+  readDashboardCapabilities,
+  readMyFacilitiesResult,
+  type Capabilities,
+  type FacilitiesResult,
   type FacilityRow,
 } from "./dashboard-nav";
 import {
@@ -10,6 +14,7 @@ import {
   selectFacility,
   type SelectedFacility,
 } from "./facility-selection";
+import { createServerSupabase } from "./supabase/server";
 
 /** ADR-0016 S-5 — the explicit active facility, chosen from the caller's own memberships. */
 export const ACTIVE_ORG_COOKIE = "wumi_active_org";
@@ -17,13 +22,38 @@ export const ACTIVE_ORG_COOKIE = "wumi_active_org";
 /** Patient-scoped context that must not survive a facility switch. */
 export const CONTEXT_COOKIES = [
   "wumi_patient_id",
+  "wumi_schedule_patient",
   "wumi_encounter_id",
   "wumi_invoice_id",
   "wumi_inbox_selection",
 ] as const;
 
-export async function readFacilities(supabase: SupabaseClient): Promise<FacilityRow[]> {
-  return readMyFacilities(supabase);
+const getCachedFacilitiesResult = cache(async (): Promise<FacilitiesResult> => {
+  const supabase = await createServerSupabase();
+  return readMyFacilitiesResult(supabase);
+});
+
+const getCachedCapabilities = cache(
+  async (organizationId: string): Promise<Capabilities | null> => {
+    const supabase = await createServerSupabase();
+    return readDashboardCapabilities(supabase, organizationId);
+  },
+);
+
+export async function readFacilitiesResult(): Promise<FacilitiesResult> {
+  return getCachedFacilitiesResult();
+}
+
+export async function readFacilities(_supabase?: SupabaseClient): Promise<FacilityRow[]> {
+  void _supabase;
+  const { facilities } = await getCachedFacilitiesResult();
+  return facilities;
+}
+
+export async function readCachedDashboardCapabilities(
+  organizationId: string,
+): Promise<Capabilities | null> {
+  return getCachedCapabilities(organizationId);
 }
 
 /**

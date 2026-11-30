@@ -1,3 +1,5 @@
+import { Banner } from "@/components/ui/banner";
+import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -12,7 +14,7 @@ export default async function WorklistPage() {
     ? await supabase.rpc("api_get_clinician_worklist", {
         p_organization_id: facility.organization_id,
       })
-    : { data: null, error: { message: "No active facility for this account" } };
+    : { data: null, error: { message: "not_authorized" } };
 
   const payload = (data ?? {}) as Record<string, unknown>;
   const counts = (payload.counts ?? {}) as Record<string, number>;
@@ -23,9 +25,9 @@ export default async function WorklistPage() {
   return (
     <div>
       <h1 className="mb-1 text-2xl font-semibold">Clinician worklist</h1>
-      <p className="mb-6 text-sm text-ink-3">
-        {error ? error.message : "Everything waiting on you right now."}
-      </p>
+      <p className="mb-6 text-sm text-ink-3">Everything waiting on you right now.</p>
+
+      {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
       <section className="mb-8 grid gap-4 sm:grid-cols-3">
         {Object.entries(counts).map(([k, v]) => (

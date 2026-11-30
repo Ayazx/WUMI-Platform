@@ -32,7 +32,9 @@ test("schedule shows either bookable slots or why there are none", async ({ page
 });
 
 test("schedule resolves a patient by CNIC", async ({ page }) => {
-  await page.goto(`/schedule?date=${NEXT_WEEKDAY}&q=${encodeURIComponent(CNIC)}`);
+  await page.goto(`/schedule?date=${NEXT_WEEKDAY}`);
+  await page.getByLabel("CNIC or card").fill(CNIC);
+  await page.getByRole("button", { name: "Find" }).click();
   await expect(page.getByText("Dev Patient")).toBeVisible();
 });
 
@@ -59,6 +61,8 @@ test("reception looks a patient up by CNIC", async ({ page }) => {
 });
 
 test("unknown identifier reports no record", async ({ page }) => {
-  await page.goto("/schedule?date=2026-11-09&q=99999-9999999-9");
+  await page.goto("/schedule?date=2026-11-09");
+  await page.getByLabel("CNIC or card").fill("99999-9999999-9");
+  await page.getByRole("button", { name: "Find" }).click();
   await expect(page.getByText("No record found for that identifier.")).toBeVisible();
 });

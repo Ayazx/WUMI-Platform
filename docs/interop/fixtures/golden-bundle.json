@@ -1,6 +1,6 @@
 {
   "note": "Golden fixture: deterministic resource fields only. Timestamp keys (period/effectiveDateTime/issued/authoredOn/recorded/lastUpdated) and random Provenance ids are deliberately omitted; the pgTAP test compares every other field and checks timestamps for presence.",
-  "type": "collection",
+  "type": "searchset",
   "entry": [
     {
       "fullUrl": "Patient/e0000000-0000-0000-0000-0000000000d1",
@@ -29,11 +29,6 @@
       "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d1",
       "resource": {
         "id": "ec000000-0000-0000-0000-0000000000d1",
-        "note": [
-          {
-            "text": "Routine check-up. BP mildly elevated; advised lifestyle changes and follow-up in 3 months."
-          }
-        ],
         "class": {
           "code": "AMB",
           "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -62,18 +57,19 @@
             "text": "Patient presented for a routine annual check-up."
           }
         ],
-        "resourceType": "Encounter"
+        "resourceType": "Encounter",
+        "extension": [
+          {
+            "url": "urn:wumi:fhir/ext/encounter-note",
+            "valueString": "Routine check-up. BP mildly elevated; advised lifestyle changes and follow-up in 3 months."
+          }
+        ]
       }
     },
     {
       "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d2",
       "resource": {
         "id": "ec000000-0000-0000-0000-0000000000d2",
-        "note": [
-          {
-            "text": "Follow-up. Fasting glucose improved on metformin. Continue current plan."
-          }
-        ],
         "class": {
           "code": "AMB",
           "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -102,18 +98,19 @@
             "text": "Follow-up for blood pressure and glucose review."
           }
         ],
-        "resourceType": "Encounter"
+        "resourceType": "Encounter",
+        "extension": [
+          {
+            "url": "urn:wumi:fhir/ext/encounter-note",
+            "valueString": "Follow-up. Fasting glucose improved on metformin. Continue current plan."
+          }
+        ]
       }
     },
     {
       "fullUrl": "Encounter/ec000000-0000-0000-0000-0000000000d3",
       "resource": {
         "id": "ec000000-0000-0000-0000-0000000000d3",
-        "note": [
-          {
-            "text": "Sore throat and mild fever x3 days. Throat mildly injected, no exudate. Advised rest, fluids, symptomatic care; review if not settling."
-          }
-        ],
         "class": {
           "code": "AMB",
           "system": "http://terminology.hl7.org/CodeSystem/v3-ActCode",
@@ -142,7 +139,13 @@
             "text": "Presented with sore throat and low-grade fever."
           }
         ],
-        "resourceType": "Encounter"
+        "resourceType": "Encounter",
+        "extension": [
+          {
+            "url": "urn:wumi:fhir/ext/encounter-note",
+            "valueString": "Sore throat and mild fever x3 days. Throat mildly injected, no exudate. Advised rest, fluids, symptomatic care; review if not settling."
+          }
+        ]
       }
     },
     {

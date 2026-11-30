@@ -17,6 +17,7 @@ type OrderDetail = {
   reason: string | null;
   patient_age: number | null;
   patient_sex: string | null;
+  diagnostic_report_id: string | null;
 };
 
 type Component = {
@@ -38,8 +39,19 @@ type Draft = {
   code: string;
   code_display: string | null;
   value_quantity: number | null;
+  value_codeable_system?: string | null;
+  value_codeable_code?: string | null;
+  value_codeable_display?: string | null;
   unit: string | null;
   interpretation: string | null;
+};
+
+type ValueSetOption = {
+  loinc_code: string;
+  answer_system: string;
+  answer_code: string;
+  answer_display: string;
+  display_order: number;
 };
 
 export default async function LabResultPage({
@@ -72,18 +84,7 @@ export default async function LabResultPage({
     );
   }
 
-  const report = await supabase.rpc("api_get_or_create_lab_diagnostic_report", {
-    p_service_request_id: orderId,
-  });
-  if (report.error) {
-    return (
-      <div>
-        <Link href="/lab" className="text-xs text-accent-ink underline">← Lab inbox</Link>
-        <p className="text-sm text-danger">{refusal(report.error.message)}</p>
-      </div>
-    );
-  }
-  const reportId = String(report.data ?? "");
+  const reportId = String(order.diagnostic_report_id ?? "");
 
   const [components, draft] = await Promise.all([
     supabase
@@ -92,7 +93,9 @@ export default async function LabResultPage({
       .eq("panel_system", order.code_system)
       .eq("panel_code", order.code_code)
       .order("display_order"),
-    supabase.rpc("api_get_lab_result_draft", { p_diagnostic_report_id: reportId }),
+    reportId
+      ? supabase.rpc("api_get_lab_result_draft", { p_diagnostic_report_id: reportId })
+      : Promise.resolve({ data: [] as Draft[] }),
   ]);
 
   const rows = (components.data ?? []) as Component[];
@@ -115,13 +118,29 @@ export default async function LabResultPage({
     null;
 
   const names = new Map<string, string>();
+  const valueSets = new Map<string, ValueSetOption[]>();
   if (rows.length > 0) {
-    const { data: codes } = await supabase
-      .from("codes")
-      .select("code, display")
-      .in("code", rows.map((r) => r.component_code));
+    const componentCodes = rows.map((r) => r.component_code);
+    const [{ data: codes }, { data: vsRows }] = await Promise.all([
+      supabase
+        .from("codes")
+        .select("code, display")
+        .eq("system", "http://loinc.org")
+        .in("code", componentCodes),
+      supabase
+        .from("analyte_value_sets")
+        .select("loinc_code, answer_system, answer_code, answer_display, display_order")
+        .eq("loinc_system", "http://loinc.org")
+        .in("loinc_code", componentCodes)
+        .order("display_order"),
+    ]);
     for (const c of (codes ?? []) as { code: string; display: string }[]) {
       names.set(c.code, c.display);
+    }
+    for (const vs of (vsRows ?? []) as ValueSetOption[]) {
+      const list = valueSets.get(vs.loinc_code) ?? [];
+      list.push(vs);
+      valueSets.set(vs.loinc_code, list);
     }
   }
   const entered = new Map(
@@ -142,6 +161,14 @@ export default async function LabResultPage({
         {" · "}
         {released ? "released" : order.status}
       </p>
+
+      {/* The database owns release state; this label only restates it. Unsigned results are never
+          presented as final, even after they have been saved and are readable. */}
+      {!released && entered.size > 0 && (
+        <p className="mb-4 rounded-lg border border-warn/40 bg-warn-surface/30 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-warn">
+          Provisional — saved, not yet released to the patient or ordering clinician
+        </p>
+      )}
 
       {(sp.err || sp.ok) && (
         <p
@@ -183,6 +210,11 @@ export default async function LabResultPage({
                   const prior = entered.get(c.component_code);
                   const unit = prior?.unit ?? c.default_unit ?? "";
                   const range = rangeFor(c.component_code);
+                  const options = valueSets.get(c.component_code) ?? [];
+                  const priorCoded =
+                    prior?.value_codeable_system && prior?.value_codeable_code
+                      ? `${prior.value_codeable_system}|${prior.value_codeable_code}|${prior.value_codeable_display ?? ""}`
+                      : "";
                   return (
                     <tr key={c.component_code} className="border-t border-line">
                       <td className="px-3 py-2 text-ink-2">
@@ -192,19 +224,39 @@ export default async function LabResultPage({
                         </span>
                       </td>
                       <td className="px-3 py-2">
-                        <input
-                          aria-label={`Value for ${c.component_code}`}
-                          // The range rides in the field name so the action can send it with the
-                          // value: one form, one round trip, no second lookup that could disagree.
-                          // The display name rides in the key too: without it the observation is
-                          // stored nameless, and the clinician reads a blank line with a number.
-                          name={`v:|${c.component_system}|${c.component_code}|${encodeURIComponent(
-                            names.get(c.component_code) ?? c.component_code,
-                          )}|${unit}|${range?.normal_low ?? ""}|${range?.normal_high ?? ""}`}
-                          defaultValue={prior?.value_quantity ?? ""}
-                          inputMode="decimal"
-                          className="w-28 rounded-lg border border-line bg-surface px-2 py-1 text-sm"
-                        />
+                        {options.length > 0 ? (
+                          <select
+                            aria-label={`Value for ${c.component_code}`}
+                            name={`c:|${c.component_system}|${c.component_code}|${encodeURIComponent(
+                              names.get(c.component_code) ?? c.component_code,
+                            )}`}
+                            defaultValue={priorCoded}
+                            className="w-40 rounded-lg border border-line bg-surface px-2 py-1 text-sm"
+                          >
+                            <option value="">Select…</option>
+                            {options.map((opt) => (
+                              <option
+                                key={`${opt.answer_system}|${opt.answer_code}`}
+                                value={`${opt.answer_system}|${opt.answer_code}|${opt.answer_display}`}
+                              >
+                                {opt.answer_display}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <input
+                            aria-label={`Value for ${c.component_code}`}
+                            // The field name is an untrusted transport key: code, display and unit.
+                            // The server re-reads the reference range and display from the database,
+                            // so editing this hidden key cannot change a result's abnormal flag.
+                            name={`v:|${c.component_system}|${c.component_code}|${encodeURIComponent(
+                              names.get(c.component_code) ?? c.component_code,
+                            )}|${unit}|${range?.normal_low ?? ""}|${range?.normal_high ?? ""}`}
+                            defaultValue={prior?.value_quantity ?? ""}
+                            inputMode="decimal"
+                            className="w-28 rounded-lg border border-line bg-surface px-2 py-1 text-sm"
+                          />
+                        )}
                       </td>
                       <td className="px-3 py-2 text-xs text-ink-3">{unit || "—"}</td>
                       <td className="px-3 py-2 text-xs tabular-nums text-ink-3">
@@ -227,7 +279,7 @@ export default async function LabResultPage({
         </form>
       )}
 
-      {!released && rows.length > 0 && (
+      {!released && rows.length > 0 && reportId && (
         <form action={releaseReport} className="mt-8 max-w-2xl border-t border-line pt-6">
           <input type="hidden" name="orderId" value={orderId} />
           <input type="hidden" name="reportId" value={reportId} />

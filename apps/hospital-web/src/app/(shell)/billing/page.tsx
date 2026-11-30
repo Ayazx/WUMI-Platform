@@ -2,6 +2,9 @@ import Link from "next/link";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
+import { formatMoney } from "@/lib/money.mjs";
+import { Banner } from "@/components/ui/banner";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export const instant = false;
 
@@ -15,17 +18,6 @@ type Invoice = {
   amount_paid: number;
   currency: string;
   created_at: string;
-};
-
-const money = (amount: number, currency: string) =>
-  `${currency} ${Number(amount).toLocaleString("en-PK", { minimumFractionDigits: 0 })}`;
-
-const tone: Record<string, string> = {
-  draft: "bg-raised text-ink-2",
-  issued: "bg-accent-surface text-accent-ink",
-  partially_paid: "bg-warn-surface text-warn",
-  paid: "bg-success-surface text-success",
-  void: "bg-raised text-ink-4 line-through",
 };
 
 export default async function BillingPage({
@@ -62,21 +54,13 @@ export default async function BillingPage({
         issued invoices never change — corrections are a void and a new invoice.
       </p>
 
-      {sp.err && (
-        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {refusal(sp.err)}
-        </p>
-      )}
-      {error && (
-        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {error.message}
-        </p>
-      )}
+      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+      {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
       <section className="mb-8 grid gap-4 sm:grid-cols-3">
         {[
-          ["outstanding", money(outstanding, "PKR")],
-          ["collected", money(collected, "PKR")],
+          ["outstanding", formatMoney(outstanding, "PKR")],
+          ["collected", formatMoney(collected, "PKR")],
           ["invoices", String(invoices.length)],
         ].map(([label, value]) => (
           <div key={label} className="rounded-xl border border-line bg-raised p-5">
@@ -110,18 +94,16 @@ export default async function BillingPage({
                 <td className="px-3 py-2 font-mono text-xs text-ink-2">{i.number}</td>
                 <td className="px-3 py-2 text-ink-2">{i.patient_label ?? "—"}</td>
                 <td className="px-3 py-2">
-                  <span className={`rounded px-2 py-0.5 text-xs uppercase ${tone[i.status] ?? ""}`}>
-                    {i.status.replace("_", " ")}
-                  </span>
+                  <StatusBadge status={i.status} />
                 </td>
                 <td className="px-3 py-2 tabular-nums text-ink-2">
-                  {money(i.total, i.currency)}
+                  {formatMoney(i.total, i.currency)}
                 </td>
                 <td className="px-3 py-2 tabular-nums text-ink-3">
-                  {money(i.amount_paid, i.currency)}
+                  {formatMoney(i.amount_paid, i.currency)}
                 </td>
                 <td className="px-3 py-2 tabular-nums text-ink-2">
-                  {money(Number(i.total) - Number(i.amount_paid), i.currency)}
+                  {formatMoney(Number(i.total) - Number(i.amount_paid), i.currency)}
                 </td>
                 <td className="px-3 py-2">
                   <Link

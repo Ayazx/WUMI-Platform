@@ -1,4 +1,6 @@
 import { NextResponse } from "next/server";
+import { refusal, refusalHttpStatus } from "@/lib/errors";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -6,9 +8,9 @@ export const instant = false;
 /**
  * GET /api/patients/[id]/export — the patient's record as one downloadable file.
  *
- * The bundle is built inside the database (`api_export_patient_record`), which refuses with
- * `not_authorized` when the caller has no treatment relationship. That refusal is the whole
- * permission model: nothing is assembled here, so there is no second copy of the rules to drift.
+ * Authenticates the caller, verifies an active facility, and delegates to
+ * `api_export_patient_record`, which refuses with `not_authorized` when the
+ * caller has no treatment relationship.
  */
 export async function GET(
   _request: Request,
@@ -17,20 +19,33 @@ export async function GET(
   const { id } = await params;
   const supabase = await createServerSupabase();
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return NextResponse.json(
+      { data: null, error: { code: "not_authenticated", message: refusal("not_authenticated") } },
+      { status: 401 },
+    );
+  }
+
+  const facility = await selectedFacility(supabase);
+  if (!facility) {
+    return NextResponse.json(
+      { data: null, error: { code: "not_authorized", message: refusal("not_authorized") } },
+      { status: 403 },
+    );
+  }
+
   const { data, error } = await supabase.rpc("api_export_patient_record", {
     p_patient_id: id,
   });
 
   if (error) {
-    const status =
-      error.message === "not_authorized"
-        ? 403
-        : error.message === "not_authenticated"
-          ? 401
-          : error.message === "patient_not_found"
-            ? 404
-            : 400;
-    return NextResponse.json({ error: error.message }, { status });
+    return NextResponse.json(
+      { data: null, error: { code: error.message, message: refusal(error.message) } },
+      { status: refusalHttpStatus(error.message) },
+    );
   }
 
   const bundle = (data ?? {}) as { patient?: { app_id?: string } };

@@ -41,7 +41,8 @@ test("a forged organizationId query cannot change the worklist scope", async ({ 
     );
     // The un-forged request must actually succeed; otherwise equality would be a vacuous test.
     const payload = JSON.parse(plain);
-    expect(payload.items && typeof payload.items === 'object', `worklist did not return data: ${plain.slice(0,120)}`).toBe(true);
+    const body = payload.data ?? payload;
+    expect(body.items && typeof body.items === 'object', `worklist did not return data: ${plain.slice(0,120)}`).toBe(true);
     expect(forged).toBe(plain);
   } finally {
     await context.close();

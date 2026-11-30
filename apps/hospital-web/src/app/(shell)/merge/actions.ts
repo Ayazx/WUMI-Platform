@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireFacilityOrRedirect } from "@/lib/action-helpers";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /**
@@ -11,6 +12,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
  */
 export async function mergeRecords(formData: FormData) {
   const supabase = await createServerSupabase();
+  await requireFacilityOrRedirect(supabase, "/merge");
   const survivorAppId = String(formData.get("survivorAppId") ?? "").trim();
   const duplicateAppId = String(formData.get("duplicateAppId") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();

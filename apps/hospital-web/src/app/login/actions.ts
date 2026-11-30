@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export type SignInState = { error: string | null };
@@ -20,7 +21,7 @@ export async function signIn(
     password,
   });
 
-  if (error) return { error: error.message };
+  if (error) return { error: refusal(error.message) };
 
   // Staff roles must reach aal2 before any PHI is shown.
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();

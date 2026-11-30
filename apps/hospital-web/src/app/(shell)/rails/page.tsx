@@ -1,5 +1,9 @@
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { refusal } from "@/lib/errors";
+import { formatMoney } from "@/lib/money.mjs";
+import { Banner } from "@/components/ui/banner";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 export const instant = false;
 
@@ -19,9 +23,6 @@ type Ledger = {
   entries: Entry[];
 };
 
-const money = (n: number) =>
-  `PKR ${Number(n).toLocaleString("en-PK", { minimumFractionDigits: 2 })}`;
-
 export default async function RailsPage() {
   const supabase = await createServerSupabase();
   const facility = await selectedFacility(supabase);
@@ -37,9 +38,9 @@ export default async function RailsPage() {
 
   const stats: [string, string][] = [
     ["take rate", `${((ledger?.rate ?? 0.025) * 100).toFixed(1)}%`],
-    ["volume", money(totals?.base ?? 0)],
-    ["take", money(totals?.fees ?? 0)],
-    ["entries", String(totals?.entries ?? 0)],
+    ["volume", ledger ? formatMoney(totals?.base ?? 0, "PKR") : "—"],
+    ["take", ledger ? formatMoney(totals?.fees ?? 0, "PKR") : "—"],
+    ["entries", ledger ? String(totals?.entries ?? 0) : "—"],
   ];
 
   return (
@@ -50,11 +51,7 @@ export default async function RailsPage() {
         caused it, and entries are never edited or deleted.
       </p>
 
-      {error && (
-        <p className="mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {error.message}
-        </p>
-      )}
+      {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
       <section className="mb-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map(([label, value]) => (
@@ -83,11 +80,9 @@ export default async function RailsPage() {
                 <td className="px-3 py-2 font-mono text-xs text-ink-2">
                   {e.invoice_number ?? "—"}
                 </td>
-                <td className="px-3 py-2 tabular-nums text-ink-2">{money(e.base_amount)}</td>
-                <td className="px-3 py-2 tabular-nums text-accent-ink">{money(e.fee_amount)}</td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-ink-4">
-                  {e.status}
-                </td>
+                <td className="px-3 py-2 tabular-nums text-ink-2">{formatMoney(e.base_amount, "PKR")}</td>
+                <td className="px-3 py-2 tabular-nums text-accent-ink">{formatMoney(e.fee_amount, "PKR")}</td>
+                <td className="px-3 py-2"><StatusBadge status={e.status} /></td>
               </tr>
             ))}
             {!ledger?.entries?.length && (

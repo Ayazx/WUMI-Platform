@@ -79,7 +79,7 @@ export async function prescribe(formData: FormData) {
     p_code: code,
     p_display: display,
     p_dose_quantity: Number(formData.get("doseQuantity") ?? 1),
-    p_dose_unit: "tablet",
+    p_dose_unit: String(formData.get("doseUnit") ?? "").trim() || "tablet",
     p_route: "oral",
     p_frequency: String(formData.get("frequency") ?? "OD"),
     p_duration_days: Number(formData.get("durationDays") ?? 7),

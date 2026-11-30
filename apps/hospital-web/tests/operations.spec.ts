@@ -79,8 +79,9 @@ test("an administrator freezes writes, reads still work, and an incident is clos
   } finally {
     // (5) Always lift the freeze, whatever happened above.
     await page.goto("/operations");
+    await expect(page.getByRole("heading", { name: /Writes are (stopped|open)/ })).toBeVisible();
     const unfreeze = page.getByLabel("What was found and resolved");
-    if (await unfreeze.isVisible().catch(() => false)) {
+    if (await unfreeze.isVisible()) {
       await unfreeze.fill("e2e cleanup");
       await page.getByRole("button", { name: "Allow writes again" }).click();
       await expect(page.getByRole("heading", { name: "Writes are open" })).toBeVisible();

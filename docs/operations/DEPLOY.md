@@ -79,6 +79,8 @@ dashboard. After that, an invited clinic needs only the account and its TOTP. If
 the extra gate, keep it — but then every invited clinic also needs a Vercel account, which was not
 the decision taken.
 
+> **[ROTATION REQUIRED]** Rotate the Supabase access token (`supabase.com/dashboard/account/tokens`), the Instatic CMS write PAT (`imcp_pat_*`, also present in frozen `wumi-health-launchpad/docs/SESSION_STATE.md` and `wumi-health-launchpad/docs/imcp_helper.py` pending manual unfreeze), and the `Users GW` account password (`vault/00_inbox/Users GW/Add new users.extract.md`). Store rotated tokens in local environment variables only — never in repo files or memory docs.
+
 **Rotate the Supabase access token.** It was pasted into a chat to unblock this work. It was used
 only as an environment variable and never written to a file or committed, but it should be
 regenerated at `supabase.com/dashboard/account/tokens`.

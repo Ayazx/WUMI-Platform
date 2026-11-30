@@ -1,7 +1,7 @@
 import { revalidatePath } from "next/cache";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -54,7 +54,9 @@ export default async function OutboxPage() {
       )}
 
       <form action={refreshQueue} className="mb-5">
-        <Button type="submit">Refresh status</Button>
+        <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-raised">
+          Refresh status
+        </SubmitButton>
       </form>
 
       {error ? null : rows.length === 0 ? (
@@ -64,20 +66,20 @@ export default async function OutboxPage() {
           <caption className="sr-only">Queued writes for this account</caption>
           <thead>
             <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-3">
-              <th scope="col" className="py-2 pr-4">Queued</th>
-              <th scope="col" className="py-2 pr-4">Operation</th>
-              <th scope="col" className="py-2 pr-4">Status</th>
-              <th scope="col" className="py-2 pr-4 text-right">Attempts</th>
+              <th scope="col" className="py-2 pe-4">Queued</th>
+              <th scope="col" className="py-2 pe-4">Operation</th>
+              <th scope="col" className="py-2 pe-4">Status</th>
+              <th scope="col" className="py-2 pe-4 text-right">Attempts</th>
               <th scope="col" className="py-2 text-right">Entry</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
               <tr key={row.id} className="border-b border-line align-top">
-                <td className="py-3 pr-4 font-mono text-xs text-ink-2">{stamp(row.created_at)}</td>
-                <td className="py-3 pr-4 font-mono text-xs text-ink">{row.operation}</td>
-                <td className="py-3 pr-4"><StatusBadge status={row.status} /></td>
-                <td className="py-3 pr-4 text-right text-ink-2">{row.attempt_count}</td>
+                <td className="py-3 pe-4 font-mono text-xs text-ink-2">{stamp(row.created_at)}</td>
+                <td className="py-3 pe-4 font-mono text-xs text-ink">{row.operation}</td>
+                <td className="py-3 pe-4"><StatusBadge status={row.status} /></td>
+                <td className="py-3 pe-4 text-right text-ink-2">{row.attempt_count}</td>
                 <td className="py-3 text-right font-mono text-xs text-ink-3">#{row.id}</td>
               </tr>
             ))}

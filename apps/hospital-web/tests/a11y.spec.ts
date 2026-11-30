@@ -9,6 +9,7 @@ const routes = [
   "/",
   "/queue",
   "/reception",
+  "/reception/register",
   "/schedule",
   "/worklist",
   "/billing",
@@ -32,6 +33,8 @@ const routes = [
   "/billing/b1000000-0000-0000-0000-000000000001/receipt",
   // Seeded lab order already claimed by the lab facility.
   "/lab/5a000000-0000-0000-0000-0000000000a3",
+  "/outbox",
+  "/visits/ec000000-0000-0000-0000-0000000000f6",
 ];
 
 for (const route of routes) {

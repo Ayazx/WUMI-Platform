@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { visibleLinks } from "@/lib/dashboard-nav";
 import {
-  readDashboardCapabilities,
-  visibleLinks,
-} from "@/lib/dashboard-nav";
-import { activeOrganization, readFacilities } from "@/lib/facility-context";
-import { createServerSupabase } from "@/lib/supabase/server";
+  activeOrganization,
+  readCachedDashboardCapabilities,
+  readFacilities,
+} from "@/lib/facility-context";
 
 /**
  * ADR-0016 — mounted once by the shell. Links come from the database capability
@@ -12,10 +13,9 @@ import { createServerSupabase } from "@/lib/supabase/server";
  * every route keeps its own RPC gate.
  */
 export async function Nav() {
-  const supabase = await createServerSupabase();
-  const organizationId = await activeOrganization(await readFacilities(supabase));
+  const organizationId = await activeOrganization(await readFacilities());
   const capabilities = organizationId
-    ? await readDashboardCapabilities(supabase, organizationId)
+    ? await readCachedDashboardCapabilities(organizationId)
     : null;
   const links = visibleLinks(capabilities);
 
@@ -24,11 +24,11 @@ export async function Nav() {
       aria-label="Main"
       className="mb-8 flex flex-wrap items-center gap-1 border-b border-line pb-3"
     >
-      <span className="mr-4 text-xs font-medium uppercase tracking-[0.2em] text-accent-ink">
+      <span className="me-4 text-xs font-medium uppercase tracking-[0.2em] text-accent-ink">
         Wumi
       </span>
       {links.length === 0 && (
-        <p role="status" className="mr-3 text-xs text-warn">
+        <p role="status" className="me-3 text-xs text-warn">
           No facility selected. Desk links are hidden; each page still checks its own authority.
         </p>
       )}
@@ -41,13 +41,10 @@ export async function Nav() {
           {link.label}
         </Link>
       ))}
-      <form action="/auth/signout" method="post" className="ml-auto">
-        <button
-          type="submit"
-          className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-raised"
-        >
+      <form action="/auth/signout" method="post" className="ms-auto">
+        <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-raised">
           Sign out
-        </button>
+        </SubmitButton>
       </form>
     </nav>
   );

@@ -13,8 +13,13 @@ const statuses: Record<string, { label: string; tone: "neutral" | "open" | "acti
   // invoices
   draft: { label: "Draft", tone: "neutral" },
   issued: { label: "Issued", tone: "open" },
+  partially_paid: { label: "Partially paid", tone: "open" },
   paid: { label: "Paid", tone: "done" },
   void: { label: "Void", tone: "closed" },
+  // rails ledger (one truth across billing and rails)
+  accrued: { label: "Accrued", tone: "open" },
+  invoiced: { label: "Invoiced", tone: "active" },
+  settled: { label: "Settled", tone: "done" },
   // orders / prescriptions
   ordered: { label: "Ordered", tone: "open" },
   claimed: { label: "Claimed", tone: "active" },

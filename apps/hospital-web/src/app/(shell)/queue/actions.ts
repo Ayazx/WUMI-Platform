@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireFacilityOrRedirect } from "@/lib/action-helpers";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 /** Runs a reception-desk appointment transition and reports the refusal reason. */
@@ -10,6 +11,7 @@ async function transition(
   formData: FormData,
 ) {
   const supabase = await createServerSupabase();
+  await requireFacilityOrRedirect(supabase, "/queue");
   const id = String(formData.get("appointmentId") ?? "");
   const args: Record<string, unknown> =
     rpc === "api_cancel_appointment"

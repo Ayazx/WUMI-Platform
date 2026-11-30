@@ -10,11 +10,15 @@ export async function acceptOrder(formData: FormData) {
   const supabase = await createServerSupabase();
   const facility = await requireActiveFacility(supabase);
 
-  const { error } = await supabase.rpc("api_accept_service_request", {
+  const { data, error } = await supabase.rpc("api_accept_service_request", {
     p_service_request_id: String(formData.get("orderId") ?? ""),
     p_organization_id: facility.organization_id,
   });
   if (error) redirect(`/lab?err=${encodeURIComponent(error.message)}`);
+  const claim = data as { claimed?: boolean; reason?: string } | null;
+  if (claim?.claimed !== true) {
+    redirect(`/lab?err=${encodeURIComponent(claim?.reason ?? "already_accepted")}`);
+  }
 
   revalidatePath("/lab");
   redirect("/lab?ok=accepted");

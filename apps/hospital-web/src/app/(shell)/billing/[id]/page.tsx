@@ -1,9 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
+import { formatMoney } from "@/lib/money.mjs";
+import { Banner } from "@/components/ui/banner";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { addInvoiceLine, issueInvoice, recordPayment, voidInvoice } from "../actions";
+import { addInvoiceLine, issueInvoice, voidInvoice } from "../actions";
+import { PaymentSubmitForm } from "./payment-submit-form";
 
 export const instant = false;
 
@@ -26,9 +31,6 @@ type Invoice = {
 
 type Service = { id: string; display: string; unit_price: number; category: string };
 
-const money = (amount: number, currency = "PKR") =>
-  `${currency} ${Number(amount).toLocaleString("en-PK", { minimumFractionDigits: 0 })}`;
-
 export default async function InvoicePage({
   params,
   searchParams,
@@ -39,11 +41,22 @@ export default async function InvoicePage({
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabase();
 
-  const { data, error } = await supabase.rpc("api_get_invoice", { p_invoice_id: id });
-  if (error) notFound();
-  const invoice = data as Invoice;
+  const facility = await selectedFacility(supabase);
+  if (!facility) {
+    return <Banner tone="danger">{refusal("not_authorized")}</Banner>;
+  }
 
-  const { data: catalog } = await supabase.rpc("api_list_service_catalog", {
+  const { data, error } = await supabase.rpc("api_get_invoice", { p_invoice_id: id });
+  if (error) {
+    return <Banner tone="danger">{refusal(error.message)}</Banner>;
+  }
+  if (!data) notFound();
+  const invoice = data as Invoice;
+  if (invoice.organization_id !== facility.organization_id) {
+    return <Banner tone="danger">{refusal("not_authorized")}</Banner>;
+  }
+
+  const { data: catalog, error: catalogError } = await supabase.rpc("api_list_service_catalog", {
     p_organization_id: invoice.organization_id,
   });
   const services = (catalog ?? []) as Service[];
@@ -59,15 +72,13 @@ export default async function InvoicePage({
           <p className="font-mono text-xs uppercase tracking-wide text-accent-ink">
             {invoice.number}
           </p>
-          <h1 className="mt-1 text-2xl font-semibold">
-            {money(invoice.total, invoice.currency)}{" "}
-            <span className="text-sm font-normal uppercase text-ink-3">
-              · {invoice.status.replace("_", " ")}
-            </span>
+          <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold">
+            {formatMoney(invoice.total, invoice.currency)}
+            <StatusBadge status={invoice.status} />
           </h1>
           <p className="mt-1 text-sm text-ink-3">
-            paid {money(invoice.amount_paid, invoice.currency)} · outstanding{" "}
-            {money(invoice.outstanding, invoice.currency)}
+            paid {formatMoney(invoice.amount_paid, invoice.currency)} · outstanding{" "}
+            {formatMoney(invoice.outstanding, invoice.currency)}
           </p>
         </div>
         <div className="flex gap-2">
@@ -99,11 +110,8 @@ export default async function InvoicePage({
           }[sp.ok] ?? "Saved."}
         </p>
       )}
-      {sp.err && (
-        <p role="alert" className="mb-5 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-          {refusal(sp.err)}
-        </p>
-      )}
+      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+      {catalogError && <Banner tone="warn">{refusal(catalogError.message)}</Banner>}
 
       <section className="mb-8 overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
@@ -120,10 +128,10 @@ export default async function InvoicePage({
                 <td className="px-3 py-2 text-ink-2">{l.description}</td>
                 <td className="px-3 py-2 tabular-nums text-ink-3">{Number(l.quantity)}</td>
                 <td className="px-3 py-2 tabular-nums text-ink-3">
-                  {money(l.unit_price, invoice.currency)}
+                  {formatMoney(l.unit_price, invoice.currency)}
                 </td>
                 <td className="px-3 py-2 tabular-nums text-ink-2">
-                  {money(l.amount, invoice.currency)}
+                  {formatMoney(l.amount, invoice.currency)}
                 </td>
               </tr>
             ))}
@@ -157,7 +165,7 @@ export default async function InvoicePage({
                 >
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.display} — {money(s.unit_price, invoice.currency)} ({s.category})
+                      {s.display} — {formatMoney(s.unit_price, invoice.currency)} ({s.category})
                     </option>
                   ))}
                 </select>
@@ -200,54 +208,10 @@ export default async function InvoicePage({
 
       {payable && (
         <div className="mb-8 grid gap-4 lg:grid-cols-2">
-          <form
-            action={recordPayment}
-            className="rounded-xl border border-line bg-raised p-5"
-          >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              Take payment
-            </h2>
-            <input type="hidden" name="invoiceId" value={invoice.id} />
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
-                Amount
-                <input
-                  name="amount"
-                  type="number"
-                  step="0.01"
-                  min="0.01"
-                  max={Number(invoice.outstanding)}
-                  defaultValue={Number(invoice.outstanding)}
-                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-                />
-              </label>
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
-                Method
-                <select
-                  name="method"
-                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-                >
-                  {["cash", "card", "bank_transfer", "wallet", "other"].map((m) => (
-                    <option key={m} value={m}>{m.replace("_", " ")}</option>
-                  ))}
-                </select>
-              </label>
-              {/* One key per rendered payment intent. A double-click or a retry of THIS form
-                  replays the original result instead of taking the money twice (G-78). */}
-              <input type="hidden" name="idempotencyKey" value={crypto.randomUUID()} />
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4 sm:col-span-2">
-                Reference
-                <input
-                  name="reference"
-                  placeholder="POS slip, transfer id…"
-                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-                />
-              </label>
-            </div>
-            <SubmitButton className="mt-3 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-              Record payment
-            </SubmitButton>
-          </form>
+          <PaymentSubmitForm
+            invoiceId={invoice.id}
+            outstanding={Number(invoice.outstanding)}
+          />
 
           <form
             action={voidInvoice}
@@ -284,11 +248,11 @@ export default async function InvoicePage({
           {invoice.payments.map((p) => (
             <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
               <span className="tabular-nums text-ink-2">
-                {money(p.amount, invoice.currency)}
+                {formatMoney(p.amount, invoice.currency)}
               </span>
               <span className="text-xs uppercase tracking-wide text-ink-4">{p.method}</span>
               {p.reference && <span className="text-xs text-ink-4">{p.reference}</span>}
-              <span className="ml-auto text-xs text-ink-4">
+              <span className="ms-auto text-xs text-ink-4">
                 {p.received_at.slice(0, 16).replace("T", " ")}
               </span>
             </li>

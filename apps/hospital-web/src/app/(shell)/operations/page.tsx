@@ -1,7 +1,7 @@
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { acknowledgeIncident, logIncident, resolveIncident, setFreeze } from "./actions";
 
@@ -44,29 +44,30 @@ export default async function OperationsPage({
 
   const facility = await selectedFacility(supabase);
 
-  const [{ data: stateData, error: stateError }, { data: incidentData }] = await Promise.all([
-    facility
-      ? supabase.rpc("api_get_facility_state", { p_organization_id: facility.id })
-      : Promise.resolve({ data: null, error: null }),
-    facility
-      ? supabase.rpc("api_list_incidents", {
-          p_organization_id: facility.id,
-          p_open_only: true,
-        })
-      : Promise.resolve({ data: [], error: null }),
-  ]);
+  const [{ data: stateData, error: stateError }, { data: incidentData, error: incidentError }] =
+    await Promise.all([
+      facility
+        ? supabase.rpc("api_get_facility_state", { p_organization_id: facility.id })
+        : Promise.resolve({ data: null, error: null }),
+      facility
+        ? supabase.rpc("api_list_incidents", {
+            p_organization_id: facility.id,
+            p_open_only: true,
+          })
+        : Promise.resolve({ data: [], error: null }),
+    ]);
 
   // The freeze control is shown only to a caller the RPC would actually accept. A button that always
   // answers not_authorized teaches people to ignore refusals.
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const { data: permissionData } = facility
+  const { data: permissionData, error: permError } = facility
     ? await supabase.rpc("api_get_user_permissions", {
         p_user_id: user?.id ?? "",
         p_facility_id: facility.id,
       })
-    : { data: [] as unknown[] };
+    : { data: [] as unknown[], error: null };
   const canManage = ((permissionData ?? []) as { permission: string; granted: boolean }[]).some(
     (p) => p.permission === "staff.manage" && p.granted,
   );
@@ -99,6 +100,8 @@ export default async function OperationsPage({
       {sp.ok === "resolved" && <Banner>Incident resolved, with the summary you wrote.</Banner>}
 
       {stateError && <Banner tone="warn">{refusal(stateError.message)}</Banner>}
+      {incidentError && <Banner tone="warn">{refusal(incidentError.message)}</Banner>}
+      {permError && <Banner tone="warn">{refusal(permError.message)}</Banner>}
 
       {!facility ? null : (
         <>
@@ -132,9 +135,9 @@ export default async function OperationsPage({
                         className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm"
                       />
                     </label>
-                    <Button type="submit" variant="primary">
+                    <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
                       Allow writes again
-                    </Button>
+                    </SubmitButton>
                   </form>
                 ) : (
                   <p className="mt-3 text-sm text-ink-3">
@@ -163,9 +166,9 @@ export default async function OperationsPage({
                         className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm"
                       />
                     </label>
-                    <Button type="submit" variant="danger">
+                    <SubmitButton className="rounded-[var(--radius-sm)] bg-danger-surface border border-danger/40 px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger/20">
                       Stop all writes
-                    </Button>
+                    </SubmitButton>
                   </form>
                 ) : (
                   <p className="mt-3 text-sm text-ink-3">
@@ -191,7 +194,7 @@ export default async function OperationsPage({
                     className="rounded-[var(--radius-md)] border border-line bg-raised p-4"
                   >
                     <p className="text-sm font-medium">
-                      <span className="mr-2 rounded-[var(--radius-sm)] border border-line-strong px-1.5 py-0.5 text-xs uppercase text-ink-3">
+                      <span className="me-2 rounded-[var(--radius-sm)] border border-line-strong px-1.5 py-0.5 text-xs uppercase text-ink-3">
                         {i.severity}
                       </span>
                       {i.title}
@@ -204,9 +207,9 @@ export default async function OperationsPage({
                     {!i.acknowledged_at && (
                       <form action={acknowledgeIncident} className="mt-3">
                         <input type="hidden" name="incidentId" value={i.id} />
-                        <Button type="submit" variant="secondary">
+                        <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-surface">
                           Acknowledge — I am picking this up
-                        </Button>
+                        </SubmitButton>
                       </form>
                     )}
 
@@ -221,9 +224,9 @@ export default async function OperationsPage({
                           className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm"
                         />
                       </label>
-                      <Button type="submit" variant="primary">
+                      <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
                         Resolve
-                      </Button>
+                      </SubmitButton>
                     </form>
                   </li>
                 ))}
@@ -264,9 +267,9 @@ export default async function OperationsPage({
                   className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm"
                 />
               </label>
-              <Button type="submit" variant="primary">
+              <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
                 Record incident
-              </Button>
+              </SubmitButton>
             </form>
           </section>
         </>

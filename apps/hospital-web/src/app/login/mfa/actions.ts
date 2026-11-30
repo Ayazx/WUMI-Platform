@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export type MfaState = { error: string | null };
@@ -16,7 +17,7 @@ export async function verifyTotp(
 
   const { data: list, error: listError } =
     await supabase.auth.mfa.listFactors();
-  if (listError) return { error: listError.message };
+  if (listError) return { error: refusal(listError.message) };
 
   const factor = list?.totp?.find((f) => f.status === "verified");
   if (!factor) return { error: "No authenticator is enrolled for this account." };

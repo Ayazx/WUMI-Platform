@@ -10,16 +10,28 @@ const human: Record<string, string> = {
   lookup_input_required: "Type a CNIC or scan a card first.",
   rate_limited:
     "Too many requests from this account in this window. Nothing further was read or written. Wait until the window ends, then try once more.",
+  rate_limit_exceeded:
+    "Too many requests from this account in this window. Nothing further was read or written. Wait until the window ends, then try once more.",
   invalid_argument: "That value is not valid. Check it and try again.",
   insufficient_authority: "You do not have permission for this action.",
+  facility_not_available: "That facility is not available for your account.",
+  facility_frozen: "Writes are temporarily frozen at this facility. Contact an administrator.",
+  facility_writes_frozen: "Writes are temporarily frozen at this facility. Contact an administrator.",
   not_found: "No matching record.",
   patient_not_found: "No such patient record.",
+  invoice_not_found: "No such invoice at this facility.",
+  order_not_found: "No such lab order at this facility.",
   contraindicated_blocked:
-    "Blocked by a safety check. A pharmacist must record a reason to proceed.",
+    "Blocked by a contraindicated drug interaction. This prescription cannot be dispensed here — contact the prescriber.",
   already_claimed: "Someone else has already taken this item. Refresh the list.",
+  already_accepted: "This item has already been accepted.",
+  already_paid: "This invoice is already paid.",
   slot_taken:
     "Someone else just took that time. Pick one of the alternative times below, or choose another day.",
   conflict: "The record changed while you were working. Reload and try again.",
+  idempotency_conflict:
+    "This request key was already used with different details. Start a fresh submission.",
+  invalid_request_id: "The request identifier is missing or invalid. Reload and try again.",
   encounter_conflict:
     "A colleague saved this encounter while you were writing. Reload to see their note — your text has not been saved.",
   analyte_not_in_panel:
@@ -29,9 +41,16 @@ const human: Record<string, string> = {
   reauth_required:
     "Signing and dispensing need your own password. That one was not accepted, so nothing was written.",
   reason_required: "A reason is required for this action.",
+  consent_required: "Patient consent is required before accessing this record.",
+  consent_revoked: "Patient consent has been revoked.",
+  invalid_cnic: "Enter a valid 13-digit CNIC (for example 35202-1234567-1).",
+  invalid_phone: "Enter a valid phone number.",
+  cnic_matches_existing_record:
+    "A patient record with this CNIC already exists at this facility.",
   // Lab
   empty_report: "A report with no results cannot be released. Enter at least one value.",
   report_not_for_order: "That report does not belong to this order.",
+  invalid_unit: "That unit is not valid for this analyte.",
   unit_mismatch: "That unit does not match the analyte. Check the result's unit.",
   invalid_interpretation:
     "That abnormal flag is not one the database accepts (normal, low, high, or critical).",
@@ -71,6 +90,13 @@ const human: Record<string, string> = {
   invalid_arguments: "Some values were rejected. Check the fields and try again.",
   range_too_large: "That date range is too wide to load. Narrow it and try again.",
   too_many_ids: "Too many items were sent at once.",
+  invalid_amount: "Enter a valid positive amount.",
+  invalid_payment_method: "Select a supported payment method.",
+  payment_exceeds_balance: "Payment amount exceeds the remaining invoice balance.",
+  patient_already_merged: "This patient record has already been merged.",
+  cannot_merge_same_patient: "Source and target patient records must be different.",
+  invalid_facilities_response: "Could not read facility memberships. Try again.",
+  "Invalid login credentials": "Email or password is not valid.",
 };
 
 /**
@@ -93,4 +119,52 @@ export function refusal(code: string | undefined | null): string {
   }
   const sentence = human[code];
   return sentence ? `${sentence} (${code})` : `Something went wrong (${code}).`;
+}
+
+const HTTP_STATUS_BY_CODE: Record<string, number> = {
+  not_authenticated: 401,
+  step_up_required: 401,
+  reauth_required: 401,
+  not_authorized: 403,
+  insufficient_authority: 403,
+  not_a_lab_member: 403,
+  not_a_pharmacy_member: 403,
+  consent_required: 403,
+  consent_revoked: 403,
+  facility_not_available: 403,
+  not_found: 404,
+  patient_not_found: 404,
+  encounter_not_found: 404,
+  invoice_not_found: 404,
+  order_not_found: 404,
+  conflict: 409,
+  encounter_conflict: 409,
+  already_claimed: 409,
+  already_accepted: 409,
+  already_paid: 409,
+  slot_taken: 409,
+  idempotency_conflict: 409,
+  cnic_matches_existing_record: 409,
+  safety_findings_changed: 409,
+  patient_already_merged: 409,
+  facility_frozen: 409,
+  facility_writes_frozen: 409,
+  contraindicated_blocked: 422,
+  unacknowledged_interaction: 422,
+  prescription_expired: 422,
+  prescription_not_dispensable: 422,
+  no_refills_left: 422,
+  over_dispense: 422,
+  encounter_not_editable: 422,
+  encounter_not_finalized: 422,
+  empty_report: 422,
+  rate_limited: 429,
+  rate_limit_exceeded: 429,
+  safety_check_failed: 503,
+};
+
+export function refusalHttpStatus(code: string | undefined | null): number {
+  if (!code) return 500;
+  if (isUnreachable(code)) return 503;
+  return HTTP_STATUS_BY_CODE[code] ?? 400;
 }

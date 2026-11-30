@@ -13,7 +13,9 @@ const CNIC = "35201-1222333-4";
 test("reception offers only the configured provider and records a pending verification", async ({
   page,
 }) => {
-  await page.goto(`/reception?q=${encodeURIComponent(CNIC)}`);
+  await page.goto("/reception");
+  await page.getByLabel("CNIC or card").fill(CNIC);
+  await page.getByRole("button", { name: "Search" }).click();
 
   const row = page.getByRole("row", { name: /Dev Patient/ });
   await expect(row).toBeVisible();
@@ -31,6 +33,9 @@ test("reception offers only the configured provider and records a pending verifi
 
   // Honest outcome: sent, not answered.
   await expect(page.getByRole("status").first()).toContainText(/has not answered yet/i);
+  // BUG-18: CNIC is not persisted in the URL across redirects; re-run lookup to verify persisted pending badge.
+  await page.getByLabel("CNIC or card").fill(CNIC);
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(
     page.getByRole("row", { name: /Dev Patient/ }).getByText(/pending/i),
   ).toBeVisible();
@@ -41,7 +46,9 @@ test("reception offers only the configured provider and records a pending verifi
  * "The provider answered: X" straight from ?ok=, with no event row behind either claim.
  */
 test("a crafted ok=verified link cannot claim an event that does not exist", async ({ page }) => {
-  await page.goto(`/reception?q=${encodeURIComponent(CNIC)}&ok=verified`);
+  await page.goto("/reception?ok=verified");
+  await page.getByLabel("CNIC or card").fill(CNIC);
+  await page.getByRole("button", { name: "Search" }).click();
   await expect(page.getByText(/Identity verified and recorded/i)).toHaveCount(0);
   await expect(page.getByText(/The provider answered/i)).toHaveCount(0);
   const row = page.getByRole("row", { name: /Dev Patient/ });

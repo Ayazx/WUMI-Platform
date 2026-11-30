@@ -83,11 +83,14 @@ test("a clinician orders, the lab results and releases, the result is final", as
   }
   await lab.getByRole("button", { name: "Save results" }).click();
   await expect(lab.getByRole("status")).toContainText("Saved 4 result");
+  // G-10: a saved result is still provisional until a clinician signs it.
+  await expect(lab.getByText(/Provisional — saved, not yet released/i)).toBeVisible();
 
   // Signing is a step-up: the RPC refuses without a freshly verified password.
   await lab.getByLabel("Password to sign the report").fill(PASSWORD);
   await lab.getByRole("button", { name: "Sign and release" }).click();
   await expect(lab.getByRole("status")).toContainText("Report released.");
+  await expect(lab.getByText(/Provisional — saved, not yet released/i)).not.toBeVisible();
 
   // The release is visible where it matters: the ordering clinician's RECENT RESULTS. This is the
   // G-80 rule — the provider who placed the order reads its result without a separate labs grant.
@@ -107,8 +110,10 @@ test("a pharmacist claims a prescription and dispenses it", async ({ browser }) 
 
   const pharmacy = await signIn(browser, "pharmacist@wumihealth.dev");
   await pharmacy.goto(`${BASE}/pharmacy`);
+  await expect(pharmacy.getByRole("heading", { name: "Pharmacy inbox" })).toBeVisible();
 
   const unclaimed = pharmacy.locator("tr", { has: pharmacy.getByRole("button", { name: "Accept" }) });
+  await expect(unclaimed.first(), "the seeded inbox has no unclaimed prescription left to dispense").toBeVisible();
   const before = await unclaimed.count();
   expect(before, "the seeded inbox has no unclaimed prescription left to dispense").toBeGreaterThan(0);
 

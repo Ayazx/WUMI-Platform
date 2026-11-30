@@ -152,7 +152,7 @@ export default async function Home({
           {[
             ["/reception", "Register"],
             ["/queue", "Arrive"],
-            ["/patients", "Clinician"],
+            ["/worklist", "Clinician"],
             ["/lab", "Result"],
             ["/pharmacy", "Dispense"],
             ["/billing", "Bill & receipt"],
@@ -172,6 +172,12 @@ export default async function Home({
             </li>
           ))}
         </ol>
+        <p className="mt-3 text-xs text-ink-3">
+          Walk-in desk:{" "}
+          <Link href="/reception/register" className="text-accent-ink underline underline-offset-2">
+            Register a new patient
+          </Link>
+        </p>
       </section>
 
       <p className="mt-8 max-w-prose text-xs text-ink-4">

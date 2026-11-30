@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { mergeRecords } from "./actions";
@@ -20,11 +22,20 @@ export default async function MergePage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility) {
+    return <Banner tone="danger">{refusal("not_authorized")}</Banner>;
+  }
+
   const { data: allowed, error } = await supabase.rpc("api_has_permission", {
     p_permission: "patient.merge",
   });
 
-  if (error || !allowed) {
+  if (error) {
+    return <Banner tone="danger">{refusal(error.message)}</Banner>;
+  }
+
+  if (!allowed) {
     return (
       <div>
         <h1 className="text-2xl font-semibold">Merging records is not open to you</h1>

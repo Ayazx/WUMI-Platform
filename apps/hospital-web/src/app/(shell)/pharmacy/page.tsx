@@ -4,6 +4,8 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { InboxRefresh } from "@/components/inbox-refresh";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptPrescription, dispensePrescription } from "./actions";
+import { DispenseForm } from "./dispense-form";
+import { reasonOptions } from "@/lib/pharmacy-ack.mjs";
 
 export const instant = false;
 
@@ -28,9 +30,8 @@ type Finding = {
 };
 
 /**
- * The coded reasons the server gate accepts for one finding (D6-44). Ported verbatim from the
- * Flutter pharmacist screen so the two clients record the same vocabulary — the server only
- * checks that the code is non-blank, so a drifting vocabulary would silently diverge.
+ * Labels for coded reasons (D6-44). The allowed codes PER FINDING KIND live in
+ * `lib/pharmacy-ack.mjs`, mirrored from the Flutter pharmacist screen and validated server-side.
  */
 const REASONS: Record<string, string> = {
   prescriber_reviewed: "Prescriber reviewed this combination",
@@ -41,9 +42,17 @@ const REASONS: Record<string, string> = {
   product_confirmed_prescriber: "Product confirmed with the prescriber",
 };
 
-/** Only `contraindicated` and `major` gate a dispense; moderate renders, minor never arrives. */
-const gating = (findings: Finding[]) =>
-  findings.filter((f) => f.tier === "contraindicated" || f.tier === "major");
+/** `contraindicated` is a non-overridable hard-stop; only `major` findings are overridable. */
+const gatingMajor = (findings: Finding[]) =>
+  findings.filter((f) => f.tier === "major");
+const hardStopContraindicated = (findings: Finding[]) =>
+  findings.filter((f) => f.tier === "contraindicated");
+
+type SafetyState = {
+  major: Finding[];
+  contraindicated: Finding[];
+  digest: string | null;
+};
 
 
 export default async function PharmacyPage({
@@ -74,7 +83,7 @@ export default async function PharmacyPage({
   // The safety check is RECOMPUTED by the dispense RPC under its lock; this read exists only so the
   // pharmacist sees the pair and can record a reason before pressing the button. A failed check is
   // carried as the error message, never as "no findings" — fail-closed, like the RPC.
-  const safety = new Map<string, Finding[] | string>();
+  const safety = new Map<string, SafetyState | string>();
   await Promise.all(
     rows
       .filter((r) => r.accepted && r.status === "active")
@@ -87,8 +96,16 @@ export default async function PharmacyPage({
           safety.set(r.id, checkError.message);
           return;
         }
-        const found = ((checked ?? {}) as { findings?: Finding[] }).findings ?? [];
-        safety.set(r.id, gating(found));
+        const payload = (checked ?? {}) as {
+          findings?: Finding[];
+          result_digest?: string | null;
+        };
+        const found = payload.findings ?? [];
+        safety.set(r.id, {
+          major: gatingMajor(found),
+          contraindicated: hardStopContraindicated(found),
+          digest: payload.result_digest ?? null,
+        });
       }),
   );
 
@@ -121,7 +138,9 @@ export default async function PharmacyPage({
           <tbody>
             {rows.map((r) => {
               const check = safety.get(r.id);
-              const findings = Array.isArray(check) ? check : [];
+              const safetyState = typeof check === "object" && check !== null ? check : null;
+              const findings = safetyState?.major ?? [];
+              const contraindicated = safetyState?.contraindicated ?? [];
               const checkFailed = typeof check === "string" ? check : null;
               const formId = `dispense-${r.id}`;
               return (
@@ -150,26 +169,18 @@ export default async function PharmacyPage({
                         </SubmitButton>
                       </form>
                     )}
-                    {r.accepted && r.status === "active" && (
-                      <form id={formId} action={dispensePrescription} className="flex gap-1">
-                        <input type="hidden" name="requestId" value={r.id} />
-                        <input
-                          name="stepupPassword"
-                          type="password"
-                          required
-                          placeholder="password"
-                          className="w-28 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs"
-                        />
-                        <input
-                          name="overrideNote"
-                          placeholder="note (optional)"
-                          aria-label="Optional note"
-                          className="w-40 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs"
-                        />
-                        <SubmitButton className="rounded-lg border border-accent/40 px-3 py-1.5 text-xs font-semibold text-accent-ink hover:bg-accent-surface">
-                          Dispense
-                        </SubmitButton>
-                      </form>
+                    {r.accepted && r.status === "active" && contraindicated.length === 0 && !checkFailed && (
+                      <DispenseForm
+                        formId={formId}
+                        requestId={r.id}
+                        expectedResultDigest={safetyState?.digest ?? null}
+                        action={dispensePrescription}
+                      />
+                    )}
+                    {r.accepted && r.status === "active" && contraindicated.length > 0 && (
+                      <span className="rounded-lg border border-danger/40 bg-danger-surface/30 px-2.5 py-1 text-xs font-semibold text-danger">
+                        Blocked — contact prescriber
+                      </span>
                     )}
                   </div>
                 </td>
@@ -182,7 +193,31 @@ export default async function PharmacyPage({
                   </td>
                 </tr>
               )}
-              {findings.length > 0 && (
+              {contraindicated.length > 0 && (
+                <tr className="border-t border-line bg-danger-surface/25">
+                  <td colSpan={5} className="px-3 py-3">
+                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">
+                      Clinical hazard — contraindicated ({contraindicated.length}). Dispensing is
+                      blocked; contact the prescriber to change or cancel this prescription.
+                    </p>
+                    <ul className="grid gap-2">
+                      {contraindicated.map((f) => (
+                        <li key={f.finding_id} className="rounded-lg border border-danger/40 bg-surface p-3">
+                          <p className="text-sm font-semibold text-danger">
+                            {f.b ? `${f.a} + ${f.b}` : f.a}
+                            <span className="ml-2 text-xs uppercase tracking-wide">
+                              {f.tier} · {f.kind}
+                            </span>
+                          </p>
+                          {f.reason && <p className="mt-1 text-xs text-ink-2">{f.reason}</p>}
+                          {f.action && <p className="mt-1 text-xs text-ink-3">{f.action}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  </td>
+                </tr>
+              )}
+              {findings.length > 0 && contraindicated.length === 0 && (
                 <tr className="border-t border-line bg-warn-surface/20">
                   <td colSpan={5} className="px-3 py-3">
                     <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-warn">
@@ -211,8 +246,8 @@ export default async function PharmacyPage({
                             <option value="" disabled>
                               Record why this is being dispensed…
                             </option>
-                            {Object.entries(REASONS).map(([code, label]) => (
-                              <option key={code} value={code}>{label}</option>
+                            {reasonOptions(f.kind).map((code) => (
+                              <option key={code} value={code}>{REASONS[code]}</option>
                             ))}
                           </select>
                         </li>

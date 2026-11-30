@@ -4,17 +4,22 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireActiveFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { buildAcknowledgements, contraindicatedFindings } from "@/lib/pharmacy-ack.mjs";
 
 /** Claims a prescription for this pharmacy. */
 export async function acceptPrescription(formData: FormData) {
   const supabase = await createServerSupabase();
   const facility = await requireActiveFacility(supabase);
 
-  const { error } = await supabase.rpc("api_accept_medication_request", {
+  const { data, error } = await supabase.rpc("api_accept_medication_request", {
     p_medication_request_id: String(formData.get("requestId") ?? ""),
     p_organization_id: facility.organization_id,
   });
   if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+  const claim = data as { claimed?: boolean; reason?: string } | null;
+  if (claim?.claimed !== true) {
+    redirect(`/pharmacy?err=${encodeURIComponent(claim?.reason ?? "already_accepted")}`);
+  }
 
   revalidatePath("/pharmacy");
   redirect("/pharmacy?ok=accepted");
@@ -32,36 +37,46 @@ export async function dispensePrescription(formData: FormData) {
   const d = (draft ?? {}) as {
     dispense_quantity?: number;
     dispense_unit?: string | null;
-    prescribed_unit?: string | null;
   };
   const quantity = Number(formData.get("quantity") ?? 0) || Number(d.dispense_quantity ?? 0) || null;
 
-  // The unit must match the prescription exactly (the RPC rejects `unit_mismatch`). It comes from the
-  // draft, never from a direct read of medication_requests: RLS grants a pharmacist no SELECT there,
-  // so that read returned NULL and every dispense died on the unit gate.
+  // Count/dispense unit comes from the explicit form control or the draft's dispense_unit — never
+  // fall back to prescribed_unit (strength like 'mg').
   const unit =
-    String(formData.get("quantityUnit") ?? "") || d.dispense_unit || d.prescribed_unit || null;
+    String(formData.get("quantityUnit") ?? "").trim() || d.dispense_unit || null;
 
-  // Every gating finding carries its own coded reason, keyed to the exact finding_id the server
-  // recomputes under its lock. A reason recorded for finding A must never satisfy finding B (H8),
-  // which is why this is a per-finding map and not one global "override" boolean.
-  const ack: Array<{ finding_id: string; coded_reason: string }> = [];
-  for (const [key, value] of formData.entries()) {
-    if (!key.startsWith("ack:")) continue;
-    const coded = String(value).trim();
-    if (coded) ack.push({ finding_id: key.slice(4), coded_reason: coded });
+  // Re-run the safety check here, server-side. The browser's finding list is advisory: a crafted
+  // form could carry a stale id, a reason for the wrong finding kind, or an arbitrary code. The RPC
+  // re-checks under its lock; this validation stops those cases before the write and keeps the
+  // workstation vocabulary identical to the Flutter pharmacist screen (D6-44).
+  const { data: checked, error: checkError } = await supabase.rpc(
+    "api_check_medication_safety",
+    { p_medication_request_id: requestId },
+  );
+  if (checkError) redirect(`/pharmacy?err=${encodeURIComponent(checkError.message)}`);
+  const findings = ((checked ?? {}) as { findings?: unknown[] }).findings ?? [];
+  if (contraindicatedFindings(findings).length > 0) {
+    redirect("/pharmacy?err=contraindicated_blocked");
   }
+  const { ack, errors } = buildAcknowledgements([...formData.entries()], findings);
+  if (errors.length) redirect(`/pharmacy?err=${encodeURIComponent(errors.join(" · "))}`);
+
+  const expectedResultDigest =
+    String(formData.get("expectedResultDigest") ?? "").trim() || null;
+  const idempotencyKey =
+    String(formData.get("idempotencyKey") ?? "").trim() || crypto.randomUUID();
 
   const { error } = await supabase.rpc("api_dispense_medication", {
     p_medication_request_id: requestId,
     p_quantity_value: quantity,
     p_quantity_unit: unit,
-    p_idempotency_key: `${requestId}:${quantity ?? "draft"}`,
+    p_idempotency_key: idempotencyKey,
     // Dispensing is a controlled act: the RPC demands a fresh password, not just a session.
     p_stepup_password: String(formData.get("stepupPassword") ?? "") || null,
     // The note is optional and never satisfies the gate on its own (D6-44).
     p_interaction_override_note: String(formData.get("overrideNote") ?? "") || null,
     p_interaction_ack: ack.length > 0 ? ack : null,
+    p_expected_result_digest: expectedResultDigest,
   });
   if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
 

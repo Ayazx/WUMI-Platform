@@ -3,42 +3,62 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { buildObservations, parseResultField } from "@/lib/lab-observations.mjs";
 
-/** Saves every entered value for one report. Blank inputs are skipped, not zeroed. */
+/**
+ * Saves every entered value for one report. Blank inputs are skipped, not zeroed.
+ *
+ * Clinical safety: the reference range and display name are re-read from the database here.
+ * The browser's hidden field carrying low/high/display is treated as untrusted input — a client
+ * must not be able to make an abnormal result look normal by editing a form key.
+ */
 export async function saveResults(formData: FormData) {
   const orderId = String(formData.get("orderId") ?? "");
-  const reportId = String(formData.get("reportId") ?? "");
+  let reportId = String(formData.get("reportId") ?? "");
   const supabase = await createServerSupabase();
 
-  const rows: Array<Record<string, unknown>> = [];
-  for (const [key, raw] of formData.entries()) {
-    if (!key.startsWith("v:")) continue;
-    const value = String(raw).trim();
-    if (value === "") continue;
-    const [, system, code, display, unit, low, high] = key.split("|");
-    rows.push({
+  const detail = await supabase.rpc("api_get_lab_order_detail", { p_order_id: orderId });
+  if (detail.error || !detail.data) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(detail.error?.message ?? "Order not visible")}`);
+  }
+  const sex = (detail.data as { patient_sex?: string | null }).patient_sex ?? null;
+
+  if (!reportId) {
+    const report = await supabase.rpc("api_get_or_create_lab_diagnostic_report", {
       p_service_request_id: orderId,
-      p_diagnostic_report_id: reportId,
-      p_code_system: system,
-      p_code: code,
-      p_code_display: display ? decodeURIComponent(display) : null,
-      p_value_type: "quantity",
-      p_value_quantity: Number(value),
-      p_unit: unit || null,
-      // Without a range the database cannot flag an abnormal value, so an unremarkable-looking
-      // 9.1 g/dL would be stored as unremarkable. The page carries the prefilled range in the key.
-      p_range_low: low ? Number(low) : null,
-      p_range_high: high ? Number(high) : null,
-      p_range_unit: low || high ? unit || null : null,
     });
+    if (report.error || !report.data) {
+      redirect(`/lab/${orderId}?err=${encodeURIComponent(report.error?.message ?? "Report could not be created")}`);
+    }
+    reportId = String(report.data);
+  }
+
+  const entries = [...formData.entries()];
+  const codes = [...new Set(parseResultField(entries).map((f) => f.code))];
+  const [{ data: catalog }, { data: codeRows }] = await Promise.all([
+    codes.length
+      ? supabase.from("analyte_reference_catalog")
+          .select("loinc_code, unit, sex, normal_low, normal_high").in("loinc_code", codes)
+      : Promise.resolve({ data: [] as unknown[] }),
+    codes.length
+      ? supabase.from("codes").select("code, display").eq("system", "http://loinc.org").in("code", codes)
+      : Promise.resolve({ data: [] as unknown[] }),
+  ]);
+  const displays = Object.fromEntries(
+    ((codeRows ?? []) as { code: string; display: string }[]).map((c) => [c.code, c.display]),
+  );
+
+  const { rows, errors } = buildObservations(entries, {
+    orderId, reportId, sex, catalog: catalog ?? [], displays,
+  });
+  if (errors.length) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(errors.join(" · "))}`);
   }
 
   for (const row of rows) {
     const { error } = await supabase.rpc("api_upsert_result_observation", row);
     if (error) {
-      redirect(
-        `/lab/${orderId}?err=${encodeURIComponent(error.message)}`,
-      );
+      redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
     }
   }
 
