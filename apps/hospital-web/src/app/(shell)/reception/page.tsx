@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { UserPlus } from "lucide-react";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
+import { PageHeader } from "@/components/ui/page-header";
 import { refusal } from "@/lib/errors";
 import { ReceptionLookup } from "./lookup-client";
 
@@ -29,21 +31,20 @@ export default async function ReceptionPage({
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Patient lookup</h1>
-          <p className="mt-1 max-w-2xl text-sm text-ink-3">
-            Scan a health card, or type the 13 digits of a CNIC. This desk shows who the patient is
-            — name, sex, year of birth and whether their app is active. It never shows the chart.
-          </p>
-        </div>
-        <Link
-          href="/reception/register"
-          className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
-        >
-          Register new patient →
-        </Link>
-      </div>
+      <PageHeader
+        kicker="Front desk"
+        title="Patient lookup"
+        subtitle="Scan a health card, or type the 13 digits of a CNIC. This desk shows who the patient is — name, sex, year of birth and whether their app is active. It never shows the chart."
+        actions={
+          <Link
+            href="/reception/register"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
+          >
+            <UserPlus className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+            <span>Register new patient →</span>
+          </Link>
+        }
+      />
 
       {servicesError && <Banner tone="warn">{refusal(servicesError.message)}</Banner>}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}

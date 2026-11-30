@@ -1,5 +1,16 @@
-import Link from "next/link";
+import {
+  CheckCircle2,
+  FileText,
+  FlaskConical,
+  Lock,
+  ShieldAlert,
+} from "lucide-react";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { releaseReport, saveResults } from "./actions";
@@ -54,6 +65,31 @@ type ValueSetOption = {
   display_order: number;
 };
 
+function priorityBadgeClass(priority: string): string {
+  const normalized = priority.toLowerCase();
+  if (normalized === "stat" || normalized === "urgent") {
+    return "border-danger/40 bg-danger-surface text-danger";
+  }
+  if (normalized === "asap") {
+    return "border-warn/40 bg-warn-surface text-warn";
+  }
+  return "border-line-strong bg-raised text-ink-3";
+}
+
+function flagBadgeClass(flag: string): string {
+  const upper = flag.toUpperCase();
+  if (["LL", "HH", "CRIT", "AA"].includes(upper)) {
+    return "border-danger/45 bg-danger-surface text-danger";
+  }
+  if (["L", "H", "A"].includes(upper)) {
+    return "border-warn/45 bg-warn-surface text-warn";
+  }
+  if (upper === "N") {
+    return "border-success/35 bg-success-surface text-success";
+  }
+  return "border-line-strong bg-raised text-ink-3";
+}
+
 export default async function LabResultPage({
   params,
   searchParams,
@@ -65,12 +101,19 @@ export default async function LabResultPage({
   const sp = await searchParams;
   const supabase = await createServerSupabase();
 
-  const detail = await supabase.rpc("api_get_lab_order_detail", { p_order_id: orderId });
+  const detail = await supabase.rpc("api_get_lab_order_detail", {
+    p_order_id: orderId,
+  });
   if (detail.error) {
     return (
       <div>
-        <Link href="/lab" className="text-xs text-accent-ink underline">← Lab inbox</Link>
-        <p className="text-sm text-danger">{refusal(detail.error.message)}</p>
+        <PageHeader
+          backHref="/lab"
+          backLabel="Lab inbox"
+          kicker="Diagnostics · Lab Order"
+          title="Order unavailable"
+        />
+        <Banner tone="danger">{refusal(detail.error.message)}</Banner>
       </div>
     );
   }
@@ -78,8 +121,21 @@ export default async function LabResultPage({
   if (!order) {
     return (
       <div>
-        <Link href="/lab" className="text-xs text-accent-ink underline">← Lab inbox</Link>
-        <p className="text-sm text-ink-3">No order with that id is visible to you.</p>
+        <PageHeader
+          backHref="/lab"
+          backLabel="Lab inbox"
+          kicker="Diagnostics · Lab Order"
+          title="Order not found"
+        />
+        <SectionCard>
+          <EmptyState
+            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
+            title="No order with that id is visible to you"
+            description="Return to the lab inbox to claim or open an active diagnostic order."
+            actionHref="/lab"
+            actionLabel="Back to lab inbox"
+          />
+        </SectionCard>
       </div>
     );
   }
@@ -94,7 +150,9 @@ export default async function LabResultPage({
       .eq("panel_code", order.code_code)
       .order("display_order"),
     reportId
-      ? supabase.rpc("api_get_lab_result_draft", { p_diagnostic_report_id: reportId })
+      ? supabase.rpc("api_get_lab_result_draft", {
+          p_diagnostic_report_id: reportId,
+        })
       : Promise.resolve({ data: [] as Draft[] }),
   ]);
 
@@ -108,7 +166,10 @@ export default async function LabResultPage({
     ? await supabase
         .from("analyte_reference_catalog")
         .select("loinc_code, unit, sex, normal_low, normal_high")
-        .in("loinc_code", rows.map((r) => r.component_code))
+        .in(
+          "loinc_code",
+          rows.map((r) => r.component_code),
+        )
     : { data: [] as Range[] };
   const catalog = (rangeRows ?? []) as Range[];
   const rangeFor = (code: string) =>
@@ -129,7 +190,9 @@ export default async function LabResultPage({
         .in("code", componentCodes),
       supabase
         .from("analyte_value_sets")
-        .select("loinc_code, answer_system, answer_code, answer_display, display_order")
+        .select(
+          "loinc_code, answer_system, answer_code, answer_display, display_order",
+        )
         .eq("loinc_system", "http://loinc.org")
         .in("loinc_code", componentCodes)
         .order("display_order"),
@@ -148,159 +211,228 @@ export default async function LabResultPage({
   );
   const released = order.status === "completed";
 
+  const demographics = [
+    order.patient_app_id,
+    order.patient_age != null ? `${order.patient_age}y` : null,
+    order.patient_sex ?? null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   return (
-    <div>
-      <Link href="/lab" className="text-xs text-accent-ink underline">← Lab inbox</Link>
-      <h1 className="mt-2 text-2xl font-semibold">{order.code_display}</h1>
-      <p className="mb-6 text-sm text-ink-3">
-        <span className="font-mono">{order.patient_app_id}</span>
-        {order.patient_age != null && <> · {order.patient_age}y</>}
-        {order.patient_sex && <> · {order.patient_sex}</>}
-        {" · "}
-        <span className="uppercase tracking-wide text-warn">{order.priority}</span>
-        {" · "}
-        {released ? "released" : order.status}
-      </p>
+    <div className="space-y-6">
+      <PageHeader
+        backHref="/lab"
+        backLabel="Lab inbox"
+        kicker={`Lab Order · LOINC ${order.code_code}`}
+        title={order.code_display}
+        subtitle={demographics}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${priorityBadgeClass(order.priority)}`}
+            >
+              {order.priority}
+            </span>
+            <StatusBadge status={released ? "signed" : order.status} />
+          </div>
+        }
+      />
 
       {/* The database owns release state; this label only restates it. Unsigned results are never
           presented as final, even after they have been saved and are readable. */}
       {!released && entered.size > 0 && (
-        <p className="mb-4 rounded-lg border border-warn/40 bg-warn-surface/30 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-warn">
-          Provisional — saved, not yet released to the patient or ordering clinician
-        </p>
+        <div className="flex items-start gap-3 rounded-[var(--radius-md)] border border-warn/45 bg-warn-surface px-4 py-3 text-warn shadow-[var(--lift-sm)]">
+          <ShieldAlert
+            className="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
+          <p className="text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
+            Provisional — saved, not yet released to the patient or ordering
+            clinician
+          </p>
+        </div>
       )}
 
       {(sp.err || sp.ok) && (
-        <p
-          role="status"
-          className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
-        >
+        <Banner tone={sp.err ? "danger" : "success"}>
           {sp.err ? refusal(sp.err) : `Saved ${sp.ok} result(s).`}
-        </p>
+        </Banner>
       )}
 
       {order.reason && (
-        <p className="mb-6 max-w-prose rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2">
-          <span className="text-xs uppercase tracking-wide text-ink-4">Reason </span>
-          {order.reason}
-        </p>
+        <div className="flex items-start gap-3 rounded-[var(--radius-md)] border border-line bg-raised px-4 py-3 shadow-[var(--lift-sm)]">
+          <FileText
+            className="mt-0.5 h-4 w-4 shrink-0 text-ink-4"
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-4">
+              Clinical reason
+            </p>
+            <p className="mt-0.5 max-w-prose text-sm text-ink-2">
+              {order.reason}
+            </p>
+          </div>
+        </div>
       )}
 
-      {rows.length === 0 ? (
-        <p className="text-sm text-ink-3">
-          No analyte map for this panel, so there is nothing to enter yet.
-        </p>
-      ) : (
-        <form action={saveResults} className="max-w-2xl">
-          <input type="hidden" name="orderId" value={orderId} />
-          <input type="hidden" name="reportId" value={reportId} />
-          <div className="overflow-hidden rounded-xl border border-line">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-                <tr>
-                  <th className="px-3 py-2 font-medium">Analyte</th>
-                  <th className="px-3 py-2 font-medium">Value</th>
-                  <th className="px-3 py-2 font-medium">Unit</th>
-                  <th className="px-3 py-2 font-medium">Reference</th>
-                  <th className="px-3 py-2 font-medium">Flag</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((c) => {
-                  const prior = entered.get(c.component_code);
-                  const unit = prior?.unit ?? c.default_unit ?? "";
-                  const range = rangeFor(c.component_code);
-                  const options = valueSets.get(c.component_code) ?? [];
-                  const priorCoded =
-                    prior?.value_codeable_system && prior?.value_codeable_code
-                      ? `${prior.value_codeable_system}|${prior.value_codeable_code}|${prior.value_codeable_display ?? ""}`
-                      : "";
-                  return (
-                    <tr key={c.component_code} className="border-t border-line">
-                      <td className="px-3 py-2 text-ink-2">
-                        {names.get(c.component_code) ?? c.component_code}
-                        <span className="ml-2 font-mono text-xs text-ink-4">
-                          {c.component_code}
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {options.length > 0 ? (
-                          <select
-                            aria-label={`Value for ${c.component_code}`}
-                            name={`c:|${c.component_system}|${c.component_code}|${encodeURIComponent(
-                              names.get(c.component_code) ?? c.component_code,
-                            )}`}
-                            defaultValue={priorCoded}
-                            className="w-40 rounded-lg border border-line bg-surface px-2 py-1 text-sm"
-                          >
-                            <option value="">Select…</option>
-                            {options.map((opt) => (
-                              <option
-                                key={`${opt.answer_system}|${opt.answer_code}`}
-                                value={`${opt.answer_system}|${opt.answer_code}|${opt.answer_display}`}
-                              >
-                                {opt.answer_display}
-                              </option>
-                            ))}
-                          </select>
-                        ) : (
-                          <input
-                            aria-label={`Value for ${c.component_code}`}
-                            // The field name is an untrusted transport key: code, display and unit.
-                            // The server re-reads the reference range and display from the database,
-                            // so editing this hidden key cannot change a result's abnormal flag.
-                            name={`v:|${c.component_system}|${c.component_code}|${encodeURIComponent(
-                              names.get(c.component_code) ?? c.component_code,
-                            )}|${unit}|${range?.normal_low ?? ""}|${range?.normal_high ?? ""}`}
-                            defaultValue={prior?.value_quantity ?? ""}
-                            inputMode="decimal"
-                            className="w-28 rounded-lg border border-line bg-surface px-2 py-1 text-sm"
-                          />
-                        )}
-                      </td>
-                      <td className="px-3 py-2 text-xs text-ink-3">{unit || "—"}</td>
-                      <td className="px-3 py-2 text-xs tabular-nums text-ink-3">
-                        {range
-                          ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
-                          : "—"}
-                      </td>
-                      <td className="px-3 py-2 text-xs uppercase tracking-wide">
-                        {prior?.interpretation ?? ""}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          <SubmitButton className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-            Save results
-          </SubmitButton>
-        </form>
-      )}
+      <SectionCard
+        title="Analyte results"
+        titleId="analyte-results-heading"
+        description="Enter numeric values or select coded findings. Reference ranges are prefilled from the catalog for lab confirmation."
+        noPadding
+      >
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
+            title="No analyte map for this panel"
+            description="No analyte map for this panel, so there is nothing to enter yet."
+          />
+        ) : (
+          <form action={saveResults}>
+            <input type="hidden" name="orderId" value={orderId} />
+            <input type="hidden" name="reportId" value={reportId} />
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Analyte</th>
+                    <th className="px-4 py-3 font-semibold">Value</th>
+                    <th className="px-4 py-3 font-semibold">Unit</th>
+                    <th className="px-4 py-3 font-semibold">Reference</th>
+                    <th className="px-4 py-3 font-semibold">Flag</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((c) => {
+                    const prior = entered.get(c.component_code);
+                    const unit = prior?.unit ?? c.default_unit ?? "";
+                    const range = rangeFor(c.component_code);
+                    const options = valueSets.get(c.component_code) ?? [];
+                    const priorCoded =
+                      prior?.value_codeable_system && prior?.value_codeable_code
+                        ? `${prior.value_codeable_system}|${prior.value_codeable_code}|${prior.value_codeable_display ?? ""}`
+                        : "";
+                    const flag = prior?.interpretation ?? "";
+                    return (
+                      <tr
+                        key={c.component_code}
+                        className="transition-colors hover:bg-hover/50"
+                      >
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-ink">
+                              {names.get(c.component_code) ?? c.component_code}
+                            </span>
+                            <span className="font-mono text-xs text-ink-4">
+                              {c.component_code}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5">
+                          {options.length > 0 ? (
+                            <select
+                              aria-label={`Value for ${c.component_code}`}
+                              name={`c:|${c.component_system}|${c.component_code}|${encodeURIComponent(
+                                names.get(c.component_code) ?? c.component_code,
+                              )}`}
+                              defaultValue={priorCoded}
+                              className="w-44 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 text-sm text-ink"
+                            >
+                              <option value="">Select…</option>
+                              {options.map((opt) => (
+                                <option
+                                  key={`${opt.answer_system}|${opt.answer_code}`}
+                                  value={`${opt.answer_system}|${opt.answer_code}|${opt.answer_display}`}
+                                >
+                                  {opt.answer_display}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <input
+                              aria-label={`Value for ${c.component_code}`}
+                              // The field name is an untrusted transport key: code, display and unit.
+                              // The server re-reads the reference range and display from the database,
+                              // so editing this hidden key cannot change a result's abnormal flag.
+                              name={`v:|${c.component_system}|${c.component_code}|${encodeURIComponent(
+                                names.get(c.component_code) ?? c.component_code,
+                              )}|${unit}|${range?.normal_low ?? ""}|${range?.normal_high ?? ""}`}
+                              defaultValue={prior?.value_quantity ?? ""}
+                              inputMode="decimal"
+                              className="w-32 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 font-mono text-sm text-ink tabular-nums"
+                            />
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-ink-3">
+                          {unit || "—"}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                          {range
+                            ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
+                            : "—"}
+                        </td>
+                        <td className="px-4 py-3">
+                          {flag ? (
+                            <span
+                              className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${flagBadgeClass(flag)}`}
+                            >
+                              {flag}
+                            </span>
+                          ) : (
+                            <span className="text-xs text-ink-4">—</span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-band/40 px-5 py-3.5">
+              <p className="text-xs text-ink-3">
+                Saved results stay provisional until signed and released below.
+              </p>
+              <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold hover:bg-accent-hover">
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Save results</span>
+              </SubmitButton>
+            </div>
+          </form>
+        )}
+      </SectionCard>
 
       {!released && rows.length > 0 && reportId && (
-        <form action={releaseReport} className="mt-8 max-w-2xl border-t border-line pt-6">
-          <input type="hidden" name="orderId" value={orderId} />
-          <input type="hidden" name="reportId" value={reportId} />
-          <p className="mb-3 text-sm text-ink-3">
-            Releasing publishes the report to the patient and the ordering clinician.
-            Abnormal values are flagged by the database, not by this screen.
-          </p>
-          <div className="flex items-center gap-2">
-            <input
-              name="stepupPassword"
-              type="password"
-              required
-              placeholder="your password"
-              aria-label="Password to sign the report"
-              className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-            />
-            <SubmitButton className="rounded-lg border border-line bg-raised px-4 py-2 text-sm font-semibold">
-              Sign and release
-            </SubmitButton>
-          </div>
-        </form>
+        <SectionCard
+          title="Sign and release report"
+          titleId="sign-release-heading"
+          description="Releasing publishes the report to the patient and the ordering clinician. Abnormal values are flagged by the database, not by this screen."
+        >
+          <form action={releaseReport} className="max-w-xl">
+            <input type="hidden" name="orderId" value={orderId} />
+            <input type="hidden" name="reportId" value={reportId} />
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="relative flex-1 min-w-[220px]">
+                <input
+                  name="stepupPassword"
+                  type="password"
+                  required
+                  placeholder="your password"
+                  aria-label="Password to sign the report"
+                  className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+                />
+              </div>
+              <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-4 py-2 text-xs font-semibold text-ink hover:border-accent-ink/50 hover:bg-hover">
+                <Lock
+                  className="h-3.5 w-3.5 text-accent-ink"
+                  aria-hidden="true"
+                />
+                <span>Sign and release</span>
+              </SubmitButton>
+            </div>
+          </form>
+        </SectionCard>
       )}
     </div>
   );

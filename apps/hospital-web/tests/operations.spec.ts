@@ -45,7 +45,7 @@ test("an administrator freezes writes, reads still work, and an incident is clos
     // (2) The freeze is a row, not a banner: a fresh request still reads it back.
     await page.goto("/operations");
     await expect(page.getByRole("heading", { name: "Writes are stopped" })).toBeVisible();
-    await expect(page.getByText(/e2e: suspected double charge/)).toBeVisible();
+    await expect(page.getByText(/e2e: suspected double charge/).first()).toBeVisible();
 
     // The write refusal itself is asserted at the database (facility_freeze_test.sql, 10 assertions,
     // including a real insert into a frozen facility). Here a booking slot may or may not exist, so the

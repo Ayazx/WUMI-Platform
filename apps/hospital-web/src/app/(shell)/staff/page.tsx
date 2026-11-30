@@ -1,4 +1,17 @@
+import {
+  CheckCircle2,
+  KeyRound,
+  Mail,
+  ShieldCheck,
+  UserCheck,
+  UserPlus,
+  Users,
+} from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -60,6 +73,9 @@ function parseArray<T>(data: unknown): T[] {
   return data.filter((item): item is T => item !== null && typeof item === "object");
 }
 
+const INPUT_CLASS =
+  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink focus:outline-none";
+
 export default async function StaffPage({
   searchParams,
 }: {
@@ -99,137 +115,180 @@ export default async function StaffPage({
   const invites = parseArray<StaffInviteRow>(invitesData);
   const users = parseArray<AdminUserRow>(usersData);
 
+  const activeStaffCount = users.filter((u) => u.status !== "pending" && u.status !== "suspended").length;
+  const pendingApprovalCount = users.filter((u) => u.status === "pending").length;
+  const activeInvitesCount = invites.filter((inv) => {
+    const s = (inv.status ?? "pending").toLowerCase();
+    return s === "pending" || s === "active" || s === "open";
+  }).length;
+
+  const kpis: StatItem[] = [
+    {
+      label: "Active staff",
+      value: activeStaffCount,
+      detail: `${users.length} total accounts in scope`,
+      tone: "accent",
+    },
+    {
+      label: "Pending approvals",
+      value: pendingApprovalCount,
+      detail: pendingApprovalCount > 0 ? "Awaiting role assignment" : "All requests reviewed",
+      tone: pendingApprovalCount > 0 ? "warn" : "default",
+    },
+    {
+      label: "Active invites",
+      value: activeInvitesCount,
+      detail: `${invites.length} issued for this facility`,
+      tone: "default",
+    },
+  ];
+
   return (
-    <div>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Staff &amp; invites</h1>
-        <p className="mt-1 max-w-prose text-sm text-ink-3">
-          {activeFacilityName
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Workforce & Access"
+        title="Staff & invites"
+        subtitle={
+          activeFacilityName
             ? `${activeFacilityName}. Join a facility with an invite code or manage staff memberships and roles.`
-            : "Join a facility using an invite code from your administrator."}
-        </p>
-      </header>
+            : "Join a facility using an invite code from your administrator."
+        }
+      />
 
-      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
-      {sp.ok === "joined" && (
-        <Banner>Invite accepted. Your facility membership is now active.</Banner>
-      )}
-      {sp.ok === "invited" && (
-        <Banner>
-          Staff invite created.
-          {sp.code ? (
-            <>
-              {" "}
-              Share invite code <code className="font-mono font-semibold text-ink">{sp.code}</code>{" "}
-              with the staff member.
-            </>
-          ) : null}
-        </Banner>
-      )}
-      {sp.ok === "approved" && (
-        <Banner>Staff member approved and role assigned.</Banner>
-      )}
+      <div>
+        {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+        {sp.ok === "joined" && (
+          <Banner>Invite accepted. Your facility membership is now active.</Banner>
+        )}
+        {sp.ok === "invited" && (
+          <Banner>
+            Staff invite created.
+            {sp.code ? (
+              <>
+                {" "}
+                Share invite code{" "}
+                <code className="rounded-[var(--radius-sm)] border border-line bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">
+                  {sp.code}
+                </code>{" "}
+                with the staff member.
+              </>
+            ) : null}
+          </Banner>
+        )}
+        {sp.ok === "approved" && (
+          <Banner>Staff member approved and role assigned.</Banner>
+        )}
+        {invitesError && <Banner tone="warn">{refusal(invitesError.message)}</Banner>}
+        {usersError && <Banner tone="warn">{refusal(usersError.message)}</Banner>}
+      </div>
 
-      {invitesError && <Banner tone="warn">{refusal(invitesError.message)}</Banner>}
-      {usersError && <Banner tone="warn">{refusal(usersError.message)}</Banner>}
+      {isAdmin && <StatGrid items={kpis} />}
 
-      <section
-        aria-labelledby="accept-invite-heading"
-        className="mb-8 rounded-[var(--radius-md)] border border-line bg-raised p-5"
-      >
-        <h2 id="accept-invite-heading" className="text-lg font-semibold text-ink">
-          Accept an invite
-        </h2>
-        <p className="mt-1 max-w-prose text-xs text-ink-3">
-          Received an invite code from a clinic, hospital, or lab administrator? Enter it below to
-          join that facility in one step.
-        </p>
-        <form action={acceptStaffInvite} className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="min-w-[220px] flex-1 text-sm">
-            <span className="mb-1 block text-ink-3">Invite code</span>
-            <input
-              name="inviteCode"
-              required
-              placeholder="e.g. WUMI-ABCD-1234"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 font-mono text-sm text-ink placeholder:text-ink-4"
-            />
-          </label>
-          <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
-            Join facility
-          </SubmitButton>
-        </form>
-      </section>
+      <div className={isAdmin ? "grid gap-6 lg:grid-cols-2" : ""}>
+        <SectionCard
+          title="Accept an invite"
+          titleId="accept-invite-heading"
+          description="Received an invite code from a clinic, hospital, or lab administrator? Enter it below to join that facility in one step."
+        >
+          <form action={acceptStaffInvite} className="flex flex-wrap items-end gap-3">
+            <label className="min-w-[220px] flex-1 text-sm">
+              <span className="mb-1.5 block text-xs font-medium text-ink-2">Invite code</span>
+              <input
+                name="inviteCode"
+                required
+                placeholder="e.g. WUMI-ABCD-1234"
+                className={`${INPUT_CLASS} font-mono`}
+              />
+            </label>
+            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              <span>Join facility</span>
+            </SubmitButton>
+          </form>
+        </SectionCard>
 
-      {isAdmin && (
-        <>
-          <section
-            aria-labelledby="create-invite-heading"
-            className="mb-8 rounded-[var(--radius-md)] border border-line bg-raised p-5"
+        {isAdmin && (
+          <SectionCard
+            title="Create staff invite"
+            titleId="create-invite-heading"
+            description={
+              activeFacilityName
+                ? `Generate a single-use invite code for ${activeFacilityName}. Optionally bind the invite to a specific email address.`
+                : "Select an active facility in the header switcher before creating a staff invite."
+            }
           >
-            <h2 id="create-invite-heading" className="text-lg font-semibold text-ink">
-              Create staff invite
-            </h2>
             {!activeFacilityId ? (
-              <p className="mt-2 text-sm text-ink-3">
+              <p className="text-sm text-ink-3">
                 Select an active facility in the header switcher before creating a staff invite.
               </p>
             ) : (
-              <>
-                <p className="mt-1 max-w-prose text-xs text-ink-3">
-                  Generate a single-use invite code for{" "}
-                  <span className="font-medium text-ink-2">{activeFacilityName}</span>. Optionally
-                  bind the invite to a specific email address.
-                </p>
-                <form action={createStaffInvite} className="mt-4 flex flex-wrap items-end gap-3">
-                  <label className="min-w-[180px] text-sm">
-                    <span className="mb-1 block text-ink-3">Role</span>
-                    <select
-                      name="role"
-                      defaultValue="doctor"
-                      className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink"
-                    >
-                      {INVITABLE_ROLES.map((item) => (
-                        <option key={item.value} value={item.value}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="min-w-[240px] flex-1 text-sm">
-                    <span className="mb-1 block text-ink-3">Invitee email (optional)</span>
-                    <input
-                      name="invitedEmail"
-                      type="email"
-                      placeholder="doctor@clinic.org"
-                      className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-4"
-                    />
-                  </label>
-                  <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
-                    Create invite
-                  </SubmitButton>
-                </form>
-              </>
+              <form action={createStaffInvite} className="flex flex-wrap items-end gap-3">
+                <label className="min-w-[170px] flex-1 text-sm">
+                  <span className="mb-1.5 block text-xs font-medium text-ink-2">Role</span>
+                  <select name="role" defaultValue="doctor" className={INPUT_CLASS}>
+                    {INVITABLE_ROLES.map((item) => (
+                      <option key={item.value} value={item.value}>
+                        {item.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label className="min-w-[210px] flex-1 text-sm">
+                  <span className="mb-1.5 block text-xs font-medium text-ink-2">
+                    Invitee email (optional)
+                  </span>
+                  <input
+                    name="invitedEmail"
+                    type="email"
+                    placeholder="doctor@clinic.org"
+                    className={INPUT_CLASS}
+                  />
+                </label>
+                <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                  <UserPlus className="h-4 w-4" aria-hidden="true" />
+                  <span>Create invite</span>
+                </SubmitButton>
+              </form>
             )}
-          </section>
+          </SectionCard>
+        )}
+      </div>
 
-          <section aria-labelledby="invites-table-heading" className="mb-8">
-            <h2 id="invites-table-heading" className="mb-3 text-lg font-semibold text-ink">
-              Active &amp; recent invites
-            </h2>
+      {isAdmin && (
+        <>
+          <SectionCard
+            title="Active & recent invites"
+            titleId="invites-table-heading"
+            description="Single-use facility invite codes issued for clinicians and operational staff."
+            noPadding
+          >
             {invites.length === 0 ? (
-              <p className="rounded-[var(--radius-md)] border border-line bg-raised p-4 text-sm text-ink-3">
-                No invites issued for this facility yet.
-              </p>
+              <EmptyState
+                icon={<Mail className="h-5 w-5" aria-hidden="true" />}
+                title="No invites issued yet"
+                description="Create a single-use invite code above to onboard doctors, nurses, lab staff, or pharmacists into this facility."
+              />
             ) : (
-              <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line bg-raised">
+              <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-sm">
+                  <caption className="sr-only">Active and recent staff invites</caption>
                   <thead>
-                    <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-3">
-                      <th className="px-4 py-3 font-medium">Code</th>
-                      <th className="px-4 py-3 font-medium">Role</th>
-                      <th className="px-4 py-3 font-medium">Email</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium">Expires</th>
+                    <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Code
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Role
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Email
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Status
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Expires
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -238,18 +297,21 @@ export default async function StaffPage({
                       const email = invite.invited_email ?? invite.email ?? null;
                       const status = invite.status ?? "pending";
                       return (
-                        <tr key={invite.id ?? `${code}-${index}`}>
-                          <td className="px-4 py-3 font-mono text-xs font-medium text-ink">
+                        <tr
+                          key={invite.id ?? `${code}-${index}`}
+                          className="transition-colors hover:bg-hover/60"
+                        >
+                          <td className="px-5 py-3 font-mono text-xs font-semibold text-ink">
                             {code}
                           </td>
-                          <td className="px-4 py-3 text-ink-2">
+                          <td className="px-5 py-3 capitalize text-ink-2">
                             {(invite.role ?? "—").replace(/_/g, " ")}
                           </td>
-                          <td className="px-4 py-3 text-ink-2">{email ?? "Any account"}</td>
-                          <td className="px-4 py-3">
+                          <td className="px-5 py-3 text-ink-2">{email ?? "Any account"}</td>
+                          <td className="px-5 py-3">
                             <StatusBadge status={status} />
                           </td>
-                          <td className="px-4 py-3 text-xs text-ink-3">
+                          <td className="px-5 py-3 font-mono text-xs tabular-nums text-ink-3">
                             {stamp(invite.expires_at)}
                           </td>
                         </tr>
@@ -259,26 +321,41 @@ export default async function StaffPage({
                 </table>
               </div>
             )}
-          </section>
+          </SectionCard>
 
-          <section aria-labelledby="staff-directory-heading">
-            <h2 id="staff-directory-heading" className="mb-3 text-lg font-semibold text-ink">
-              Facility staff directory
-            </h2>
+          <SectionCard
+            title="Facility staff directory"
+            titleId="staff-directory-heading"
+            description="Review active members, inspect permission overrides, and approve pending access requests."
+            noPadding
+          >
             {users.length === 0 ? (
-              <p className="rounded-[var(--radius-md)] border border-line bg-raised p-4 text-sm text-ink-3">
-                No staff accounts are currently visible under your administrative scope.
-              </p>
+              <EmptyState
+                icon={<Users className="h-5 w-5" aria-hidden="true" />}
+                title="No staff accounts in scope"
+                description="No staff accounts are currently visible under your administrative scope."
+              />
             ) : (
-              <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line bg-raised">
+              <div className="overflow-x-auto">
                 <table className="w-full border-collapse text-left text-sm">
+                  <caption className="sr-only">Facility staff directory</caption>
                   <thead>
-                    <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-3">
-                      <th className="px-4 py-3 font-medium">Staff member</th>
-                      <th className="px-4 py-3 font-medium">Role</th>
-                      <th className="px-4 py-3 font-medium">Status</th>
-                      <th className="px-4 py-3 font-medium">Overrides</th>
-                      <th className="px-4 py-3 font-medium">Action</th>
+                    <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Staff member
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Role
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Status
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Overrides
+                      </th>
+                      <th scope="col" className="px-5 py-3 font-medium">
+                        Action
+                      </th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
@@ -291,11 +368,14 @@ export default async function StaffPage({
                           : "doctor";
 
                       return (
-                        <tr key={user.id} className="align-top">
-                          <td className="px-4 py-3">
+                        <tr
+                          key={user.id}
+                          className="align-top transition-colors hover:bg-hover/60"
+                        >
+                          <td className="px-5 py-3.5">
                             <div className="font-medium text-ink">{user.email}</div>
                             {user.display_name && (
-                              <div className="text-xs text-ink-3">{user.display_name}</div>
+                              <div className="mt-0.5 text-xs text-ink-3">{user.display_name}</div>
                             )}
                             {user.role_request_reason && (
                               <div className="mt-1 text-xs text-ink-3">
@@ -303,26 +383,32 @@ export default async function StaffPage({
                               </div>
                             )}
                           </td>
-                          <td className="px-4 py-3 text-ink-2">
+                          <td className="px-5 py-3.5 capitalize text-ink-2">
                             {(user.role ?? user.requested_role ?? "unassigned").replace(/_/g, " ")}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-5 py-3.5">
                             <StatusBadge status={user.status} />
                           </td>
-                          <td className="px-4 py-3 text-xs text-ink-3">
+                          <td className="px-5 py-3.5 text-xs text-ink-3">
                             {overrides.length === 0 ? (
-                              "—"
+                              <span className="text-ink-4">—</span>
                             ) : (
                               <ul className="space-y-1">
                                 {overrides.map((ov, i) => (
-                                  <li key={`${ov.permission}-${i}`} className="font-mono">
-                                    {ov.effect}: {ov.permission}
+                                  <li
+                                    key={`${ov.permission}-${i}`}
+                                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] text-ink-2"
+                                  >
+                                    <ShieldCheck className="h-3 w-3 text-accent-ink" aria-hidden="true" />
+                                    <span>
+                                      {ov.effect}: {ov.permission}
+                                    </span>
                                   </li>
                                 ))}
                               </ul>
                             )}
                           </td>
-                          <td className="px-4 py-3">
+                          <td className="px-5 py-3.5">
                             {user.status === "pending" ? (
                               <form
                                 action={approveStaffMember}
@@ -333,7 +419,7 @@ export default async function StaffPage({
                                   name="role"
                                   aria-label={`Assign role for ${user.email}`}
                                   defaultValue={defaultApproveRole}
-                                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-1 text-xs text-ink"
+                                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent-ink focus:outline-none"
                                 >
                                   {INVITABLE_ROLES.map((item) => (
                                     <option key={item.value} value={item.value}>
@@ -341,12 +427,16 @@ export default async function StaffPage({
                                     </option>
                                   ))}
                                 </select>
-                                <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-medium text-ink hover:bg-accent-hover">
-                                  Approve
+                                <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
+                                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>Approve</span>
                                 </SubmitButton>
                               </form>
                             ) : (
-                              <span className="text-xs text-ink-4">—</span>
+                              <span className="inline-flex items-center gap-1 text-xs text-ink-3">
+                                <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                                <span>Active</span>
+                              </span>
                             )}
                           </td>
                         </tr>
@@ -356,7 +446,7 @@ export default async function StaffPage({
                 </table>
               </div>
             )}
-          </section>
+          </SectionCard>
         </>
       )}
     </div>

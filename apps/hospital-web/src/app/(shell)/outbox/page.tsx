@@ -1,5 +1,10 @@
 import { revalidatePath } from "next/cache";
+import { CloudOff, RefreshCw } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -33,58 +38,121 @@ export default async function OutboxPage() {
   const { data, error } = await supabase.rpc("api_get_outbox_status");
   const rows = (data ?? []) as OutboxRow[];
   const failed = rows.filter((row) => row.status === "failed").length;
+  const pending = rows.filter((row) => row.status !== "failed" && row.status !== "applied").length;
+
+  const kpis: StatItem[] = [
+    {
+      label: "Queued writes",
+      value: rows.length,
+      detail: "Recorded for this account",
+      tone: "default",
+    },
+    {
+      label: "Pending sync",
+      value: pending,
+      detail: pending > 0 ? "Awaiting background sync" : "All caught up",
+      tone: pending > 0 ? "accent" : "default",
+    },
+    {
+      label: "Failed writes",
+      value: failed,
+      detail: failed > 0 ? "Requires manual review" : "No failures recorded",
+      tone: failed > 0 ? "danger" : "default",
+    },
+  ];
 
   return (
-    <div>
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Sync & Resilience"
+        title="Offline queue"
+        subtitle="Writes this account queued while offline, newest first. The read returns your rows only — no payload and no patient identifier."
+        actions={
+          <form action={refreshQueue}>
+            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-sm font-semibold text-ink-2 hover:bg-hover">
+              <RefreshCw className="h-4 w-4" aria-hidden="true" />
+              <span>Refresh status</span>
+            </SubmitButton>
+          </form>
+        }
+      />
 
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold">Offline queue</h1>
-        <p className="mt-1 max-w-prose text-sm text-ink-3">
-          Writes this account queued while offline, newest first. The read returns your rows only —
-          no payload and no patient identifier.
-        </p>
-      </header>
+      <div>
+        {error && <Banner tone="warn">{refusal(error.message)}</Banner>}
+        {!error && failed > 0 && (
+          <Banner tone="warn">
+            {failed} queued {failed === 1 ? "write" : "writes"} failed. The row is kept so a person
+            can decide what to do; this desk cannot replay it.
+          </Banner>
+        )}
+      </div>
 
-      {error && <Banner tone="warn">{refusal(error.message)}</Banner>}
-      {!error && failed > 0 && (
-        <Banner tone="warn">
-          {failed} queued {failed === 1 ? "write" : "writes"} failed. The row is kept so a person can
-          decide what to do; this desk cannot replay it.
-        </Banner>
-      )}
+      {!error && <StatGrid items={kpis} />}
 
-      <form action={refreshQueue} className="mb-5">
-        <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-sm text-ink-2 hover:bg-raised">
-          Refresh status
-        </SubmitButton>
-      </form>
-
-      {error ? null : rows.length === 0 ? (
-        <p className="text-sm text-ink-3">Nothing queued for this account.</p>
-      ) : (
-        <table className="w-full border-collapse text-sm">
-          <caption className="sr-only">Queued writes for this account</caption>
-          <thead>
-            <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-3">
-              <th scope="col" className="py-2 pe-4">Queued</th>
-              <th scope="col" className="py-2 pe-4">Operation</th>
-              <th scope="col" className="py-2 pe-4">Status</th>
-              <th scope="col" className="py-2 pe-4 text-right">Attempts</th>
-              <th scope="col" className="py-2 text-right">Entry</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row) => (
-              <tr key={row.id} className="border-b border-line align-top">
-                <td className="py-3 pe-4 font-mono text-xs text-ink-2">{stamp(row.created_at)}</td>
-                <td className="py-3 pe-4 font-mono text-xs text-ink">{row.operation}</td>
-                <td className="py-3 pe-4"><StatusBadge status={row.status} /></td>
-                <td className="py-3 pe-4 text-right text-ink-2">{row.attempt_count}</td>
-                <td className="py-3 text-right font-mono text-xs text-ink-3">#{row.id}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {!error && (
+        <SectionCard
+          title="Sync outbox status"
+          titleId="outbox-queue-heading"
+          description="A row here is a recorded offline write, not proof it was applied — that verdict belongs to the target RPC."
+          noPadding
+        >
+          {rows.length === 0 ? (
+            <EmptyState
+              icon={<CloudOff className="h-5 w-5" aria-hidden="true" />}
+              title="Nothing queued for this account"
+              description="Offline writes recorded by your workstation appear here until they are synced or reviewed."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-left text-sm">
+                <caption className="sr-only">Queued writes for this account</caption>
+                <thead>
+                  <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      Queued
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      Operation
+                    </th>
+                    <th scope="col" className="px-5 py-3 font-medium">
+                      Status
+                    </th>
+                    <th scope="col" className="px-5 py-3 text-right font-medium">
+                      Attempts
+                    </th>
+                    <th scope="col" className="px-5 py-3 text-right font-medium">
+                      Entry
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {rows.map((row) => (
+                    <tr
+                      key={row.id}
+                      className="align-top transition-colors hover:bg-hover/60"
+                    >
+                      <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-ink-2">
+                        {stamp(row.created_at)}
+                      </td>
+                      <td className="px-5 py-3.5 font-mono text-xs font-medium text-ink">
+                        {row.operation}
+                      </td>
+                      <td className="px-5 py-3.5">
+                        <StatusBadge status={row.status} />
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-mono text-xs tabular-nums text-ink-2">
+                        {row.attempt_count}
+                      </td>
+                      <td className="px-5 py-3.5 text-right font-mono text-xs tabular-nums text-ink-3">
+                        #{row.id}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SectionCard>
       )}
     </div>
   );

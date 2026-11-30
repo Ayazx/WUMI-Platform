@@ -1,7 +1,12 @@
 import Link from "next/link";
+import { CalendarPlus, Clock } from "lucide-react";
 import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -82,24 +87,24 @@ export default async function QueuePage({
 
   const waiting = appointments.filter((a) => a.status === "arrived").length;
   const booked = appointments.filter((a) => a.status === "booked").length;
+  const completed = appointments.filter((a) => a.status === "fulfilled").length;
 
   return (
     <div>
-
-      <div className="mb-6 flex items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold">Front desk queue</h1>
-          <p className="mt-1 text-sm text-ink-3">
-            {facility?.name ?? "No facility"} · {facility?.timezone ?? "—"}
-          </p>
-        </div>
-        <Link
-          href="/schedule"
-          className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
-        >
-          Book a visit →
-        </Link>
-      </div>
+      <PageHeader
+        kicker="Front desk"
+        title="Front desk queue"
+        subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"}`}
+        actions={
+          <Link
+            href="/schedule"
+            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+          >
+            <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Book a visit →</span>
+          </Link>
+        }
+      />
 
       {sp.ok && <Banner>{sp.ok === "booked" ? "Appointment booked." : "Updated."}</Banner>}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
@@ -109,105 +114,139 @@ export default async function QueuePage({
         </Banner>
       )}
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-3">
-        {[
-          ["in the waiting room", waiting],
-          ["still expected", booked],
-          ["on the board", appointments.length],
-        ].map(([label, value]) => (
-          <div key={String(label)} className="rounded-[var(--radius-md)] border border-line bg-raised p-5">
-            <p className="text-3xl font-semibold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">{label}</p>
-          </div>
-        ))}
-      </section>
+      <StatGrid
+        items={[
+          {
+            label: "Waiting room",
+            value: waiting,
+            detail: "in the waiting room",
+            tone: waiting > 0 ? "warn" : "default",
+          },
+          {
+            label: "Expected",
+            value: booked,
+            detail: "still expected",
+            tone: booked > 0 ? "accent" : "default",
+          },
+          {
+            label: "Completed",
+            value: completed,
+            detail: "visits seen today",
+          },
+          {
+            label: "Total today",
+            value: appointments.length,
+            detail: "on the board",
+          },
+        ]}
+      />
 
-      <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-            <tr>
-              {["Local", "Patient", "Provider", "Status", "Visit", "Actions"].map((h) => (
-                <th key={h} className="px-3 py-2 font-medium">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {appointments.map((a) => {
-              const open = a.status === "booked";
-              const arrived = a.status === "arrived";
-              return (
-                <tr key={a.id} className="border-t border-line align-top">
-                  <td className="px-3 py-2 tabular-nums text-ink-2">
-                    {localTime(a.start_time_local ?? a.start_time)}
-                  </td>
-                  <td className="px-3 py-2">
-                    <Link
-                      href={`/patients/${a.patient_id}`}
-                      className="text-accent-ink underline-offset-2 hover:underline"
-                    >
-                      {labelFor(a.id)}
-                    </Link>
-                    {a.is_overbook && (
-                      <span className="ms-2 rounded border border-warn/40 bg-warn-surface px-1.5 py-0.5 text-[10px] uppercase text-warn">
-                        overbook
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2 text-ink-2">{who(a.practitioner_id)}</td>
-                  <td className="px-3 py-2">
-                    <StatusBadge status={a.status} />
-                  </td>
-                  <td className="px-3 py-2 text-ink-3">{a.description ?? "—"}</td>
-                  <td className="px-3 py-2">
-                    <div className="flex flex-wrap gap-2">
-                      {open && (
-                        <>
-                          <form action={arriveAppointment}>
-                            <input type="hidden" name="appointmentId" value={a.id} />
-                            <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-medium text-ink hover:bg-accent-hover">
-                              Arrive
-                            </SubmitButton>
-                          </form>
-                          <form action={markNoShow}>
-                            <input type="hidden" name="appointmentId" value={a.id} />
-                            <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-raised">
-                              No-show
-                            </SubmitButton>
-                          </form>
-                        </>
-                      )}
-                      {(open || arrived) && (
-                        <form action={cancelAppointment}>
-                          <input type="hidden" name="appointmentId" value={a.id} />
-                          <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs text-ink-3 hover:bg-raised hover:text-ink">
-                            Cancel
-                          </SubmitButton>
-                        </form>
-                      )}
-                      {(arrived || a.status === "fulfilled") && (
-                        <form action={billAppointment}>
-                          <input type="hidden" name="appointmentId" value={a.id} />
-                          <input type="hidden" name="patientId" value={a.patient_id} />
-                          <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs text-ink-2 hover:bg-raised">
-                            Bill
-                          </SubmitButton>
-                        </form>
-                      )}
-                    </div>
-                  </td>
+      <SectionCard
+        title="Today's board"
+        description="Check in arrivals, mark no-shows, cancel appointments, or open billing."
+        noPadding
+      >
+        {appointments.length === 0 ? (
+          <EmptyState
+            icon={<Clock className="h-5 w-5" aria-hidden="true" />}
+            title="Nothing scheduled for this day yet."
+            description="Book a visit to add the first patient to today's board."
+            actionHref="/schedule"
+            actionLabel="Book a visit"
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                <tr>
+                  {["Local", "Patient", "Provider", "Status", "Visit", "Actions"].map((h) => (
+                    <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                      {h}
+                    </th>
+                  ))}
                 </tr>
-              );
-            })}
-            {appointments.length === 0 && (
-              <tr className="border-t border-line">
-                <td colSpan={6} className="px-3 py-6 text-sm text-ink-4">
-                  Nothing scheduled for this day yet. Book a visit to add the first patient.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {appointments.map((a) => {
+                  const open = a.status === "booked";
+                  const arrived = a.status === "arrived";
+                  return (
+                    <tr
+                      key={a.id}
+                      className="align-top transition-colors hover:bg-hover/50"
+                    >
+                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-2">
+                        {localTime(a.start_time_local ?? a.start_time)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/patients/${a.patient_id}`}
+                            className="font-medium text-accent-ink underline-offset-2 hover:underline"
+                          >
+                            {labelFor(a.id)}
+                          </Link>
+                          {a.is_overbook && (
+                            <span className="rounded-[var(--radius-sm)] border border-warn/35 bg-warn-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                              overbook
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                        {who(a.practitioner_id)}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <StatusBadge status={a.status} />
+                      </td>
+                      <td className="max-w-xs truncate px-4 py-3 text-ink-3">
+                        {a.description ?? "—"}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {open && (
+                            <>
+                              <form action={arriveAppointment}>
+                                <input type="hidden" name="appointmentId" value={a.id} />
+                                <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
+                                  Arrive
+                                </SubmitButton>
+                              </form>
+                              <form action={markNoShow}>
+                                <input type="hidden" name="appointmentId" value={a.id} />
+                                <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
+                                  No-show
+                                </SubmitButton>
+                              </form>
+                            </>
+                          )}
+                          {(open || arrived) && (
+                            <form action={cancelAppointment}>
+                              <input type="hidden" name="appointmentId" value={a.id} />
+                              <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
+                                Cancel
+                              </SubmitButton>
+                            </form>
+                          )}
+                          {(arrived || a.status === "fulfilled") && (
+                            <form action={billAppointment}>
+                              <input type="hidden" name="appointmentId" value={a.id} />
+                              <input type="hidden" name="patientId" value={a.patient_id} />
+                              <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
+                                Bill
+                              </SubmitButton>
+                            </form>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 }

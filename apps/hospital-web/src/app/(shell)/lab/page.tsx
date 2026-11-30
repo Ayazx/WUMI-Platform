@@ -1,8 +1,15 @@
 import Link from "next/link";
+import { CheckCircle2, FileText, FlaskConical } from "lucide-react";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { InboxRefresh } from "@/components/inbox-refresh";
-import { refusal } from "@/lib/errors";
+import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { refusal } from "@/lib/errors";
 import { acceptOrder } from "./actions";
 
 export const instant = false;
@@ -18,6 +25,17 @@ type Order = {
   patient_app_id: string;
 };
 
+function priorityBadgeClass(priority: string): string {
+  const normalized = priority.toLowerCase();
+  if (normalized === "stat" || normalized === "urgent") {
+    return "border-danger/40 bg-danger-surface text-danger";
+  }
+  if (normalized === "asap") {
+    return "border-warn/40 bg-warn-surface text-warn";
+  }
+  return "border-line-strong bg-raised text-ink-3";
+}
+
 export default async function LabPage({
   searchParams,
 }: {
@@ -30,79 +48,164 @@ export default async function LabPage({
     supabase.rpc("inbox_poll_interval_seconds"),
   ]);
 
+  const pollInterval = Number(pollSeconds ?? 30);
   const orders = (data ?? []) as Order[];
   const waiting = orders.filter((o) => !o.accepted).length;
+  const inProgress = orders.filter((o) => o.accepted).length;
+  const urgentCount = orders.filter((o) => {
+    const p = o.priority.toLowerCase();
+    return p === "stat" || p === "urgent" || p === "asap";
+  }).length;
+
+  const stats: StatItem[] = [
+    {
+      label: "Unclaimed orders",
+      value: waiting,
+      detail: "Waiting to be accepted",
+      tone: waiting > 0 ? "warn" : "default",
+    },
+    {
+      label: "In progress",
+      value: inProgress,
+      detail: "Claimed for result entry",
+      tone: inProgress > 0 ? "accent" : "default",
+    },
+    {
+      label: "Priority / stat",
+      value: urgentCount,
+      detail: "Urgent or ASAP requests",
+      tone: urgentCount > 0 ? "danger" : "default",
+    },
+    {
+      label: "Total in inbox",
+      value: orders.length,
+      detail: "Active routed orders",
+      tone: "default",
+    },
+  ];
 
   return (
     <div>
-      <InboxRefresh intervalSeconds={Number(pollSeconds ?? 30)} />
-      <h1 className="mb-1 text-2xl font-semibold">Lab inbox</h1>
-      <p className="mb-6 text-sm text-ink-3">
-        {waiting} waiting to be claimed · {orders.length} in the inbox
-      </p>
+      <InboxRefresh intervalSeconds={pollInterval} />
+
+      <PageHeader
+        kicker="Diagnostics · Lab Workbench"
+        title="Lab inbox"
+        subtitle={`${waiting} waiting to be claimed · ${orders.length} in the inbox`}
+        actions={
+          <span className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-1.5 font-mono text-[11px] text-ink-3">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-tide"
+            />
+            <span>Live · {pollInterval}s</span>
+          </span>
+        }
+      />
+
+      <StatGrid items={stats} />
 
       {(sp.ok || sp.err || error) && (
-        <p
-          role="status"
-          className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
-        >
-          {sp.err ? refusal(sp.err) : error ? refusal(error.message) : (sp.ok === "released" ? "Report released." : "Order claimed.")}
-        </p>
+        <Banner tone={sp.err || error ? "danger" : "success"}>
+          {sp.err
+            ? refusal(sp.err)
+            : error
+              ? refusal(error.message)
+              : sp.ok === "released"
+                ? "Report released."
+                : "Order claimed."}
+        </Banner>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-            <tr>
-              {["Patient", "Test", "Priority", "Status", ""].map((h) => (
-                <th key={h} className="px-3 py-2 font-medium">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {orders.map((o) => (
-              <tr key={o.id} className="border-t border-line">
-                <td className="px-3 py-2 font-mono text-xs text-ink-2">{o.patient_app_id}</td>
-                <td className="px-3 py-2 text-ink-2">
-                  {o.code_display}
-                  <span className="ml-2 text-xs text-ink-4">{o.code_code}</span>
-                </td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-warn">
-                  {o.priority}
-                </td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-ink-3">
-                  {o.accepted ? "claimed" : o.status}
-                </td>
-                <td className="px-3 py-2">
-                  {o.accepted && (
-                    <Link
-                      href={`/lab/${o.id}`}
-                      className="rounded-lg border border-line bg-raised px-3 py-1.5 text-xs font-semibold"
-                    >
-                      Enter results
-                    </Link>
-                  )}
-                  {!o.accepted && (
-                    <form action={acceptOrder}>
-                      <input type="hidden" name="orderId" value={o.id} />
-                      <SubmitButton className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold">
-                        Accept
-                      </SubmitButton>
-                    </form>
-                  )}
-                </td>
-              </tr>
-            ))}
-            {orders.length === 0 && (
-              <tr className="border-t border-line">
-                <td colSpan={5} className="px-3 py-6 text-sm text-ink-4">
-                  No orders routed to this lab.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      <SectionCard
+        title="Routed diagnostic orders"
+        titleId="lab-orders-heading"
+        description="Accept an order to unlock result entry, enter analyte values, and sign with your password to release."
+        noPadding
+      >
+        {orders.length === 0 ? (
+          <EmptyState
+            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
+            title="No orders routed to this lab"
+            description="Diagnostic orders sent by ordering clinicians will appear here automatically."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Patient</th>
+                  <th className="px-4 py-3 font-semibold">Test &amp; LOINC</th>
+                  <th className="px-4 py-3 font-semibold">Priority</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 text-right font-semibold">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {orders.map((o) => (
+                  <tr
+                    key={o.id}
+                    className="transition-colors hover:bg-hover/60"
+                  >
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
+                      {o.patient_app_id}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <FlaskConical
+                          className="h-3.5 w-3.5 shrink-0 text-ink-4"
+                          aria-hidden="true"
+                        />
+                        <span className="font-medium text-ink">
+                          {o.code_display}
+                        </span>
+                        <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
+                          {o.code_code}
+                        </span>
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <span
+                        className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${priorityBadgeClass(o.priority)}`}
+                      >
+                        {o.priority}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={o.accepted ? "claimed" : o.status} />
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {o.accepted ? (
+                        <Link
+                          href={`/lab/${o.id}`}
+                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent-ink/50 hover:bg-hover"
+                        >
+                          <FileText
+                            className="h-3.5 w-3.5 text-accent-ink"
+                            aria-hidden="true"
+                          />
+                          <span>Enter results</span>
+                        </Link>
+                      ) : (
+                        <form action={acceptOrder} className="inline-block">
+                          <input type="hidden" name="orderId" value={o.id} />
+                          <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
+                            <CheckCircle2
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Accept</span>
+                          </SubmitButton>
+                        </form>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 }

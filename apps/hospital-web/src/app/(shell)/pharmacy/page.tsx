@@ -1,7 +1,14 @@
 import { Fragment } from "react";
+import { CheckCircle2, Lock, Pill, ShieldAlert } from "lucide-react";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { InboxRefresh } from "@/components/inbox-refresh";
+import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { acceptPrescription, dispensePrescription } from "./actions";
 import { DispenseForm } from "./dispense-form";
@@ -54,6 +61,16 @@ type SafetyState = {
   digest: string | null;
 };
 
+function priorityBadgeClass(priority: string): string {
+  const normalized = priority.toLowerCase();
+  if (normalized === "stat" || normalized === "urgent") {
+    return "border-danger/40 bg-danger-surface text-danger";
+  }
+  if (normalized === "asap") {
+    return "border-warn/40 bg-warn-surface text-warn";
+  }
+  return "border-line-strong bg-raised text-ink-3";
+}
 
 export default async function PharmacyPage({
   searchParams,
@@ -62,20 +79,21 @@ export default async function PharmacyPage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
-  const [{ data, error }, { data: mine }, { data: pollSeconds }] = await Promise.all([
-    supabase.rpc("api_get_pharmacy_inbox", {}),
-    // The inbox withholds the drug name until a script is claimed (D6-28/D6-39), and a pharmacist
-    // must not dispense blind — so claimed rows get their name from the my-work list, which is
-    // exactly the surface that may show it.
-    supabase.rpc("api_get_pharmacy_prescriptions", {}),
-    supabase.rpc("inbox_poll_interval_seconds"),
-  ]);
+  const [{ data, error }, { data: mine }, { data: pollSeconds }] =
+    await Promise.all([
+      supabase.rpc("api_get_pharmacy_inbox", {}),
+      // The inbox withholds the drug name until a script is claimed (D6-28/D6-39), and a pharmacist
+      // must not dispense blind — so claimed rows get their name from the my-work list, which is
+      // exactly the surface that may show it.
+      supabase.rpc("api_get_pharmacy_prescriptions", {}),
+      supabase.rpc("inbox_poll_interval_seconds"),
+    ]);
 
+  const pollInterval = Number(pollSeconds ?? 30);
   const names = new Map(
-    ((mine ?? []) as { id: string; medication_code_display: string | null }[]).map((m) => [
-      m.id,
-      m.medication_code_display,
-    ]),
+    (
+      (mine ?? []) as { id: string; medication_code_display: string | null }[]
+    ).map((m) => [m.id, m.medication_code_display]),
   );
   const rows = (data ?? []) as Row[];
   const waiting = rows.filter((r) => !r.accepted).length;
@@ -109,166 +127,346 @@ export default async function PharmacyPage({
       }),
   );
 
+  let readyCount = 0;
+  let blockedCount = 0;
+  for (const r of rows) {
+    if (!r.accepted || r.status !== "active") continue;
+    const check = safety.get(r.id);
+    if (typeof check === "string") {
+      blockedCount += 1;
+    } else if (check && check.contraindicated.length > 0) {
+      blockedCount += 1;
+    } else {
+      readyCount += 1;
+    }
+  }
+
+  const stats: StatItem[] = [
+    {
+      label: "Waiting (unclaimed)",
+      value: waiting,
+      detail: "Medication masked until claimed",
+      tone: waiting > 0 ? "warn" : "default",
+    },
+    {
+      label: "Claimed & ready",
+      value: readyCount,
+      detail: "Ready for safety-checked dispense",
+      tone: readyCount > 0 ? "accent" : "default",
+    },
+    {
+      label: "Safety holds",
+      value: blockedCount,
+      detail: "Contraindicated or check failed",
+      tone: blockedCount > 0 ? "danger" : "default",
+    },
+    {
+      label: "Total in inbox",
+      value: rows.length,
+      detail: "Active routed prescriptions",
+      tone: "default",
+    },
+  ];
+
   return (
     <div>
-      <InboxRefresh intervalSeconds={Number(pollSeconds ?? 30)} />
-      <h1 className="mb-1 text-2xl font-semibold">Pharmacy inbox</h1>
-      <p className="mb-6 text-sm text-ink-3">
-        {waiting} waiting to be claimed · {rows.length} in the inbox
-      </p>
+      <InboxRefresh intervalSeconds={pollInterval} />
+
+      <PageHeader
+        kicker="Dispensary · Clinical Pharmacy"
+        title="Pharmacy inbox"
+        subtitle={`${waiting} waiting to be claimed · ${rows.length} in the inbox`}
+        actions={
+          <span className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-1.5 font-mono text-[11px] text-ink-3">
+            <span
+              aria-hidden="true"
+              className="h-1.5 w-1.5 rounded-full bg-tide"
+            />
+            <span>Live · {pollInterval}s</span>
+          </span>
+        }
+      />
+
+      <StatGrid items={stats} />
 
       {(sp.ok || sp.err || error) && (
-        <p
-          role="status"
-          className="mb-6 rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink-2"
-        >
-          {sp.err ? refusal(sp.err) : error ? refusal(error.message) : (sp.ok === "accepted" ? "Prescription claimed." : "Dispensed.")}
-        </p>
+        <Banner tone={sp.err || error ? "danger" : "success"}>
+          {sp.err
+            ? refusal(sp.err)
+            : error
+              ? refusal(error.message)
+              : sp.ok === "accepted"
+                ? "Prescription claimed."
+                : "Dispensed."}
+        </Banner>
       )}
 
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-            <tr>
-              {["Patient", "Category", "Priority", "Status", ""].map((h) => (
-                <th key={h} className="px-3 py-2 font-medium">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => {
-              const check = safety.get(r.id);
-              const safetyState = typeof check === "object" && check !== null ? check : null;
-              const findings = safetyState?.major ?? [];
-              const contraindicated = safetyState?.contraindicated ?? [];
-              const checkFailed = typeof check === "string" ? check : null;
-              const formId = `dispense-${r.id}`;
-              return (
-              <Fragment key={r.id}>
-              <tr className="border-t border-line">
-                <td className="px-3 py-2 font-mono text-xs text-ink-2">{r.patient_app_id}</td>
-                <td className="px-3 py-2 text-ink-2">
-                  {r.accepted ? (names.get(r.id) ?? r.pharmacy_display_category ?? "—") : "—"}
-                  <span className="ml-2 text-xs text-ink-4">
-                    {r.pharmacy_display_category ?? ""}
-                  </span>
-                </td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-warn">
-                  {r.priority}
-                </td>
-                <td className="px-3 py-2 text-xs uppercase tracking-wide text-ink-3">
-                  {r.accepted ? "claimed" : r.status}
-                </td>
-                <td className="px-3 py-2">
-                  <div className="flex gap-2">
-                    {!r.accepted && (
-                      <form action={acceptPrescription}>
-                        <input type="hidden" name="requestId" value={r.id} />
-                        <SubmitButton className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold">
-                          Accept
-                        </SubmitButton>
-                      </form>
-                    )}
-                    {r.accepted && r.status === "active" && contraindicated.length === 0 && !checkFailed && (
-                      <DispenseForm
-                        formId={formId}
-                        requestId={r.id}
-                        expectedResultDigest={safetyState?.digest ?? null}
-                        action={dispensePrescription}
-                      />
-                    )}
-                    {r.accepted && r.status === "active" && contraindicated.length > 0 && (
-                      <span className="rounded-lg border border-danger/40 bg-danger-surface/30 px-2.5 py-1 text-xs font-semibold text-danger">
-                        Blocked — contact prescriber
-                      </span>
-                    )}
-                  </div>
-                </td>
-              </tr>
-              {checkFailed && (
-                <tr className="border-t border-line bg-danger-surface/20">
-                  <td colSpan={5} className="px-3 py-2 text-xs text-danger">
-                    The safety check could not run ({refusal(checkFailed)}). Dispensing stays
-                    blocked until it does — the server refuses too.
-                  </td>
+      <SectionCard
+        title="Prescription queue"
+        titleId="pharmacy-queue-heading"
+        description="Medication names remain masked until claimed. Claimed prescriptions undergo an automated clinical safety check before dispensing."
+        noPadding
+      >
+        {rows.length === 0 ? (
+          <EmptyState
+            icon={<Pill className="h-5 w-5" aria-hidden="true" />}
+            title="No prescriptions routed to this pharmacy"
+            description="Active prescriptions routed to this dispensary will appear here automatically."
+          />
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Patient</th>
+                  <th className="px-4 py-3 font-semibold">
+                    Medication &amp; category
+                  </th>
+                  <th className="px-4 py-3 font-semibold">Priority</th>
+                  <th className="px-4 py-3 font-semibold">Status</th>
+                  <th className="px-4 py-3 font-semibold">Action</th>
                 </tr>
-              )}
-              {contraindicated.length > 0 && (
-                <tr className="border-t border-line bg-danger-surface/25">
-                  <td colSpan={5} className="px-3 py-3">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-danger">
-                      Clinical hazard — contraindicated ({contraindicated.length}). Dispensing is
-                      blocked; contact the prescriber to change or cancel this prescription.
-                    </p>
-                    <ul className="grid gap-2">
-                      {contraindicated.map((f) => (
-                        <li key={f.finding_id} className="rounded-lg border border-danger/40 bg-surface p-3">
-                          <p className="text-sm font-semibold text-danger">
-                            {f.b ? `${f.a} + ${f.b}` : f.a}
-                            <span className="ml-2 text-xs uppercase tracking-wide">
-                              {f.tier} · {f.kind}
+              </thead>
+              <tbody className="divide-y divide-line">
+                {rows.map((r) => {
+                  const check = safety.get(r.id);
+                  const safetyState =
+                    typeof check === "object" && check !== null ? check : null;
+                  const findings = safetyState?.major ?? [];
+                  const contraindicated = safetyState?.contraindicated ?? [];
+                  const checkFailed = typeof check === "string" ? check : null;
+                  const formId = `dispense-${r.id}`;
+                  return (
+                    <Fragment key={r.id}>
+                      <tr className="transition-colors hover:bg-hover/60">
+                        <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
+                          {r.patient_app_id}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {r.accepted ? (
+                              <Pill
+                                className="h-3.5 w-3.5 shrink-0 text-accent-ink"
+                                aria-hidden="true"
+                              />
+                            ) : (
+                              <Lock
+                                className="h-3.5 w-3.5 shrink-0 text-ink-4"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span
+                              className={
+                                r.accepted
+                                  ? "font-medium text-ink"
+                                  : "text-ink-3"
+                              }
+                            >
+                              {r.accepted
+                                ? (names.get(r.id) ??
+                                  r.pharmacy_display_category ??
+                                  "—")
+                                : "—"}
                             </span>
-                          </p>
-                          {f.reason && <p className="mt-1 text-xs text-ink-2">{f.reason}</p>}
-                          {f.action && <p className="mt-1 text-xs text-ink-3">{f.action}</p>}
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              )}
-              {findings.length > 0 && contraindicated.length === 0 && (
-                <tr className="border-t border-line bg-warn-surface/20">
-                  <td colSpan={5} className="px-3 py-3">
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-warn">
-                      Safety check — {findings.length} interaction
-                      {findings.length === 1 ? "" : "s"} must be acknowledged before dispensing
-                    </p>
-                    <ul className="grid gap-3">
-                      {findings.map((f) => (
-                        <li key={f.finding_id} className="rounded-lg border border-warn/30 bg-surface p-3">
-                          <p className="text-sm font-semibold text-ink">
-                            {f.b ? `${f.a} + ${f.b}` : f.a}
-                            <span className="ml-2 text-xs uppercase tracking-wide text-warn">
-                              {f.tier} · {f.kind}
-                            </span>
-                          </p>
-                          {f.reason && <p className="mt-1 text-xs text-ink-2">{f.reason}</p>}
-                          {f.action && <p className="mt-1 text-xs text-ink-3">{f.action}</p>}
-                          <select
-                            form={formId}
-                            name={`ack:${f.finding_id}`}
-                            required
-                            defaultValue=""
-                            aria-label={`Reason for ${f.b ? `${f.a} and ${f.b}` : f.a}`}
-                            className="mt-2 rounded-lg border border-line-strong bg-surface px-2 py-1.5 text-xs"
+                            {r.pharmacy_display_category && (
+                              <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 text-[11px] text-ink-3">
+                                {r.pharmacy_display_category}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <span
+                            className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${priorityBadgeClass(r.priority)}`}
                           >
-                            <option value="" disabled>
-                              Record why this is being dispensed…
-                            </option>
-                            {reasonOptions(f.kind).map((code) => (
-                              <option key={code} value={code}>{REASONS[code]}</option>
-                            ))}
-                          </select>
-                        </li>
-                      ))}
-                    </ul>
-                  </td>
-                </tr>
-              )}
-              </Fragment>
-              );
-            })}
-            {rows.length === 0 && (
-              <tr className="border-t border-line">
-                <td colSpan={5} className="px-3 py-6 text-sm text-ink-4">
-                  No prescriptions routed to this pharmacy.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+                            {r.priority}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge
+                            status={r.accepted ? "claimed" : r.status}
+                          />
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {!r.accepted && (
+                              <form action={acceptPrescription}>
+                                <input
+                                  type="hidden"
+                                  name="requestId"
+                                  value={r.id}
+                                />
+                                <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
+                                  <CheckCircle2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Accept</span>
+                                </SubmitButton>
+                              </form>
+                            )}
+                            {r.accepted &&
+                              r.status === "active" &&
+                              contraindicated.length === 0 &&
+                              !checkFailed && (
+                                <DispenseForm
+                                  formId={formId}
+                                  requestId={r.id}
+                                  expectedResultDigest={
+                                    safetyState?.digest ?? null
+                                  }
+                                  action={dispensePrescription}
+                                />
+                              )}
+                            {r.accepted &&
+                              r.status === "active" &&
+                              contraindicated.length > 0 && (
+                                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/50 bg-danger-surface px-2.5 py-1 text-xs font-semibold text-danger">
+                                  <ShieldAlert
+                                    className="h-3.5 w-3.5 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <span>Blocked — contact prescriber</span>
+                                </span>
+                              )}
+                          </div>
+                        </td>
+                      </tr>
+                      {checkFailed && (
+                        <tr className="bg-danger-surface/30">
+                          <td colSpan={5} className="px-4 py-3">
+                            <div className="flex items-start gap-2.5 text-xs font-medium text-danger">
+                              <ShieldAlert
+                                className="mt-0.5 h-4 w-4 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                The safety check could not run (
+                                {refusal(checkFailed)}). Dispensing stays
+                                blocked until it does — the server refuses too.
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {contraindicated.length > 0 && (
+                        <tr className="bg-danger-surface/25">
+                          <td colSpan={5} className="px-4 py-4">
+                            <div className="rounded-[var(--radius-md)] border border-danger/50 bg-danger-surface/35 p-4">
+                              <div className="mb-3 flex items-start gap-2.5 text-danger">
+                                <ShieldAlert
+                                  className="mt-0.5 h-4 w-4 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <p className="text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
+                                  Clinical hazard — contraindicated (
+                                  {contraindicated.length}). Dispensing is
+                                  blocked; contact the prescriber to change or
+                                  cancel this prescription.
+                                </p>
+                              </div>
+                              <ul className="grid gap-2.5">
+                                {contraindicated.map((f) => (
+                                  <li
+                                    key={f.finding_id}
+                                    className="rounded-[var(--radius-sm)] border border-danger/45 bg-raised p-3.5 shadow-[var(--lift-sm)]"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="text-sm font-semibold text-danger">
+                                        {f.b ? `${f.a} + ${f.b}` : f.a}
+                                      </p>
+                                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                                        {f.tier} · {f.kind}
+                                      </span>
+                                    </div>
+                                    {f.reason && (
+                                      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
+                                        {f.reason}
+                                      </p>
+                                    )}
+                                    {f.action && (
+                                      <p className="mt-1 text-xs leading-relaxed text-ink-3">
+                                        {f.action}
+                                      </p>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {findings.length > 0 && contraindicated.length === 0 && (
+                        <tr className="bg-warn-surface/20">
+                          <td colSpan={5} className="px-4 py-4">
+                            <div className="rounded-[var(--radius-md)] border border-warn/45 bg-warn-surface/25 p-4">
+                              <div className="mb-3 flex items-start gap-2.5 text-warn">
+                                <ShieldAlert
+                                  className="mt-0.5 h-4 w-4 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <p className="text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
+                                  Safety check — {findings.length} interaction
+                                  {findings.length === 1 ? "" : "s"} must be
+                                  acknowledged before dispensing
+                                </p>
+                              </div>
+                              <ul className="grid gap-3">
+                                {findings.map((f) => (
+                                  <li
+                                    key={f.finding_id}
+                                    className="rounded-[var(--radius-sm)] border border-warn/40 bg-raised p-3.5 shadow-[var(--lift-sm)]"
+                                  >
+                                    <div className="flex flex-wrap items-center gap-2">
+                                      <p className="text-sm font-semibold text-ink">
+                                        {f.b ? `${f.a} + ${f.b}` : f.a}
+                                      </p>
+                                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                        {f.tier} · {f.kind}
+                                      </span>
+                                    </div>
+                                    {f.reason && (
+                                      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
+                                        {f.reason}
+                                      </p>
+                                    )}
+                                    {f.action && (
+                                      <p className="mt-1 text-xs leading-relaxed text-ink-3">
+                                        {f.action}
+                                      </p>
+                                    )}
+                                    <select
+                                      form={formId}
+                                      name={`ack:${f.finding_id}`}
+                                      required
+                                      defaultValue=""
+                                      aria-label={`Reason for ${f.b ? `${f.a} and ${f.b}` : f.a}`}
+                                      className="mt-2.5 w-full max-w-md rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 text-xs text-ink"
+                                    >
+                                      <option value="" disabled>
+                                        Record why this is being dispensed…
+                                      </option>
+                                      {reasonOptions(f.kind).map((code) => (
+                                        <option key={code} value={code}>
+                                          {REASONS[code]}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </li>
+                                ))}
+                              </ul>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </SectionCard>
     </div>
   );
 }

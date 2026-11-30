@@ -1,4 +1,17 @@
+import {
+  Building2,
+  CheckCircle2,
+  ClipboardCheck,
+  FileText,
+  MapPin,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -72,17 +85,25 @@ export default async function PlatformGovernancePage({
 
   if (!isSuperAdmin) {
     return (
-      <div>
-        <header className="mb-6">
-          <h1 className="text-2xl font-semibold text-ink">Platform governance</h1>
-          <p className="mt-1 max-w-prose text-sm text-ink-3">
-            Organization verification and facility activation queue.
-          </p>
-        </header>
+      <div className="space-y-6">
+        <PageHeader
+          kicker="Super Admin Governance"
+          title="Platform governance"
+          subtitle="Organization verification and facility activation queue."
+        />
         <Banner tone="warn">
           {refusal("insufficient_authority")} Only platform super administrators can review
           organization applications.
         </Banner>
+        <SectionCard>
+          <EmptyState
+            icon={<ShieldAlert className="h-5 w-5" aria-hidden="true" />}
+            title="Platform governance is restricted"
+            description="Switch to a super administrator account to review legal organization applications and activate facilities."
+            actionHref="/"
+            actionLabel="Return to workspace"
+          />
+        </SectionCard>
       </div>
     );
   }
@@ -97,38 +118,69 @@ export default async function PlatformGovernancePage({
   const reviewed = applications.filter(
     (a) => (a.verification_status ?? a.status ?? "pending") !== "pending",
   );
+  const verifiedCount = reviewed.filter(
+    (a) => (a.verification_status ?? a.status) === "verified",
+  ).length;
+  const rejectedCount = reviewed.filter(
+    (a) => (a.verification_status ?? a.status) === "rejected",
+  ).length;
+
+  const kpis: StatItem[] = [
+    {
+      label: "Pending review",
+      value: pending.length,
+      detail: pending.length > 0 ? "Awaiting license verification" : "Queue clear",
+      tone: pending.length > 0 ? "warn" : "default",
+    },
+    {
+      label: "Verified",
+      value: verifiedCount,
+      detail: "Active organizations on platform",
+      tone: "accent",
+    },
+    {
+      label: "Rejected",
+      value: rejectedCount,
+      detail: "Returned with recorded reason",
+      tone: rejectedCount > 0 ? "danger" : "default",
+    },
+  ];
 
   return (
-    <div>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Platform governance</h1>
-        <p className="mt-1 max-w-prose text-sm text-ink-3">
-          Review legal organization registrations, verify licensing references, and activate primary
-          facilities.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Super Admin Governance"
+        title="Platform governance"
+        subtitle="Review legal organization registrations, verify licensing references, and activate primary facilities."
+      />
 
-      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
-      {sp.ok === "approved" && (
-        <Banner>
-          Organization approved. Primary facility is now active and the applicant has been granted
-          facility administration access.
-        </Banner>
-      )}
-      {sp.ok === "rejected" && (
-        <Banner tone="warn">Organization application rejected with the recorded reason.</Banner>
-      )}
-      {listError && <Banner tone="warn">{refusal(listError.message)}</Banner>}
+      <div>
+        {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+        {sp.ok === "approved" && (
+          <Banner>
+            Organization approved. Primary facility is now active and the applicant has been
+            granted facility administration access.
+          </Banner>
+        )}
+        {sp.ok === "rejected" && (
+          <Banner tone="warn">Organization application rejected with the recorded reason.</Banner>
+        )}
+        {listError && <Banner tone="warn">{refusal(listError.message)}</Banner>}
+      </div>
 
-      <section aria-labelledby="pending-apps-heading" className="mb-8">
-        <h2 id="pending-apps-heading" className="mb-3 text-lg font-semibold text-ink">
-          Pending verification ({pending.length})
-        </h2>
+      <StatGrid items={kpis} />
 
+      <SectionCard
+        title={`Pending verification (${pending.length})`}
+        titleId="pending-apps-heading"
+        description="Verify SECP, PHC, PMDC, or NTN credentials before activating a facility."
+      >
         {pending.length === 0 ? (
-          <p className="rounded-[var(--radius-md)] border border-line bg-raised p-4 text-sm text-ink-3">
-            No pending organization applications.
-          </p>
+          <EmptyState
+            icon={<ClipboardCheck className="h-5 w-5" aria-hidden="true" />}
+            title="No pending organization applications"
+            description="Every submitted healthcare organization has been reviewed."
+          />
         ) : (
           <ul className="space-y-4">
             {pending.map((app, index) => {
@@ -142,37 +194,56 @@ export default async function PlatformGovernancePage({
               return (
                 <li
                   key={orgId || `pending-${index}`}
-                  className="rounded-[var(--radius-md)] border border-line bg-raised p-5"
+                  className="rounded-[var(--radius-md)] border border-line bg-sunken/40 p-5"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h3 className="text-base font-semibold text-ink">{orgName}</h3>
-                      <p className="mt-0.5 text-sm text-ink-2">
-                        Primary facility: <span className="font-medium">{facilityName}</span> (
-                        <span className="capitalize">{facilityType}</span>)
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <Building2 className="h-4 w-4 shrink-0 text-accent-ink" aria-hidden="true" />
+                        <h3 className="text-base font-semibold text-ink">{orgName}</h3>
+                      </div>
+                      <p className="mt-1 text-sm text-ink-2">
+                        Primary facility: <span className="font-medium text-ink">{facilityName}</span>{" "}
+                        (<span className="capitalize">{facilityType}</span>)
                       </p>
                     </div>
                     <StatusBadge status={status} />
                   </div>
 
-                  <dl className="mt-3 grid gap-2 text-xs text-ink-3 sm:grid-cols-4">
+                  <dl className="mt-4 grid gap-3 border-t border-line/70 pt-4 text-xs text-ink-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                      <dt className="uppercase tracking-wide text-ink-4">Legal reg. no.</dt>
-                      <dd className="mt-0.5 font-mono text-ink-2">
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-ink-3">
+                        Legal reg. no.
+                      </dt>
+                      <dd className="mt-1 font-mono font-medium text-ink-2">
                         {app.legal_registration_no ?? "—"}
                       </dd>
                     </div>
                     <div>
-                      <dt className="uppercase tracking-wide text-ink-4">City</dt>
-                      <dd className="mt-0.5 text-ink-2">{app.city ?? "—"}</dd>
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-ink-3">
+                        City
+                      </dt>
+                      <dd className="mt-1 inline-flex items-center gap-1 text-ink-2">
+                        <MapPin className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
+                        <span>{app.city ?? "—"}</span>
+                      </dd>
                     </div>
                     <div>
-                      <dt className="uppercase tracking-wide text-ink-4">Verification docs</dt>
-                      <dd className="mt-0.5 text-ink-2">{formatDocs(app.verification_docs)}</dd>
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-ink-3">
+                        Verification docs
+                      </dt>
+                      <dd className="mt-1 inline-flex items-center gap-1 text-ink-2">
+                        <FileText className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
+                        <span>{formatDocs(app.verification_docs)}</span>
+                      </dd>
                     </div>
                     <div>
-                      <dt className="uppercase tracking-wide text-ink-4">Submitted</dt>
-                      <dd className="mt-0.5 text-ink-2">{stamp(app.created_at)}</dd>
+                      <dt className="font-mono text-[10px] uppercase tracking-wider text-ink-3">
+                        Submitted
+                      </dt>
+                      <dd className="mt-1 font-mono tabular-nums text-ink-2">
+                        {stamp(app.created_at)}
+                      </dd>
                     </div>
                   </dl>
 
@@ -181,8 +252,9 @@ export default async function PlatformGovernancePage({
                       <form action={reviewOrganizationApplication}>
                         <input type="hidden" name="organizationId" value={orgId} />
                         <input type="hidden" name="decision" value="approve" />
-                        <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-1.5 text-sm font-medium text-ink hover:bg-accent-hover">
-                          Approve organization
+                        <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                          <span>Approve organization</span>
                         </SubmitButton>
                       </form>
 
@@ -193,16 +265,19 @@ export default async function PlatformGovernancePage({
                         <input type="hidden" name="organizationId" value={orgId} />
                         <input type="hidden" name="decision" value="reject" />
                         <label className="min-w-[220px] flex-1 text-sm">
-                          <span className="mb-1 block text-xs text-ink-3">Rejection reason</span>
+                          <span className="mb-1 block text-xs font-medium text-ink-2">
+                            Rejection reason
+                          </span>
                           <input
                             name="reason"
                             required
                             placeholder="State missing license or verification mismatch"
-                            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-4"
+                            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:border-accent-ink focus:outline-none"
                           />
                         </label>
-                        <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-3 py-1.5 text-sm font-medium text-danger hover:bg-danger/20">
-                          Reject
+                        <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-3.5 py-2 text-sm font-semibold text-danger hover:bg-danger/20">
+                          <XCircle className="h-4 w-4" aria-hidden="true" />
+                          <span>Reject</span>
                         </SubmitButton>
                       </form>
                     </div>
@@ -212,28 +287,44 @@ export default async function PlatformGovernancePage({
             })}
           </ul>
         )}
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="reviewed-apps-heading">
-        <h2 id="reviewed-apps-heading" className="mb-3 text-lg font-semibold text-ink">
-          Reviewed applications ({reviewed.length})
-        </h2>
-
+      <SectionCard
+        title={`Reviewed applications (${reviewed.length})`}
+        titleId="reviewed-apps-heading"
+        description="Audit history of verified and rejected healthcare organization registrations."
+        noPadding
+      >
         {reviewed.length === 0 ? (
-          <p className="rounded-[var(--radius-md)] border border-line bg-raised p-4 text-sm text-ink-3">
-            No reviewed applications yet.
-          </p>
+          <EmptyState
+            icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
+            title="No reviewed applications yet"
+            description="Approved and rejected organization applications will appear here with their verification outcome."
+          />
         ) : (
-          <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line bg-raised">
+          <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Reviewed organization applications</caption>
               <thead>
-                <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-3">
-                  <th className="px-4 py-3 font-medium">Organization</th>
-                  <th className="px-4 py-3 font-medium">Legal reg. no.</th>
-                  <th className="px-4 py-3 font-medium">Primary facility</th>
-                  <th className="px-4 py-3 font-medium">City</th>
-                  <th className="px-4 py-3 font-medium">Verification docs</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
+                <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Organization
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Legal reg. no.
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Primary facility
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    City
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Verification docs
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Status
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -246,23 +337,26 @@ export default async function PlatformGovernancePage({
                   const status = app.verification_status ?? app.status ?? "verified";
 
                   return (
-                    <tr key={orgId} className="align-top">
-                      <td className="px-4 py-3 font-medium text-ink">{orgName}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-ink-2">
+                    <tr
+                      key={orgId}
+                      className="align-top transition-colors hover:bg-hover/60"
+                    >
+                      <td className="px-5 py-3.5 font-medium text-ink">{orgName}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-ink-2">
                         {app.legal_registration_no ?? "—"}
                       </td>
-                      <td className="px-4 py-3 text-ink-2">
+                      <td className="px-5 py-3.5 text-ink-2">
                         {facilityName}{" "}
                         <span className="text-xs capitalize text-ink-3">({facilityType})</span>
                       </td>
-                      <td className="px-4 py-3 text-ink-2">{app.city ?? "—"}</td>
-                      <td className="px-4 py-3 text-xs text-ink-3">
+                      <td className="px-5 py-3.5 text-ink-2">{app.city ?? "—"}</td>
+                      <td className="px-5 py-3.5 text-xs text-ink-3">
                         {formatDocs(app.verification_docs)}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         <StatusBadge status={status} />
                         {status === "rejected" && app.rejection_reason && (
-                          <p className="mt-1 max-w-xs text-xs text-danger">
+                          <p className="mt-1.5 max-w-xs text-xs text-danger">
                             {app.rejection_reason}
                           </p>
                         )}
@@ -274,7 +368,7 @@ export default async function PlatformGovernancePage({
             </table>
           </div>
         )}
-      </section>
+      </SectionCard>
     </div>
   );
 }

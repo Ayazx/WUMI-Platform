@@ -1,9 +1,14 @@
 import Link from "next/link";
+import { ArrowUpRight, Filter, Receipt } from "lucide-react";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { formatMoney } from "@/lib/money.mjs";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 export const instant = false;
@@ -20,6 +25,15 @@ type Invoice = {
   created_at: string;
 };
 
+const STATUS_FILTERS: readonly { value: string | null; label: string }[] = [
+  { value: null, label: "All" },
+  { value: "draft", label: "Draft" },
+  { value: "issued", label: "Issued" },
+  { value: "partially_paid", label: "Partially paid" },
+  { value: "paid", label: "Paid" },
+  { value: "void", label: "Void" },
+];
+
 export default async function BillingPage({
   searchParams,
 }: {
@@ -29,102 +43,196 @@ export default async function BillingPage({
   const supabase = await createServerSupabase();
 
   const facility = await selectedFacility(supabase);
+  const activeStatus =
+    STATUS_FILTERS.find((f) => f.value !== null && f.value === sp.status)?.value ?? null;
 
   const { data, error } = facility
     ? await supabase.rpc("api_list_invoices", {
         p_organization_id: facility.id,
-        p_status: sp.status ?? null,
+        p_status: activeStatus,
       })
     : { data: [] as Invoice[], error: null };
 
   const invoices = (data ?? []) as Invoice[];
-  const outstanding = invoices
-    .filter((i) => i.status !== "void")
-    .reduce((sum, i) => sum + Number(i.total) - Number(i.amount_paid), 0);
-  const collected = invoices
-    .filter((i) => i.status !== "void")
-    .reduce((sum, i) => sum + Number(i.amount_paid), 0);
+  const nonVoid = invoices.filter((i) => i.status !== "void");
+  const totalBilled = nonVoid.reduce((sum, i) => sum + Number(i.total), 0);
+  const collected = nonVoid.reduce((sum, i) => sum + Number(i.amount_paid), 0);
+  const outstanding = nonVoid.reduce(
+    (sum, i) => sum + Number(i.total) - Number(i.amount_paid),
+    0,
+  );
+
+  const activeFilterLabel =
+    STATUS_FILTERS.find((f) => f.value === activeStatus)?.label ?? "All";
+
+  const stats: StatItem[] = [
+    {
+      label: "Total billed",
+      value: formatMoney(totalBilled, "PKR"),
+      detail: "excluding voided invoices",
+    },
+    {
+      label: "Collected",
+      value: formatMoney(collected, "PKR"),
+      detail: "recorded payments",
+      tone: "accent",
+    },
+    {
+      label: "Outstanding",
+      value: formatMoney(outstanding, "PKR"),
+      detail: "balance remaining",
+      tone: outstanding > 0 ? "warn" : "default",
+    },
+    {
+      label: "Invoices",
+      value: invoices.length,
+      detail: activeStatus ? `filtered: ${activeFilterLabel}` : "all statuses",
+    },
+  ];
 
   return (
     <div>
-
-      <h1 className="mb-1 text-2xl font-semibold">Billing</h1>
-      <p className="mb-6 text-sm text-ink-3">
-        {facility?.name ?? "No facility"} · every invoice is a draft until issued, and
-        issued invoices never change — corrections are a void and a new invoice.
-      </p>
+      <PageHeader
+        kicker="Finance & Revenue"
+        title="Billing"
+        subtitle={`${facility?.name ?? "No facility"} · every invoice is a draft until issued, and issued invoices never change — corrections are a void and a new invoice.`}
+        actions={
+          <>
+            <Link
+              href="/queue"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            >
+              <span>Front desk queue</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <Link
+              href="/rails"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            >
+              <span>Rails ledger</span>
+              <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </>
+        }
+      />
 
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-3">
-        {[
-          ["outstanding", formatMoney(outstanding, "PKR")],
-          ["collected", formatMoney(collected, "PKR")],
-          ["invoices", String(invoices.length)],
-        ].map(([label, value]) => (
-          <div key={label} className="rounded-xl border border-line bg-raised p-5">
-            <p className="text-2xl font-semibold tabular-nums">{value}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">{label}</p>
-          </div>
-        ))}
-      </section>
+      <StatGrid items={stats} />
 
-      <p className="mb-8 rounded-xl border border-line bg-raised p-4 text-sm text-ink-3">
-        Invoices open from the{" "}
-        <Link href="/queue" className="text-accent-ink underline-offset-2 hover:underline">
-          front desk queue
-        </Link>
-        : bill the visit that actually happened, so a line always traces to a patient
-        and an appointment.
-      </p>
-
-      <div className="overflow-x-auto rounded-xl border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-            <tr>
-              {["Invoice", "Patient", "Status", "Total", "Paid", "Outstanding", ""].map((h) => (
-                <th key={h} className="px-3 py-2 font-medium">{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {invoices.map((i) => (
-              <tr key={i.id} className="border-t border-line">
-                <td className="px-3 py-2 font-mono text-xs text-ink-2">{i.number}</td>
-                <td className="px-3 py-2 text-ink-2">{i.patient_label ?? "—"}</td>
-                <td className="px-3 py-2">
-                  <StatusBadge status={i.status} />
-                </td>
-                <td className="px-3 py-2 tabular-nums text-ink-2">
-                  {formatMoney(i.total, i.currency)}
-                </td>
-                <td className="px-3 py-2 tabular-nums text-ink-3">
-                  {formatMoney(i.amount_paid, i.currency)}
-                </td>
-                <td className="px-3 py-2 tabular-nums text-ink-2">
-                  {formatMoney(Number(i.total) - Number(i.amount_paid), i.currency)}
-                </td>
-                <td className="px-3 py-2">
-                  <Link
-                    href={`/billing/${i.id}`}
-                    className="text-accent-ink underline-offset-2 hover:underline"
-                  >
-                    open
-                  </Link>
-                </td>
-              </tr>
-            ))}
-            {invoices.length === 0 && (
-              <tr className="border-t border-line">
-                <td colSpan={7} className="px-3 py-6 text-sm text-ink-4">
-                  No invoices yet.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-line bg-band/50 px-4 py-3">
+        <p className="text-xs leading-relaxed text-ink-3">
+          Invoices open from the{" "}
+          <Link
+            href="/queue"
+            className="font-medium text-accent-ink underline-offset-2 hover:underline"
+          >
+            front desk queue
+          </Link>
+          : bill the visit that actually happened, so a line always traces to a patient and an
+          appointment.
+        </p>
       </div>
+
+      <nav
+        aria-label="Filter invoices by status"
+        className="mb-5 flex flex-wrap items-center gap-2"
+      >
+        <span className="inline-flex items-center gap-1.5 pe-1 text-xs font-medium text-ink-4">
+          <Filter className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Status</span>
+        </span>
+        {STATUS_FILTERS.map((filter) => {
+          const isActive = activeStatus === filter.value;
+          const href = filter.value ? `/billing?status=${filter.value}` : "/billing";
+          return (
+            <Link
+              key={filter.label}
+              href={href}
+              aria-current={isActive ? "page" : undefined}
+              className={
+                isActive
+                  ? "inline-flex items-center rounded-full bg-accent px-3 py-1 text-xs font-semibold transition-colors hover:bg-accent-hover"
+                  : "inline-flex items-center rounded-full border border-line bg-raised px-3 py-1 text-xs font-medium text-ink-3 transition-colors hover:border-line-strong hover:bg-hover hover:text-ink"
+              }
+            >
+              {filter.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <SectionCard
+        title="Invoices"
+        titleId="invoices-heading"
+        description={
+          activeStatus
+            ? `Showing ${invoices.length} ${activeFilterLabel.toLowerCase()} invoice${invoices.length === 1 ? "" : "s"}.`
+            : `Showing ${invoices.length} invoice${invoices.length === 1 ? "" : "s"} for this facility.`
+        }
+        noPadding
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
+              <tr>
+                {["Invoice", "Patient", "Status", "Total", "Paid", "Outstanding", ""].map((h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {invoices.map((i) => (
+                <tr key={i.id} className="transition-colors hover:bg-hover/60">
+                  <td className="px-4 py-3 font-mono text-xs font-medium text-ink">{i.number}</td>
+                  <td className="px-4 py-3 text-ink-2">{i.patient_label ?? "—"}</td>
+                  <td className="px-4 py-3">
+                    <StatusBadge status={i.status} />
+                  </td>
+                  <td className="px-4 py-3 font-mono tabular-nums text-ink">
+                    {formatMoney(i.total, i.currency)}
+                  </td>
+                  <td className="px-4 py-3 font-mono tabular-nums text-ink-3">
+                    {formatMoney(i.amount_paid, i.currency)}
+                  </td>
+                  <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
+                    {formatMoney(Number(i.total) - Number(i.amount_paid), i.currency)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <Link
+                      href={`/billing/${i.id}`}
+                      className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:border-line-strong hover:bg-raised"
+                    >
+                      open
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+              {invoices.length === 0 && (
+                <tr>
+                  <td colSpan={7}>
+                    <EmptyState
+                      icon={<Receipt className="h-5 w-5" aria-hidden="true" />}
+                      title="No invoices yet."
+                      description={
+                        activeStatus
+                          ? `No ${activeFilterLabel.toLowerCase()} invoices found for this facility.`
+                          : "Open a visit from the front desk queue to create the first invoice."
+                      }
+                      actionHref={activeStatus ? "/billing" : "/queue"}
+                      actionLabel={activeStatus ? "Show all invoices" : "Open front desk queue"}
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
     </div>
   );
 }

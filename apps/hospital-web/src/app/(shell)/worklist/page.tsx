@@ -1,11 +1,117 @@
+import Link from "next/link";
+import {
+  AlertCircle,
+  Calendar,
+  ClipboardCheck,
+  Clock,
+  FileText,
+  FlaskConical,
+  Search,
+  Users,
+} from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid } from "@/components/ui/stat-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const instant = false;
 
-type Row = Record<string, unknown>;
+type TodayPatientRow = {
+  id: string;
+  app_id: string | null;
+  given_name: string | null;
+  family_name: string | null;
+  gender: string | null;
+  birth_date: string | null;
+  last_seen: string | null;
+};
+
+type OpenOrderRow = {
+  id: string;
+  encounter_id: string | null;
+  patient_id: string;
+  patient_given_name: string | null;
+  patient_family_name: string | null;
+  patient_app_id: string | null;
+  code_display: string | null;
+  priority: string | null;
+  status: string | null;
+  fulfillment_actor: string | null;
+  authored_on: string | null;
+};
+
+type DraftEncounterRow = {
+  id: string;
+  patient_id: string;
+  patient_given_name: string | null;
+  patient_family_name: string | null;
+  patient_app_id: string | null;
+  organization_id: string | null;
+  class_code: string | null;
+  class_display: string | null;
+  period_start: string | null;
+  status: string | null;
+};
+
+type WorklistPayload = {
+  acting_facility_name?: string | null;
+  today_patients?: TodayPatientRow[];
+  open_orders?: OpenOrderRow[];
+  draft_encounters?: DraftEncounterRow[];
+  counts?: {
+    today_patients?: number;
+    open_orders?: number;
+    draft_encounters?: number;
+  };
+};
+
+const fullName = (given: string | null | undefined, family: string | null | undefined) =>
+  [given, family].filter(Boolean).join(" ") || "Unnamed patient";
+
+const titleCase = (value: string | null | undefined) =>
+  value ? value.charAt(0).toUpperCase() + value.slice(1) : "—";
+
+const formatTimestamp = (iso: string | null | undefined) => {
+  if (!iso) return "—";
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(parsed);
+};
+
+function PriorityBadge({ priority }: { priority: string | null | undefined }) {
+  const normalized = (priority ?? "routine").toLowerCase();
+  const isUrgent = normalized === "stat" || normalized === "urgent";
+  const isAsap = normalized === "asap";
+  const style = isUrgent
+    ? "border-danger/35 bg-danger-surface text-danger"
+    : isAsap
+      ? "border-warn/35 bg-warn-surface text-warn"
+      : "border-line-strong bg-surface text-ink-3";
+
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${style}`}
+    >
+      {isUrgent ? (
+        <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+      ) : (
+        <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+      )}
+      {normalized}
+    </span>
+  );
+}
 
 export default async function WorklistPage() {
   const supabase = await createServerSupabase();
@@ -16,74 +122,290 @@ export default async function WorklistPage() {
       })
     : { data: null, error: { message: "not_authorized" } };
 
-  const payload = (data ?? {}) as Record<string, unknown>;
-  const counts = (payload.counts ?? {}) as Record<string, number>;
-  const lists = Object.entries(payload).filter(
-    ([, v]) => Array.isArray(v),
-  ) as [string, Row[]][];
+  const payload = (data ?? {}) as WorklistPayload;
+  const draftEncounters = Array.isArray(payload.draft_encounters)
+    ? payload.draft_encounters
+    : [];
+  const openOrders = Array.isArray(payload.open_orders) ? payload.open_orders : [];
+  const todayPatients = Array.isArray(payload.today_patients) ? payload.today_patients : [];
+
+  const draftCount = payload.counts?.draft_encounters ?? draftEncounters.length;
+  const orderCount = payload.counts?.open_orders ?? openOrders.length;
+  const patientCount = payload.counts?.today_patients ?? todayPatients.length;
+  const hasAnyRows =
+    draftEncounters.length > 0 || openOrders.length > 0 || todayPatients.length > 0;
 
   return (
     <div>
-      <h1 className="mb-1 text-2xl font-semibold">Clinician worklist</h1>
-      <p className="mb-6 text-sm text-ink-3">Everything waiting on you right now.</p>
+      <PageHeader
+        kicker="Clinician desk"
+        title="Clinician worklist"
+        subtitle={
+          payload.acting_facility_name
+            ? `${payload.acting_facility_name} · Everything waiting on you right now.`
+            : "Everything waiting on you right now."
+        }
+        actions={
+          <>
+            <Link
+              href="/reception"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+            >
+              <Search className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Find patient</span>
+            </Link>
+            <Link
+              href="/schedule"
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
+            >
+              <Calendar className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+              <span>Schedule</span>
+            </Link>
+          </>
+        }
+      />
 
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
-      <section className="mb-8 grid gap-4 sm:grid-cols-3">
-        {Object.entries(counts).map(([k, v]) => (
-          <div
-            key={k}
-            className="rounded-xl border border-line bg-raised p-5"
-          >
-            <p className="text-3xl font-semibold tabular-nums">{v}</p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">
-              {k.replace(/_/g, " ")}
-            </p>
-          </div>
-        ))}
-      </section>
+      <StatGrid
+        items={[
+          {
+            label: "Draft encounters",
+            value: draftCount,
+            detail: "In-progress notes to sign",
+            tone: draftCount > 0 ? "warn" : "default",
+          },
+          {
+            label: "Open orders",
+            value: orderCount,
+            detail: "Active lab & diagnostic requests",
+            tone: orderCount > 0 ? "accent" : "default",
+          },
+          {
+            label: "Patients seen today",
+            value: patientCount,
+            detail: "Facility-local day",
+          },
+        ]}
+      />
 
-      {lists.map(([name, rows]) =>
-        rows.length ? (
-          <section key={name} className="mb-8">
-            <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              {name.replace(/_/g, " ")} · {rows.length}
-            </h2>
-            <div className="overflow-x-auto rounded-xl border border-line">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-                  <tr>
-                    {Object.keys(rows[0]).map((k) => (
-                      <th key={k} className="px-3 py-2 font-medium">
-                        {k.replace(/_/g, " ")}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row, i) => (
-                    <tr key={i} className="border-t border-line">
-                      {Object.keys(rows[0]).map((k) => (
-                        <td key={k} className="px-3 py-2 text-ink-2">
-                          {k === "patient_id" && row[k] ? (
-                            <a
-                              href={`/patients/${row[k]}`}
-                              className="text-accent-ink underline-offset-2 hover:underline"
+      {!error && !hasAnyRows ? (
+        <SectionCard>
+          <EmptyState
+            icon={<ClipboardCheck className="h-5 w-5" aria-hidden="true" />}
+            title="Your worklist is clear"
+            description="No draft encounters, open orders, or patients seen today yet. Look up a patient or check today's schedule to begin."
+            actionHref="/reception"
+            actionLabel="Find patient"
+          />
+        </SectionCard>
+      ) : (
+        <div className="space-y-6">
+          {draftEncounters.length > 0 && (
+            <SectionCard
+              title={`Draft encounters · ${draftEncounters.length}`}
+              description="Open encounters awaiting clinical completion and signature."
+              action={
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-warn">
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  Needs signature
+                </span>
+              }
+              noPadding
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr>
+                      {["Patient", "App ID", "Visit type", "Started", "Status", "Actions"].map(
+                        (h) => (
+                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                            {h}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {draftEncounters.map((enc) => (
+                      <tr key={enc.id} className="transition-colors hover:bg-hover/50">
+                        <td className="whitespace-nowrap px-4 py-3 font-medium">
+                          <Link
+                            href={`/patients/${enc.patient_id}`}
+                            className="text-ink underline-offset-2 hover:text-accent-ink hover:underline"
+                          >
+                            {fullName(enc.patient_given_name, enc.patient_family_name)}
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-3">
+                          {enc.patient_app_id ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                          {enc.class_display ?? enc.class_code ?? "Outpatient"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                          {formatTimestamp(enc.period_start)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <StatusBadge status={enc.status ?? "in-progress"} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/patients/${enc.patient_id}`}
+                              className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
                             >
-                              open
-                            </a>
-                          ) : (
-                            String(row[k] ?? "—")
+                              Open chart →
+                            </Link>
+                            <Link
+                              href={`/visits/${enc.id}`}
+                              className="rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                            >
+                              Visit
+                            </Link>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SectionCard>
+          )}
+
+          {openOrders.length > 0 && (
+            <SectionCard
+              title={`Open orders · ${openOrders.length}`}
+              description="Active diagnostic and lab orders authored on your encounters."
+              action={
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-accent-ink">
+                  <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
+                  In progress
+                </span>
+              }
+              noPadding
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr>
+                      {["Patient", "Order", "Priority", "Status", "Authored", "Action"].map(
+                        (h) => (
+                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                            {h}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {openOrders.map((order) => (
+                      <tr key={order.id} className="transition-colors hover:bg-hover/50">
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Link
+                            href={`/patients/${order.patient_id}`}
+                            className="font-medium text-ink underline-offset-2 hover:text-accent-ink hover:underline"
+                          >
+                            {fullName(order.patient_given_name, order.patient_family_name)}
+                          </Link>
+                          {order.patient_app_id && (
+                            <p className="font-mono text-[11px] text-ink-4">
+                              {order.patient_app_id}
+                            </p>
                           )}
                         </td>
-                      ))}
+                        <td className="px-4 py-3 font-medium text-ink-2">
+                          {order.code_display ?? "Diagnostic order"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <PriorityBadge priority={order.priority} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <StatusBadge status={order.status ?? "ordered"} />
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                          {formatTimestamp(order.authored_on)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Link
+                            href={`/patients/${order.patient_id}`}
+                            className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
+                          >
+                            Open chart →
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SectionCard>
+          )}
+
+          {todayPatients.length > 0 && (
+            <SectionCard
+              title={`Today's patients · ${todayPatients.length}`}
+              description="Patients with encounters recorded by you during the facility-local day."
+              action={
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
+                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
+                  Seen today
+                </span>
+              }
+              noPadding
+            >
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr>
+                      {["Patient", "App ID", "Sex", "Birth date", "Last seen", "Action"].map(
+                        (h) => (
+                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                            {h}
+                          </th>
+                        ),
+                      )}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        ) : null,
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {todayPatients.map((patient) => (
+                      <tr key={patient.id} className="transition-colors hover:bg-hover/50">
+                        <td className="whitespace-nowrap px-4 py-3 font-medium">
+                          <Link
+                            href={`/patients/${patient.id}`}
+                            className="text-ink underline-offset-2 hover:text-accent-ink hover:underline"
+                          >
+                            {fullName(patient.given_name, patient.family_name)}
+                          </Link>
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-3">
+                          {patient.app_id ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                          {titleCase(patient.gender)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                          {patient.birth_date ?? "—"}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                          {formatTimestamp(patient.last_seen)}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-3">
+                          <Link
+                            href={`/patients/${patient.id}`}
+                            className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
+                          >
+                            Open chart →
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SectionCard>
+          )}
+        </div>
       )}
     </div>
   );

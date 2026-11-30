@@ -1,5 +1,16 @@
+import {
+  CheckCircle2,
+  FileText,
+  FlaskConical,
+  Lock,
+  ShieldAlert,
+} from "lucide-react";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { addAddendum } from "./actions";
@@ -43,6 +54,17 @@ type Visit = {
 const stamp = (iso: string | null) =>
   iso ? iso.slice(0, 16).replace("T", " ") : "—";
 
+function flagBadgeClass(flag: string): string {
+  const upper = flag.toUpperCase();
+  if (["L", "H", "LL", "HH", "A", "AA", "CRIT"].includes(upper)) {
+    return "border-danger/40 bg-danger-surface text-danger";
+  }
+  if (upper === "N") {
+    return "border-success/35 bg-success-surface text-success";
+  }
+  return "border-line-strong bg-raised text-ink-3";
+}
+
 export default async function VisitPage({
   params,
   searchParams,
@@ -70,14 +92,27 @@ export default async function VisitPage({
 
     return (
       <div>
-        <h1 className="text-2xl font-semibold">This visit cannot be shown</h1>
-        <p className="mt-2 max-w-prose text-sm text-ink-2">
-          {known ? `${known} (${code})` : refusal(code)}
-        </p>
-        <p className="mt-4 max-w-prose text-sm text-ink-3">
-          This screen shows one visit. It is not the patient&apos;s whole chart, so nothing else is
-          hidden behind this message.
-        </p>
+        <PageHeader
+          kicker="Clinical Record · Single Visit"
+          title="This visit cannot be shown"
+        />
+        <SectionCard className="max-w-2xl">
+          <div className="flex items-start gap-3">
+            <ShieldAlert
+              className="mt-0.5 h-5 w-5 shrink-0 text-warn"
+              aria-hidden="true"
+            />
+            <div className="space-y-3">
+              <p className="text-sm leading-relaxed text-ink-2">
+                {known ? `${known} (${code})` : refusal(code)}
+              </p>
+              <p className="text-xs leading-relaxed text-ink-3">
+                This screen shows one visit. It is not the patient&apos;s whole
+                chart, so nothing else is hidden behind this message.
+              </p>
+            </div>
+          </div>
+        </SectionCard>
       </div>
     );
   }
@@ -87,17 +122,34 @@ export default async function VisitPage({
   const addenda = visit.addenda ?? [];
 
   return (
-    <div>
-
-      <header className="mb-6 max-w-3xl">
-        <h1 className="text-2xl font-semibold">One visit</h1>
-        {/* One visit, and only one: a clinician reading this must not think they are seeing the
-            chart, and there is deliberately no link to the record — it would refuse (G-84). */}
-        <p className="mt-1 text-sm text-ink-3">
-          This is a single visit — its note, observations and addenda. It is not the patient&apos;s
-          whole chart: other visits, results and prescriptions are not shown here.
-        </p>
-      </header>
+    <div className="space-y-6">
+      {/* One visit, and only one: a clinician reading this must not think they are seeing the
+          chart, and there is deliberately no link to the record — it would refuse (G-84). */}
+      <PageHeader
+        kicker="Clinical Record · Single Visit"
+        title="One visit"
+        subtitle="This is a single visit — its note, observations and addenda. It is not the patient's whole chart: other visits, results and prescriptions are not shown here."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusBadge status={visit.status} />
+            <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-raised px-2.5 py-1 text-xs text-ink-3">
+              {visit.is_author ? (
+                <CheckCircle2
+                  className="h-3.5 w-3.5 text-accent-ink"
+                  aria-hidden="true"
+                />
+              ) : (
+                <Lock className="h-3.5 w-3.5 text-ink-4" aria-hidden="true" />
+              )}
+              <span>
+                {visit.is_author
+                  ? "You recorded this visit"
+                  : "Recorded by a colleague"}
+              </span>
+            </span>
+          </div>
+        }
+      />
 
       {(sp.ok || sp.err) && (
         <Banner tone={sp.err ? "warn" : "success"}>
@@ -105,132 +157,171 @@ export default async function VisitPage({
         </Banner>
       )}
 
-      <section className="mb-6 rounded-[var(--radius-md)] border border-line bg-raised p-5">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className="rounded bg-surface px-2 py-0.5 text-xs uppercase tracking-wide text-ink-3">
-            {visit.status}
-          </span>
-          {visit.class && (
-            <span className="text-xs uppercase tracking-wide text-ink-4">{visit.class}</span>
-          )}
-          <span className="text-xs text-ink-3">
+      <SectionCard
+        title="Visit summary"
+        titleId="visit-summary-heading"
+        description={visit.class ? `Encounter class: ${visit.class}` : undefined}
+        action={
+          <span className="font-mono text-xs tabular-nums text-ink-3">
             {stamp(visit.period_start)} → {stamp(visit.period_end)}
           </span>
-          <span className="ml-auto text-xs text-ink-4">
-            {visit.is_author ? "You recorded this visit" : "Recorded by a colleague"}
-          </span>
-        </div>
-
-        <dl className="mt-4 grid gap-4 sm:grid-cols-2">
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-ink-4">Reason for visit</dt>
-            <dd className="mt-0.5 text-sm text-ink-2">{visit.reason ?? "—"}</dd>
+        }
+      >
+        <dl className="grid gap-4 sm:grid-cols-2">
+          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 p-3.5">
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-4">
+              Reason for visit
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-ink">
+              {visit.reason ?? "—"}
+            </dd>
           </div>
-          <div>
-            <dt className="text-xs uppercase tracking-wide text-ink-4">Diagnosis</dt>
-            <dd className="mt-0.5 text-sm text-ink-2">{visit.diagnosis ?? "—"}</dd>
+          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 p-3.5">
+            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-4">
+              Diagnosis
+            </dt>
+            <dd className="mt-1 text-sm font-medium text-ink">
+              {visit.diagnosis ?? "—"}
+            </dd>
           </div>
         </dl>
 
-        <div className="mt-4">
-          <h2 className="text-xs uppercase tracking-wide text-ink-4">Note</h2>
-          <p className="mt-1 whitespace-pre-wrap text-sm text-ink-2">
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex items-center gap-1.5">
+            <FileText
+              className="h-3.5 w-3.5 text-ink-4"
+              aria-hidden="true"
+            />
+            <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-4">
+              Clinical note
+            </h3>
+          </div>
+          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-2">
             {visit.note || "No note text was saved with this visit."}
           </p>
         </div>
-      </section>
+      </SectionCard>
 
-      <section className="mb-6 rounded-[var(--radius-md)] border border-line bg-raised p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-          Observations · {observations.length}
-        </h2>
-        <ul className="divide-y divide-line">
-          {observations.map((o, i) => (
-            <li key={i} className="flex flex-wrap items-baseline gap-3 py-2 text-sm">
-              <span className="text-ink-2">{o.display ?? o.code ?? "—"}</span>
-              {(o.value_quantity != null || o.value_string) && (
-                <span className="text-xs tabular-nums text-ink-3">
-                  {o.value_quantity ?? o.value_string}
-                  {o.value_unit ? ` ${o.value_unit}` : ""}
+      <SectionCard
+        title={`Observations · ${observations.length}`}
+        titleId="visit-observations-heading"
+        noPadding
+      >
+        {observations.length === 0 ? (
+          <EmptyState
+            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
+            title="No observations recorded on this visit"
+            description="Vitals, measurements, and point-of-care findings captured during this encounter appear here."
+          />
+        ) : (
+          <ul className="divide-y divide-line">
+            {observations.map((o, i) => (
+              <li
+                key={i}
+                className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm transition-colors hover:bg-hover/50"
+              >
+                <span className="font-medium text-ink">
+                  {o.display ?? o.code ?? "—"}
                 </span>
-              )}
-              {o.interpretation && (
-                <span
-                  className={`rounded px-1 text-[10px] font-semibold uppercase ${
-                    ["L", "H", "LL", "HH", "A"].includes(String(o.interpretation))
-                      ? "bg-danger-surface text-danger"
-                      : "text-ink-4"
-                  }`}
-                >
-                  {o.interpretation}
+                {(o.value_quantity != null || o.value_string) && (
+                  <span className="font-mono text-xs font-medium tabular-nums text-ink-2">
+                    {o.value_quantity ?? o.value_string}
+                    {o.value_unit ? ` ${o.value_unit}` : ""}
+                  </span>
+                )}
+                {o.interpretation && (
+                  <span
+                    className={`inline-flex items-center rounded-[var(--radius-sm)] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${flagBadgeClass(String(o.interpretation))}`}
+                  >
+                    {o.interpretation}
+                  </span>
+                )}
+                <span className="ml-auto font-mono text-xs tabular-nums text-ink-4">
+                  {stamp(o.effective_time)}
                 </span>
-              )}
-              <span className="ml-auto text-xs text-ink-4">{stamp(o.effective_time)}</span>
-            </li>
-          ))}
-          {observations.length === 0 && (
-            <li className="py-2 text-sm text-ink-4">No observations recorded on this visit.</li>
-          )}
-        </ul>
-      </section>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
 
-      <section className="mb-6 rounded-[var(--radius-md)] border border-line bg-raised p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-          Addenda · {addenda.length}
-        </h2>
-        <ol className="divide-y divide-line">
-          {addenda.map((a, i) => (
-            <li key={a.id} className="py-3 text-sm">
-              <p className="text-xs text-ink-4">
-                Addendum {i + 1} · {stamp(a.created_at)}
-              </p>
-              <p className="mt-1 whitespace-pre-wrap text-ink-2">
-                {a.note || "No text was saved with this addendum."}
-              </p>
-            </li>
-          ))}
-          {addenda.length === 0 && (
-            <li className="py-2 text-sm text-ink-4">No addenda on this visit.</li>
-          )}
-        </ol>
-      </section>
+      <SectionCard
+        title={`Addenda · ${addenda.length}`}
+        titleId="visit-addenda-heading"
+        noPadding
+      >
+        {addenda.length === 0 ? (
+          <EmptyState
+            icon={<FileText className="h-5 w-5" aria-hidden="true" />}
+            title="No addenda on this visit"
+            description="Signed visits are immutable. Clarifications added after signing appear here in chronological order."
+          />
+        ) : (
+          <ol className="divide-y divide-line">
+            {addenda.map((a, i) => (
+              <li key={a.id} className="px-5 py-4 text-sm">
+                <p className="font-mono text-xs tabular-nums text-ink-4">
+                  Addendum {i + 1} · {stamp(a.created_at)}
+                </p>
+                <p className="mt-1.5 whitespace-pre-wrap leading-relaxed text-ink-2">
+                  {a.note || "No text was saved with this addendum."}
+                </p>
+              </li>
+            ))}
+          </ol>
+        )}
+      </SectionCard>
 
       {visit.is_author ? (
-        <form
-          action={addAddendum}
-          className="max-w-2xl rounded-[var(--radius-md)] border border-line bg-raised p-5"
+        <SectionCard
+          title="Append addendum"
+          titleId="add-addendum-heading"
+          description="An addendum is appended to this visit. The original note is never rewritten."
+          className="max-w-2xl"
         >
-          <input type="hidden" name="encounterId" value={visit.id} />
-          <label
-            htmlFor="text"
-            className="mb-1 block text-xs uppercase tracking-wide text-ink-4"
-          >
-            Add addendum
-          </label>
-          <textarea
-            id="text"
-            name="text"
-            rows={4}
-            placeholder="What changed, and why"
-            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4"
-          />
-          <p className="mt-1 text-xs text-ink-4">
-            An addendum is appended to this visit. The original note is never rewritten.
-          </p>
-          {visit.status === "in-progress" && (
-            <p className="mt-1 text-xs text-warn">
-              This visit is not signed yet. Addenda apply to a signed visit, so saving now will be
-              refused — edit the note instead.
-            </p>
-          )}
-          <SubmitButton className="mt-3 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold text-white hover:bg-accent-hover">
-            Add addendum
-          </SubmitButton>
-        </form>
+          <form action={addAddendum}>
+            <input type="hidden" name="encounterId" value={visit.id} />
+            <label
+              htmlFor="text"
+              className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3"
+            >
+              Add addendum
+            </label>
+            <textarea
+              id="text"
+              name="text"
+              rows={4}
+              placeholder="What changed, and why"
+              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+            />
+            {visit.status === "in-progress" && (
+              <div className="mt-3 flex items-start gap-2 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-3 py-2 text-xs text-warn">
+                <ShieldAlert
+                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>
+                  This visit is not signed yet. Addenda apply to a signed visit,
+                  so saving now will be refused — edit the note instead.
+                </span>
+              </div>
+            )}
+            <div className="mt-4">
+              <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold hover:bg-accent-hover">
+                <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add addendum</span>
+              </SubmitButton>
+            </div>
+          </form>
+        </SectionCard>
       ) : (
-        <p className="max-w-2xl text-sm text-ink-4">
-          Read-only: only the clinician who recorded this visit can add an addendum.
-        </p>
+        <div className="flex max-w-2xl items-center gap-2.5 rounded-[var(--radius-md)] border border-line bg-raised px-4 py-3 text-sm text-ink-3">
+          <Lock className="h-4 w-4 shrink-0 text-ink-4" aria-hidden="true" />
+          <span>
+            Read-only: only the clinician who recorded this visit can add an
+            addendum.
+          </span>
+        </div>
       )}
     </div>
   );

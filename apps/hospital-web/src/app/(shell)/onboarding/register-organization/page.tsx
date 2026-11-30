@@ -1,4 +1,9 @@
+import { Building2, ClipboardList, Send } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -38,6 +43,9 @@ function parseApplications(data: unknown): OrganizationApplicationRow[] {
   );
 }
 
+const INPUT_CLASS =
+  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink focus:outline-none";
+
 export default async function RegisterOrganizationPage({
   searchParams,
 }: {
@@ -51,75 +59,100 @@ export default async function RegisterOrganizationPage({
   );
   const applications = parseApplications(appData);
 
+  const pendingCount = applications.filter(
+    (a) => (a.verification_status ?? a.status ?? "pending") === "pending",
+  ).length;
+  const verifiedCount = applications.filter(
+    (a) => (a.verification_status ?? a.status) === "verified",
+  ).length;
+
+  const kpis: StatItem[] = [
+    {
+      label: "Submitted",
+      value: applications.length,
+      detail: "Total organization applications",
+      tone: "default",
+    },
+    {
+      label: "Pending review",
+      value: pendingCount,
+      detail: pendingCount > 0 ? "Awaiting platform verification" : "No pending items",
+      tone: pendingCount > 0 ? "warn" : "default",
+    },
+    {
+      label: "Verified",
+      value: verifiedCount,
+      detail: "Activated facilities",
+      tone: "accent",
+    },
+  ];
+
   return (
-    <div>
-      <header className="mb-6">
-        <h1 className="text-2xl font-semibold text-ink">Register organization</h1>
-        <p className="mt-1 max-w-prose text-sm text-ink-3">
-          Submit your legal healthcare organization and primary facility for platform verification.
-          Once verified, your facility becomes active and you can invite clinicians and staff.
-        </p>
-      </header>
+    <div className="space-y-8">
+      <PageHeader
+        kicker="Organization Onboarding"
+        title="Register organization"
+        subtitle="Submit your legal healthcare organization and primary facility for platform verification. Once verified, your facility becomes active and you can invite clinicians and staff."
+      />
 
-      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
-      {sp.ok === "submitted" && (
-        <Banner>
-          Organization application submitted. A platform administrator will verify your license
-          details and activate your primary facility.
-        </Banner>
-      )}
-      {listError && <Banner tone="warn">{refusal(listError.message)}</Banner>}
+      <div>
+        {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+        {sp.ok === "submitted" && (
+          <Banner>
+            Organization application submitted. A platform administrator will verify your license
+            details and activate your primary facility.
+          </Banner>
+        )}
+        {listError && <Banner tone="warn">{refusal(listError.message)}</Banner>}
+      </div>
 
-      <section
-        aria-labelledby="register-org-heading"
-        className="mb-8 rounded-[var(--radius-md)] border border-line bg-raised p-5"
+      <StatGrid items={kpis} />
+
+      <SectionCard
+        title="Organization & primary facility details"
+        titleId="register-org-heading"
+        description="Provide the legal entity name and registration number (SECP, PHC, PMDC, or NTN) along with your first operational branch."
       >
-        <h2 id="register-org-heading" className="text-lg font-semibold text-ink">
-          Organization &amp; primary facility details
-        </h2>
-        <p className="mt-1 max-w-prose text-xs text-ink-3">
-          Provide the legal entity name and registration number (SECP, PHC, PMDC, or NTN) along with
-          your first operational branch.
-        </p>
-
-        <form action={submitOrganizationApplication} className="mt-5 grid gap-4 sm:grid-cols-2">
+        <form action={submitOrganizationApplication} className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm">
-            <span className="mb-1 block text-ink-3">Organization legal name</span>
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">
+              Organization legal name
+            </span>
             <input
               name="orgName"
               required
               placeholder="e.g. Smile Center Healthcare Pvt Ltd"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+              className={INPUT_CLASS}
             />
           </label>
 
           <label className="text-sm">
-            <span className="mb-1 block text-ink-3">Registration / license number</span>
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">
+              Registration / license number
+            </span>
             <input
               name="legalRegNo"
               required
               placeholder="e.g. PHC-LHR-2026-00412"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+              className={`${INPUT_CLASS} font-mono`}
             />
           </label>
 
           <label className="text-sm">
-            <span className="mb-1 block text-ink-3">Primary facility name</span>
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">
+              Primary facility name
+            </span>
             <input
               name="facilityName"
               required
               placeholder="e.g. Smile Center Dental Clinic"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+              className={INPUT_CLASS}
             />
           </label>
 
           <label className="text-sm">
-            <span className="mb-1 block text-ink-3">Facility type</span>
-            <select
-              name="facilityType"
-              defaultValue="clinic"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-            >
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">Facility type</span>
+            <select name="facilityType" defaultValue="clinic" className={INPUT_CLASS}>
               <option value="clinic">Clinic</option>
               <option value="dental">Dental clinic</option>
               <option value="hospital">Hospital</option>
@@ -129,22 +162,18 @@ export default async function RegisterOrganizationPage({
           </label>
 
           <label className="text-sm">
-            <span className="mb-1 block text-ink-3">City</span>
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">City</span>
             <input
               name="city"
               required
               placeholder="e.g. Lahore"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+              className={INPUT_CLASS}
             />
           </label>
 
           <label className="text-sm">
-            <span className="mb-1 block text-ink-3">Booking mode</span>
-            <select
-              name="bookingMode"
-              defaultValue="both"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-            >
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">Booking mode</span>
+            <select name="bookingMode" defaultValue="both" className={INPUT_CLASS}>
               <option value="appointments">Appointments</option>
               <option value="token">Walk-in tokens</option>
               <option value="both">Both appointments &amp; walk-in tokens</option>
@@ -152,42 +181,61 @@ export default async function RegisterOrganizationPage({
           </label>
 
           <label className="text-sm sm:col-span-2">
-            <span className="mb-1 block text-ink-3">Verification document reference</span>
+            <span className="mb-1.5 block text-xs font-medium text-ink-2">
+              Verification document reference
+            </span>
             <input
               name="docLabel"
               placeholder="e.g. PMDC_Registration_2026.pdf or PHC certificate reference"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+              className={INPUT_CLASS}
             />
           </label>
 
-          <div className="sm:col-span-2">
-            <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-medium text-ink hover:bg-accent-hover">
-              Submit organization application
+          <div className="pt-1 sm:col-span-2">
+            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+              <Send className="h-4 w-4" aria-hidden="true" />
+              <span>Submit organization application</span>
             </SubmitButton>
           </div>
         </form>
-      </section>
+      </SectionCard>
 
-      <section aria-labelledby="applications-heading">
-        <h2 id="applications-heading" className="mb-3 text-lg font-semibold text-ink">
-          Your submitted applications
-        </h2>
-
+      <SectionCard
+        title="Your submitted applications"
+        titleId="applications-heading"
+        description="Track verification status and activation decisions for your submitted organizations."
+        noPadding
+      >
         {applications.length === 0 ? (
-          <p className="rounded-[var(--radius-md)] border border-line bg-raised p-4 text-sm text-ink-3">
-            No organization applications submitted yet.
-          </p>
+          <EmptyState
+            icon={<ClipboardList className="h-5 w-5" aria-hidden="true" />}
+            title="No organization applications submitted yet"
+            description="Complete the registration form above to submit your legal entity and primary facility for platform verification."
+          />
         ) : (
-          <div className="overflow-x-auto rounded-[var(--radius-md)] border border-line bg-raised">
+          <div className="overflow-x-auto">
             <table className="w-full border-collapse text-left text-sm">
+              <caption className="sr-only">Your submitted organization applications</caption>
               <thead>
-                <tr className="border-b border-line text-xs uppercase tracking-wide text-ink-3">
-                  <th className="px-4 py-3 font-medium">Organization</th>
-                  <th className="px-4 py-3 font-medium">Primary facility</th>
-                  <th className="px-4 py-3 font-medium">Type</th>
-                  <th className="px-4 py-3 font-medium">Registration no.</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Submitted</th>
+                <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Organization
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Primary facility
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Type
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Registration no.
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Status
+                  </th>
+                  <th scope="col" className="px-5 py-3 font-medium">
+                    Submitted
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -200,25 +248,38 @@ export default async function RegisterOrganizationPage({
                   const status = app.verification_status ?? app.status ?? "pending";
 
                   return (
-                    <tr key={key} className="align-top">
-                      <td className="px-4 py-3 font-medium text-ink">
-                        <div>{orgName}</div>
-                        {app.city && <div className="text-xs text-ink-3">{app.city}</div>}
+                    <tr
+                      key={key}
+                      className="align-top transition-colors hover:bg-hover/60"
+                    >
+                      <td className="px-5 py-3.5 font-medium text-ink">
+                        <div className="flex items-center gap-2">
+                          <Building2
+                            className="h-4 w-4 shrink-0 text-accent-ink"
+                            aria-hidden="true"
+                          />
+                          <span>{orgName}</span>
+                        </div>
+                        {app.city && (
+                          <div className="mt-0.5 pl-6 text-xs text-ink-3">{app.city}</div>
+                        )}
                       </td>
-                      <td className="px-4 py-3 text-ink-2">{facilityName}</td>
-                      <td className="px-4 py-3 capitalize text-ink-2">{facilityType}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-ink-2">
+                      <td className="px-5 py-3.5 text-ink-2">{facilityName}</td>
+                      <td className="px-5 py-3.5 capitalize text-ink-2">{facilityType}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs text-ink-2">
                         {app.legal_registration_no ?? "—"}
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-5 py-3.5">
                         <StatusBadge status={status} />
                         {status === "rejected" && app.rejection_reason && (
-                          <p className="mt-1 max-w-xs text-xs text-danger">
+                          <p className="mt-1.5 max-w-xs text-xs text-danger">
                             Reason: {app.rejection_reason}
                           </p>
                         )}
                       </td>
-                      <td className="px-4 py-3 text-xs text-ink-3">{stamp(app.created_at)}</td>
+                      <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-ink-3">
+                        {stamp(app.created_at)}
+                      </td>
                     </tr>
                   );
                 })}
@@ -226,7 +287,7 @@ export default async function RegisterOrganizationPage({
             </table>
           </div>
         )}
-      </section>
+      </SectionCard>
     </div>
   );
 }

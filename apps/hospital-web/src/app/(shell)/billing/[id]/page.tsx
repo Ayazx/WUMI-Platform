@@ -1,10 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import {
+  ArrowLeft,
+  Ban,
+  CheckCircle2,
+  CreditCard,
+  FileText,
+  Plus,
+  Printer,
+  User,
+} from "lucide-react";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { formatMoney } from "@/lib/money.mjs";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { SectionCard } from "@/components/ui/section-card";
+import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { addInvoiceLine, issueInvoice, voidInvoice } from "../actions";
@@ -30,6 +43,13 @@ type Invoice = {
 };
 
 type Service = { id: string; display: string; unit_price: number; category: string };
+
+const OK_MESSAGES: Record<string, string> = {
+  line: "Line added.",
+  issued: "Invoice issued — payment can now be recorded.",
+  paid: "Payment recorded.",
+  voided: "Invoice voided.",
+};
 
 export default async function InvoicePage({
   params,
@@ -64,104 +84,157 @@ export default async function InvoicePage({
   const isDraft = invoice.status === "draft";
   const payable = invoice.status === "issued" || invoice.status === "partially_paid";
 
+  const stats: StatItem[] = [
+    {
+      label: "Total",
+      value: formatMoney(invoice.total, invoice.currency),
+      detail: invoice.issued_at
+        ? `issued ${invoice.issued_at.slice(0, 16).replace("T", " ")}`
+        : "draft — editable until issued",
+    },
+    {
+      label: "Paid",
+      value: formatMoney(invoice.amount_paid, invoice.currency),
+      detail: `${invoice.payments.length} payment${invoice.payments.length === 1 ? "" : "s"} recorded`,
+      tone: "accent",
+    },
+    {
+      label: "Outstanding",
+      value: formatMoney(invoice.outstanding, invoice.currency),
+      detail: invoice.status === "void" ? "invoice voided" : "balance due",
+      tone:
+        invoice.status === "void"
+          ? "danger"
+          : Number(invoice.outstanding) > 0
+            ? "warn"
+            : "default",
+    },
+    {
+      label: "Line items",
+      value: invoice.lines.length,
+      detail: invoice.currency,
+    },
+  ];
+
   return (
     <div>
-
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="font-mono text-xs uppercase tracking-wide text-accent-ink">
-            {invoice.number}
-          </p>
-          <h1 className="mt-1 flex flex-wrap items-center gap-2 text-2xl font-semibold">
-            {formatMoney(invoice.total, invoice.currency)}
-            <StatusBadge status={invoice.status} />
-          </h1>
-          <p className="mt-1 text-sm text-ink-3">
-            paid {formatMoney(invoice.amount_paid, invoice.currency)} · outstanding{" "}
-            {formatMoney(invoice.outstanding, invoice.currency)}
-          </p>
-        </div>
-        <div className="flex gap-2">
-          <Link
-            href={`/billing/${invoice.id}/receipt`}
-            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
-          >
-            Receipt →
-          </Link>
-          <Link
-            href={`/patients/${invoice.patient_id}`}
-            className="rounded-lg border border-line-strong px-3 py-2 text-sm text-ink-2 hover:bg-raised"
-          >
-            Patient record →
-          </Link>
-        </div>
-      </div>
-
-      {sp.ok && (
-        <p
-          role="status"
-          className="mb-5 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
+      <header className="mb-8 border-b border-line pb-6">
+        <Link
+          href="/billing"
+          className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-ink-3 transition-colors hover:text-ink"
         >
-          {{
-            line: "Line added.",
-            issued: "Invoice issued — payment can now be recorded.",
-            paid: "Payment recorded.",
-            voided: "Invoice voided.",
-          }[sp.ok] ?? "Saved."}
-        </p>
-      )}
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>Back to billing</span>
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-ink">
+              {invoice.number}
+            </p>
+            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
+              <span className="font-mono tabular-nums">
+                {formatMoney(invoice.total, invoice.currency)}
+              </span>
+              <StatusBadge status={invoice.status} />
+            </h1>
+            <p className="mt-1.5 text-sm text-ink-3">
+              paid {formatMoney(invoice.amount_paid, invoice.currency)} · outstanding{" "}
+              {formatMoney(invoice.outstanding, invoice.currency)}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href={`/billing/${invoice.id}/receipt`}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            >
+              <Printer className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Receipt →</span>
+            </Link>
+            <Link
+              href={`/patients/${invoice.patient_id}`}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            >
+              <User className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Patient record →</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {sp.ok && <Banner tone="success">{OK_MESSAGES[sp.ok] ?? "Saved."}</Banner>}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {catalogError && <Banner tone="warn">{refusal(catalogError.message)}</Banner>}
+      {invoice.void_reason && <Banner tone="danger">Voided: {invoice.void_reason}</Banner>}
 
-      <section className="mb-8 overflow-x-auto rounded-xl border border-line">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-raised text-xs uppercase tracking-wide text-ink-4">
-            <tr>
-              {["Description", "Qty", "Unit", "Amount"].map((h) => (
-                <th key={h} className="px-3 py-2 font-medium">{h}</th>
+      <StatGrid items={stats} />
+
+      <SectionCard
+        title="Line items"
+        titleId="lines-heading"
+        description={
+          isDraft
+            ? "Draft lines can still be added before issuing this invoice."
+            : "Issued line items are immutable."
+        }
+        noPadding
+        className="mb-8"
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
+              <tr>
+                {["Description", "Qty", "Unit", "Amount"].map((h) => (
+                  <th key={h} className="px-4 py-3 font-medium">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-line">
+              {invoice.lines.map((l) => (
+                <tr key={l.id} className="transition-colors hover:bg-hover/60">
+                  <td className="px-4 py-3 font-medium text-ink-2">{l.description}</td>
+                  <td className="px-4 py-3 font-mono tabular-nums text-ink-3">
+                    {Number(l.quantity)}
+                  </td>
+                  <td className="px-4 py-3 font-mono tabular-nums text-ink-3">
+                    {formatMoney(l.unit_price, invoice.currency)}
+                  </td>
+                  <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
+                    {formatMoney(l.amount, invoice.currency)}
+                  </td>
+                </tr>
               ))}
-            </tr>
-          </thead>
-          <tbody>
-            {invoice.lines.map((l) => (
-              <tr key={l.id} className="border-t border-line">
-                <td className="px-3 py-2 text-ink-2">{l.description}</td>
-                <td className="px-3 py-2 tabular-nums text-ink-3">{Number(l.quantity)}</td>
-                <td className="px-3 py-2 tabular-nums text-ink-3">
-                  {formatMoney(l.unit_price, invoice.currency)}
-                </td>
-                <td className="px-3 py-2 tabular-nums text-ink-2">
-                  {formatMoney(l.amount, invoice.currency)}
-                </td>
-              </tr>
-            ))}
-            {invoice.lines.length === 0 && (
-              <tr className="border-t border-line">
-                <td colSpan={4} className="px-3 py-6 text-sm text-ink-4">
-                  No lines yet — add one below.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </section>
+              {invoice.lines.length === 0 && (
+                <tr>
+                  <td colSpan={4}>
+                    <EmptyState
+                      icon={<FileText className="h-5 w-5" aria-hidden="true" />}
+                      title="No lines yet — add one below."
+                      description="Choose a service from the facility catalog to add the first charge."
+                    />
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </SectionCard>
 
       {isDraft && (
-        <div className="mb-8 grid gap-4 lg:grid-cols-2">
-          <form
-            action={addInvoiceLine}
-            className="rounded-xl border border-line bg-raised p-5"
+        <div className="mb-8 grid gap-6 lg:grid-cols-2">
+          <SectionCard
+            title="Add a line"
+            titleId="add-line-heading"
+            description="Add a catalog service and quantity to this draft invoice."
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              Add a line
-            </h2>
-            <input type="hidden" name="invoiceId" value={invoice.id} />
-            <div className="grid gap-3">
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
+            <form action={addInvoiceLine} className="grid gap-4">
+              <input type="hidden" name="invoiceId" value={invoice.id} />
+              <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
                 Service
                 <select
                   name="serviceId"
-                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
+                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
                 >
                   {services.map((s) => (
                     <option key={s.id} value={s.id}>
@@ -170,7 +243,7 @@ export default async function InvoicePage({
                   ))}
                 </select>
               </label>
-              <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
+              <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
                 Quantity
                 <input
                   name="quantity"
@@ -178,94 +251,103 @@ export default async function InvoicePage({
                   step="0.01"
                   min="0.01"
                   defaultValue="1"
-                  className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
+                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm font-normal normal-case tracking-normal text-ink"
                 />
               </label>
-              <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-                Add line
+              <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                <span>Add line</span>
               </SubmitButton>
-            </div>
-          </form>
+            </form>
+          </SectionCard>
 
-          <form
-            action={issueInvoice}
-            className="rounded-xl border border-line bg-raised p-5"
+          <SectionCard
+            title="Issue"
+            titleId="issue-heading"
+            description="Freeze line items and open this invoice for payment."
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              Issue
-            </h2>
-            <input type="hidden" name="invoiceId" value={invoice.id} />
-            <p className="mb-3 text-sm text-ink-3">
-              Issuing freezes the lines. Nothing can be added or edited afterwards — a
-              mistake is fixed with a void and a fresh invoice.
-            </p>
-            <SubmitButton className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-              Issue invoice
-            </SubmitButton>
-          </form>
+            <form action={issueInvoice} className="flex h-full flex-col justify-between gap-4">
+              <input type="hidden" name="invoiceId" value={invoice.id} />
+              <p className="text-sm leading-relaxed text-ink-3">
+                Issuing freezes the lines. Nothing can be added or edited afterwards — a mistake is
+                fixed with a void and a fresh invoice.
+              </p>
+              <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                <span>Issue invoice</span>
+              </SubmitButton>
+            </form>
+          </SectionCard>
         </div>
       )}
 
       {payable && (
-        <div className="mb-8 grid gap-4 lg:grid-cols-2">
+        <div className="mb-8 grid gap-6 lg:grid-cols-2">
           <PaymentSubmitForm
             invoiceId={invoice.id}
             outstanding={Number(invoice.outstanding)}
           />
 
-          <form
-            action={voidInvoice}
-            className="rounded-xl border border-line bg-raised p-5"
+          <SectionCard
+            title="Void"
+            titleId="void-heading"
+            description="Cancel this invoice if it was issued in error."
           >
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              Void
-            </h2>
-            <input type="hidden" name="invoiceId" value={invoice.id} />
-            <label className="grid gap-1 text-xs uppercase tracking-wide text-ink-4">
-              Reason
-              <input
-                name="voidReason"
-                required
-                placeholder="Wrong patient"
-                className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm text-ink"
-              />
-            </label>
-            <p className="mt-2 text-xs text-ink-4">
-              Only possible while no payment is recorded.
-            </p>
-            <SubmitButton className="mt-3 rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-raised">
-              Void invoice
-            </SubmitButton>
-          </form>
+            <form action={voidInvoice} className="grid gap-4">
+              <input type="hidden" name="invoiceId" value={invoice.id} />
+              <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
+                Reason
+                <input
+                  name="voidReason"
+                  required
+                  placeholder="Wrong patient"
+                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                />
+              </label>
+              <p className="text-xs text-ink-4">Only possible while no payment is recorded.</p>
+              <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20">
+                <Ban className="h-4 w-4" aria-hidden="true" />
+                <span>Void invoice</span>
+              </SubmitButton>
+            </form>
+          </SectionCard>
         </div>
       )}
 
-      <section>
-        <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
-          Payments · {invoice.payments.length}
-        </h2>
-        <ul className="divide-y divide-line rounded-xl border border-line">
-          {invoice.payments.map((p) => (
-            <li key={p.id} className="flex items-center gap-3 px-4 py-3 text-sm">
-              <span className="tabular-nums text-ink-2">
-                {formatMoney(p.amount, invoice.currency)}
-              </span>
-              <span className="text-xs uppercase tracking-wide text-ink-4">{p.method}</span>
-              {p.reference && <span className="text-xs text-ink-4">{p.reference}</span>}
-              <span className="ms-auto text-xs text-ink-4">
-                {p.received_at.slice(0, 16).replace("T", " ")}
-              </span>
-            </li>
-          ))}
-          {invoice.payments.length === 0 && (
-            <li className="px-4 py-3 text-sm text-ink-4">Nothing received yet.</li>
-          )}
-        </ul>
-      </section>
-
-      {invoice.void_reason && (
-        <p className="mt-6 text-sm text-warn">Voided: {invoice.void_reason}</p>
-      )}
+      <SectionCard
+        title={`Payments · ${invoice.payments.length}`}
+        titleId="payments-heading"
+        description="Chronological log of all payments posted against this invoice."
+        noPadding
+      >
+        {invoice.payments.length === 0 ? (
+          <EmptyState
+            icon={<CreditCard className="h-5 w-5" aria-hidden="true" />}
+            title="Nothing received yet."
+            description="Recorded payments appear here with method, reference, and timestamp."
+          />
+        ) : (
+          <ul className="divide-y divide-line">
+            {invoice.payments.map((p) => (
+              <li
+                key={p.id}
+                className="flex flex-wrap items-center gap-3 px-5 py-3.5 text-sm transition-colors hover:bg-hover/60"
+              >
+                <span className="font-mono font-semibold tabular-nums text-ink">
+                  {formatMoney(p.amount, invoice.currency)}
+                </span>
+                <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide text-ink-3">
+                  {p.method.replace("_", " ")}
+                </span>
+                {p.reference && <span className="text-xs text-ink-3">{p.reference}</span>}
+                <span className="ms-auto font-mono text-xs text-ink-4">
+                  {p.received_at.slice(0, 16).replace("T", " ")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SectionCard>
     </div>
   );
 }

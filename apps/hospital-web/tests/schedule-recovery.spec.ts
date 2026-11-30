@@ -146,7 +146,7 @@ test("a claimed inbox item appears in an open tab without a reload", async ({ br
     await expect(claimer.getByRole("status")).toContainText(/claimed/i);
 
     // The poll is 30s ([UNVERIFIED] default), so allow a full tick plus render time.
-    await expect(watched).toContainText("claimed", { timeout: 45_000 });
+    await expect(watched).toContainText(/claimed/i, { timeout: 45_000 });
     expect(
       await watcher.evaluate(() => (window as unknown as { __g58Marker?: string }).__g58Marker),
       "the refresh must not be a full page reload",

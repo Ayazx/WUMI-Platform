@@ -26,7 +26,7 @@ export function SubmitButton({
     <button
       type="submit"
       disabled={Boolean(disabled) || !hydrated}
-      className={`${className} transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[var(--ease-out-expo)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100`}
+      className={`${className} transition-colors duration-150 ease-[var(--ease-out-expo)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100`}
       {...props}
     >
       {children}

@@ -1,5 +1,8 @@
-import Link from "next/link";
+import { AlertTriangle, GitMerge, ShieldAlert } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { EmptyState } from "@/components/ui/empty-state";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -38,75 +41,90 @@ export default async function MergePage({
   if (!allowed) {
     return (
       <div>
-        <h1 className="text-2xl font-semibold">Merging records is not open to you</h1>
-        <p className="mt-2 max-w-prose text-sm text-ink-2">
-          A merge joins two records for one person, so it is limited to facility administrators. Ask
-          one of them; they will need both app ids and the reason the records are the same person.
-        </p>
-        <Link href="/" className="mt-6 inline-block text-sm text-accent-ink underline">
-          Back to the overview
-        </Link>
+        <PageHeader
+          kicker="Identity Governance · ADR-0012"
+          title="Merging records is not open to you"
+          backHref="/"
+          backLabel="Back to the overview"
+        />
+        <SectionCard>
+          <EmptyState
+            icon={<ShieldAlert className="h-5 w-5" aria-hidden="true" />}
+            title="Administrator permission required"
+            description="A merge joins two records for one person, so it is limited to facility administrators. Ask one of them; they will need both app ids and the reason the records are the same person."
+            actionHref="/"
+            actionLabel="Back to the overview"
+          />
+        </SectionCard>
       </div>
     );
   }
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold">Merge two records for one person</h1>
-      <p className="mt-2 max-w-prose text-sm text-ink-2">
-        Nothing is deleted and no visit moves. The duplicate keeps its own rows, and the surviving
-        chart shows them. The other way round is one column, so an administrator can separate the two
-        again if this turns out to be two people.
-      </p>
+      <PageHeader
+        kicker="Identity Governance · ADR-0012"
+        title="Merge two records for one person"
+        subtitle={`${facility.name} · Join duplicate patient charts by relationship without deleting clinical history.`}
+      />
 
-      {(sp.ok || sp.err) && (
-        <p
-          role="status"
-          className={
-            sp.err
-              ? "mt-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn"
-              : "mt-6 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
-          }
-        >
-          {sp.err
-            ? refusal(sp.err)
-            : `Merged. The duplicate now opens ${sp.ok}; its visits and identifiers show on that chart.`}
-        </p>
+      {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+      {sp.ok && (
+        <Banner tone="success">
+          Merged. The duplicate now opens {sp.ok}; its visits and identifiers show on that chart.
+        </Banner>
       )}
 
-      <form action={mergeRecords} className="mt-6 grid max-w-xl gap-3">
-        <label className="text-sm text-ink-2">
-          Surviving record (app id)
-          <input
-            name="survivorAppId"
-            required
-            placeholder="WMH-…"
-            className="mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-          />
-        </label>
-        <label className="text-sm text-ink-2">
-          Duplicate to merge into it (app id)
-          <input
-            name="duplicateAppId"
-            required
-            placeholder="WMH-…"
-            className="mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-          />
-        </label>
-        <label className="text-sm text-ink-2">
-          Why are these one person?
-          <textarea
-            name="reason"
-            required
-            rows={3}
-            placeholder="Same CNIC, name misspelt at the second desk"
-            className="mt-1 w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-          />
-        </label>
-        <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-          Merge duplicate
-        </SubmitButton>
-      </form>
+      <div className="mb-6 flex max-w-2xl items-start gap-3 rounded-[var(--radius-md)] border border-warn/35 bg-warn-surface px-4 py-3.5 text-sm leading-relaxed text-warn">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        <p className="min-w-0">
+          Nothing is deleted and no visit moves. The duplicate keeps its own rows, and the surviving
+          chart shows them. The other way round is one column, so an administrator can separate the
+          two again if this turns out to be two people.
+        </p>
+      </div>
+
+      <SectionCard
+        title="Duplicate merge request"
+        titleId="merge-form-heading"
+        description="Provide both patient App IDs and the verified reason they represent the same person."
+        className="max-w-2xl"
+      >
+        <form action={mergeRecords} className="grid gap-4">
+          <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
+            Surviving record (app id)
+            <input
+              name="survivorAppId"
+              required
+              placeholder="WMH-…"
+              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+          <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
+            Duplicate to merge into it (app id)
+            <input
+              name="duplicateAppId"
+              required
+              placeholder="WMH-…"
+              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+          <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
+            Why are these one person?
+            <textarea
+              name="reason"
+              required
+              rows={3}
+              placeholder="Same CNIC, name misspelt at the second desk"
+              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+            />
+          </label>
+          <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+            <GitMerge className="h-4 w-4" aria-hidden="true" />
+            <span>Merge duplicate</span>
+          </SubmitButton>
+        </form>
+      </SectionCard>
     </div>
   );
 }
