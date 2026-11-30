@@ -114,7 +114,7 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
     await expect(regStatus).toBeVisible({ timeout: 15_000 });
 
     const regText = await regStatus.innerText();
-    const appIdMatch = regText.match(/App ID:\s*(WMH-[A-Z0-9-]+)/i);
+    const appIdMatch = regText.match(/App ID:\s*(WMH-[A-Z0-9=-]+)/i);
     expect(appIdMatch, `Expected App ID in status banner: ${regText}`).not.toBeNull();
     const appId = appIdMatch![1].trim();
 
@@ -128,7 +128,7 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
     expect(patientHref, "Expected Open patient record link").toMatch(/^\/patients\/[0-9a-f-]{36}$/i);
     const patientId = patientHref!.replace("/patients/", "");
 
-    // Book an open slot on /schedule
+    // Book an open slot on /schedule (advance date if after clinic hours or weekend)
     await nurse.goto(`${BASE}/schedule`);
     await nurse.getByLabel("Patient CNIC or card").fill(cnic);
     await nurse.getByRole("button", { name: "Find" }).click();
@@ -137,11 +137,25 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
       .locator('form:has(input[name="patientId"]) button')
       .filter({ hasText: /\d{2}:\d{2}–\d{2}:\d{2}/ })
       .first();
+
+    for (let offset = 1; offset <= 4; offset += 1) {
+      if (await openSlotButton.isVisible().catch(() => false)) break;
+      const baseDate = await nurse.getByLabel("Date").inputValue();
+      const nextDate = new Date(`${baseDate}T12:00:00Z`);
+      nextDate.setUTCDate(nextDate.getUTCDate() + 1);
+      const isoDate = nextDate.toISOString().slice(0, 10);
+      await nurse.getByLabel("Patient CNIC or card").fill(cnic);
+      await nurse.getByLabel("Date").fill(isoDate);
+      await nurse.getByRole("button", { name: "Find" }).click();
+      await nurse.waitForLoadState("networkidle");
+    }
+
     await expect(openSlotButton, "Expected at least one open slot to book on /schedule").toBeVisible({
       timeout: 15_000,
     });
     await openSlotButton.click();
     await expect(nurse).toHaveURL(/\/queue\?ok=booked/, { timeout: 15_000 });
+    const bookedDate = new URL(nurse.url()).searchParams.get("date");
 
     // On /queue, find the new patient's row and click Arrive
     const nurseQueueRow = nurse.locator("tr", { has: nurse.locator(`a[href="/patients/${patientId}"]`) }).first();
@@ -357,7 +371,7 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
     // =========================================================================
     const { page: admin } = track(await signIn(browser, "clinic.admin@wumihealth.dev"));
 
-    await admin.goto(`${BASE}/queue`);
+    await admin.goto(bookedDate ? `${BASE}/queue?date=${encodeURIComponent(bookedDate)}` : `${BASE}/queue`);
     const adminQueueRow = admin
       .locator("tr", { has: admin.locator(`a[href="/patients/${patientId}"]`) })
       .first();

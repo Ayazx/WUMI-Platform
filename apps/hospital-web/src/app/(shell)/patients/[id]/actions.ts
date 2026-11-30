@@ -52,6 +52,7 @@ export async function createOrder(formData: FormData) {
   const { supabase } = await client();
   const patientId = String(formData.get("patientId") ?? "");
   const encounterId = String(formData.get("encounterId") ?? "");
+  const targetLabId = String(formData.get("targetLabId") ?? "").trim();
 
   const { error } = await supabase.rpc("api_create_service_request", {
     p_encounter_id: encounterId,
@@ -60,6 +61,8 @@ export async function createOrder(formData: FormData) {
     p_display: String(formData.get("display") ?? ""),
     p_reason: String(formData.get("reason") ?? "") || null,
     p_priority: String(formData.get("priority") ?? "routine"),
+    p_visibility_scope: targetLabId ? "targeted" : "global",
+    p_target_facility_ids: targetLabId ? [targetLabId] : null,
   });
   if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
 
@@ -72,6 +75,7 @@ export async function prescribe(formData: FormData) {
   const { supabase } = await client();
   const patientId = String(formData.get("patientId") ?? "");
   const [code, display] = String(formData.get("medication") ?? "").split("|");
+  const targetPharmacyId = String(formData.get("targetPharmacyId") ?? "").trim();
 
   const { error } = await supabase.rpc("api_create_medication_request", {
     p_encounter_id: String(formData.get("encounterId") ?? ""),
@@ -90,11 +94,116 @@ export async function prescribe(formData: FormData) {
     p_allergy_override: formData.get("allergyOverride") === "on",
     p_allergy_override_reason:
       String(formData.get("allergyOverrideReason") ?? "") || null,
+    p_visibility_scope: targetPharmacyId ? "targeted" : "global",
+    p_target_pharmacy_ids: targetPharmacyId ? [targetPharmacyId] : null,
   });
   if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
 
   revalidatePath(`/patients/${patientId}`);
   redirect(`/patients/${patientId}?ok=prescribed`);
+}
+
+const VITAL_FIELDS = [
+  {
+    field: "systolicBp",
+    code: "8480-6",
+    display: "Systolic blood pressure",
+    unit: "mmHg",
+  },
+  {
+    field: "diastolicBp",
+    code: "8462-4",
+    display: "Diastolic blood pressure",
+    unit: "mmHg",
+  },
+  {
+    field: "pulse",
+    code: "8867-4",
+    display: "Heart rate",
+    unit: "beats/min",
+  },
+  {
+    field: "temp",
+    code: "8310-5",
+    display: "Body temperature",
+    unit: "°C",
+  },
+  {
+    field: "weight",
+    code: "29463-7",
+    display: "Body weight",
+    unit: "kg",
+  },
+] as const;
+
+/** Records one or more LOINC-coded vital sign observations against an open encounter. */
+export async function recordVitals(formData: FormData) {
+  const { supabase } = await client();
+  const patientId = String(formData.get("patientId") ?? "");
+  const encounterId = String(formData.get("encounterId") ?? "");
+
+  const entries: { code: string; display: string; unit: string; value: number }[] = [];
+  for (const spec of VITAL_FIELDS) {
+    const raw = String(formData.get(spec.field) ?? "").trim();
+    if (!raw) continue;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value <= 0) {
+      redirect(`/patients/${patientId}?err=invalid_argument`);
+    }
+    entries.push({
+      code: spec.code,
+      display: spec.display,
+      unit: spec.unit,
+      value,
+    });
+  }
+
+  if (entries.length === 0) {
+    redirect(`/patients/${patientId}?err=invalid_argument`);
+  }
+
+  for (const entry of entries) {
+    const { error } = await supabase.rpc("api_record_observation", {
+      p_encounter_id: encounterId,
+      p_code_system: "http://loinc.org",
+      p_code_code: entry.code,
+      p_code_display: entry.display,
+      p_value_quantity: entry.value,
+      p_value_unit: entry.unit,
+    });
+    if (error) {
+      redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+    }
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  redirect(`/patients/${patientId}?ok=vitals`);
+}
+
+/** Records an ICD-10 diagnosis against an open encounter. */
+export async function addDiagnosis(formData: FormData) {
+  const { supabase } = await client();
+  const patientId = String(formData.get("patientId") ?? "");
+  const encounterId = String(formData.get("encounterId") ?? "");
+  const [code, display] = String(formData.get("diagnosis") ?? "").split("|");
+  const note = String(formData.get("note") ?? "").trim() || null;
+
+  if (!code || !display) {
+    redirect(`/patients/${patientId}?err=invalid_argument`);
+  }
+
+  const { error } = await supabase.rpc("api_add_encounter_diagnosis", {
+    p_encounter_id: encounterId,
+    p_system: "http://hl7.org/fhir/sid/icd-10",
+    p_code: code,
+    p_display: display,
+    p_rank: 1,
+    p_note: note,
+  });
+  if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+
+  revalidatePath(`/patients/${patientId}`);
+  redirect(`/patients/${patientId}?ok=diagnosis`);
 }
 
 /**

@@ -34,9 +34,16 @@ const localTime = (iso: string | null) =>
 export default async function QueuePage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; date?: string }>;
 }) {
   const sp = await searchParams;
+  const selectedDate = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null;
+  const dateRangeArgs = selectedDate
+    ? {
+        p_from: new Date(Date.parse(`${selectedDate}T00:00:00Z`) - 14 * 3600 * 1000).toISOString(),
+        p_to: new Date(Date.parse(`${selectedDate}T00:00:00Z`) + 38 * 3600 * 1000).toISOString(),
+      }
+    : {};
   const supabase = await createServerSupabase();
 
   const [facility, { data: practitioners, error: practitionersError }] = await Promise.all([
@@ -49,7 +56,7 @@ export default async function QueuePage({
     family_name: string;
   }[];
 
-  // Reception's day board: every practitioner's book for the facility-local "today",
+  // Reception's day board: every practitioner's book for the facility-local day,
   // merged here because api_get_provider_schedule is per-provider (and defaults `from`
   // to the facility's own local day start, which is the day reception means).
   const schedules = facility
@@ -59,6 +66,7 @@ export default async function QueuePage({
             .rpc("api_get_provider_schedule", {
               p_practitioner_id: p.id,
               p_organization_id: facility.id,
+              ...dateRangeArgs,
             })
             .then(({ data, error }) => ({ data, error })),
         ),
@@ -69,7 +77,12 @@ export default async function QueuePage({
   const rows = new Map<string, Appointment>();
   for (const schedule of schedules) {
     const list = (schedule.data as { appointments?: Appointment[] } | null)?.appointments ?? [];
-    for (const a of list) rows.set(a.id, a);
+    for (const a of list) {
+      if (selectedDate && a.start_time_local && !a.start_time_local.startsWith(selectedDate)) {
+        continue;
+      }
+      rows.set(a.id, a);
+    }
   }
   const appointments = [...rows.values()].sort((a, b) =>
     (a.start_time ?? "") < (b.start_time ?? "") ? -1 : 1,
@@ -208,12 +221,14 @@ export default async function QueuePage({
                             <>
                               <form action={arriveAppointment}>
                                 <input type="hidden" name="appointmentId" value={a.id} />
+                                {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
                                 <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
                                   Arrive
                                 </SubmitButton>
                               </form>
                               <form action={markNoShow}>
                                 <input type="hidden" name="appointmentId" value={a.id} />
+                                {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
                                 <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
                                   No-show
                                 </SubmitButton>
@@ -223,6 +238,7 @@ export default async function QueuePage({
                           {(open || arrived) && (
                             <form action={cancelAppointment}>
                               <input type="hidden" name="appointmentId" value={a.id} />
+                              {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
                               <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
                                 Cancel
                               </SubmitButton>

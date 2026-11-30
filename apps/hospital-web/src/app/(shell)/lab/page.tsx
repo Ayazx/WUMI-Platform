@@ -25,6 +25,40 @@ type Order = {
   patient_app_id: string;
 };
 
+type LabReport = {
+  id: string;
+  service_request_id: string;
+  patient_app_id: string;
+  status: string;
+  code_system: string | null;
+  code_code: string | null;
+  code_display: string | null;
+  priority: string | null;
+  issued_at: string | null;
+  updated_at: string | null;
+};
+
+function reportStatusBadgeClass(status: string): string {
+  const normalized = status.toLowerCase();
+  if (["final", "amended", "corrected", "appended"].includes(normalized)) {
+    return "border-success/35 bg-success-surface text-success";
+  }
+  if (normalized === "preliminary") {
+    return "border-warn/35 bg-warn-surface text-warn";
+  }
+  return "border-line-strong bg-raised text-ink-3";
+}
+
+function formatReportTimestamp(iso: string | null): string {
+  if (!iso) return "—";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "—";
+  return new Intl.DateTimeFormat("en-GB", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(date);
+}
+
 function priorityBadgeClass(priority: string): string {
   const normalized = priority.toLowerCase();
   if (normalized === "stat" || normalized === "urgent") {
@@ -43,13 +77,23 @@ export default async function LabPage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
-  const [{ data, error }, { data: pollSeconds }] = await Promise.all([
+  const [
+    { data, error },
+    { data: resultsData, error: resultsError },
+    { data: pollSeconds },
+  ] = await Promise.all([
     supabase.rpc("api_get_lab_inbox", {}),
+    supabase.rpc("api_get_lab_results", {
+      p_status_filter: null,
+      p_limit: 20,
+      p_offset: 0,
+    }),
     supabase.rpc("inbox_poll_interval_seconds"),
   ]);
 
   const pollInterval = Number(pollSeconds ?? 30);
   const orders = (data ?? []) as Order[];
+  const reports = Array.isArray(resultsData) ? (resultsData as LabReport[]) : [];
   const waiting = orders.filter((o) => !o.accepted).length;
   const inProgress = orders.filter((o) => o.accepted).length;
   const urgentCount = orders.filter((o) => {
@@ -113,7 +157,11 @@ export default async function LabPage({
               ? refusal(error.message)
               : sp.ok === "released"
                 ? "Report released."
-                : "Order claimed."}
+                : sp.ok === "held"
+                  ? "Order placed on hold."
+                  : sp.ok === "rejected"
+                    ? "Order rejected."
+                    : "Order claimed."}
         </Banner>
       )}
 
@@ -206,6 +254,86 @@ export default async function LabPage({
           </div>
         )}
       </SectionCard>
+
+      <div className="mt-6">
+        <SectionCard
+          title="Recent & Released Lab Reports"
+          titleId="lab-reports-heading"
+          description="Diagnostic reports created or released by this lab, ordered by most recently updated."
+          noPadding
+        >
+          {resultsError ? (
+            <div className="p-4">
+              <Banner tone="danger">{refusal(resultsError.message)}</Banner>
+            </div>
+          ) : reports.length === 0 ? (
+            <EmptyState
+              icon={<FileText className="h-5 w-5" aria-hidden="true" />}
+              title="No recent lab reports"
+              description="Draft, preliminary, and released reports for this laboratory will appear here."
+            />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
+                  <tr>
+                    <th className="px-4 py-3 font-semibold">Patient</th>
+                    <th className="px-4 py-3 font-semibold">Test</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 text-right font-semibold">
+                      Timestamp
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {reports.map((report) => (
+                    <tr
+                      key={report.id}
+                      className="transition-colors hover:bg-hover/60"
+                    >
+                      <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
+                        {report.patient_app_id}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <FileText
+                            className="h-3.5 w-3.5 shrink-0 text-ink-4"
+                            aria-hidden="true"
+                          />
+                          <span className="font-medium text-ink">
+                            {report.code_display ?? report.code_code ?? "—"}
+                          </span>
+                          {report.code_code && (
+                            <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
+                              {report.code_code}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${reportStatusBadgeClass(report.status)}`}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                          />
+                          {report.status}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono text-xs text-ink-3 tabular-nums">
+                        {formatReportTimestamp(
+                          report.issued_at ?? report.updated_at,
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </SectionCard>
+      </div>
     </div>
   );
 }

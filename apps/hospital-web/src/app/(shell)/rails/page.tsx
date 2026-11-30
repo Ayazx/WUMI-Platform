@@ -131,7 +131,7 @@ export default async function RailsPage() {
                     <EmptyState
                       icon={<Landmark className="h-5 w-5" aria-hidden="true" />}
                       title="No take accrued yet"
-                      description="No take accrued yet — it appears the moment a payment is recorded."
+                      description="Accrual entries appear the moment a payment is recorded."
                       actionHref="/billing"
                       actionLabel="Open billing"
                     />

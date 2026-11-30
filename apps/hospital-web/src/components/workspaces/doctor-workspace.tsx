@@ -166,6 +166,11 @@ export async function DoctorWorkspace({
       title: "View Schedule",
       description: "Inspect today's clinic slots and upcoming appointments.",
     },
+    {
+      href: "/dashboard",
+      title: "Executive Dashboard",
+      description: "Inspect 14-day patient flow, diagnostics turnaround, and facility telemetry.",
+    },
   ];
 
   return (

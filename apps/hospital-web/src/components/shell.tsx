@@ -1,10 +1,85 @@
+import { CommandPalette, type CommandRoute } from "@/components/command-palette";
 import { Nav } from "@/components/nav";
+import {
+  NotificationBell,
+  type NotificationItem,
+} from "@/components/notification-bell";
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatRoleLabel } from "@/components/workspaces/workspace-ui";
+import { visibleLinks } from "@/lib/dashboard-nav";
 import { refusal } from "@/lib/errors";
-import { activeOrganization, readFacilitiesResult } from "@/lib/facility-context";
+import {
+  activeOrganization,
+  readCachedDashboardCapabilities,
+  readFacilitiesResult,
+} from "@/lib/facility-context";
 import { switchFacility } from "@/lib/facility-actions";
+import { createServerSupabase } from "@/lib/supabase/server";
+
+const EXTRA_COMMAND_ROUTES: readonly CommandRoute[] = [
+  {
+    href: "/dashboard",
+    label: "Executive Dashboard",
+    section: "Analytics",
+    keywords: "metrics charts telemetry kpi revenue rails",
+  },
+  {
+    href: "/staff",
+    label: "Staff & Invites",
+    section: "Admin",
+    keywords: "roles members invitations permissions",
+  },
+  {
+    href: "/platform",
+    label: "Platform Console",
+    section: "Platform",
+    keywords: "super admin organizations global",
+  },
+  {
+    href: "/onboarding/register-organization",
+    label: "Register Organization",
+    section: "Onboarding",
+    keywords: "new clinic hospital branch",
+  },
+];
+
+function parseNotifications(raw: unknown): NotificationItem[] {
+  if (!Array.isArray(raw)) return [];
+  const items: NotificationItem[] = [];
+  for (const row of raw) {
+    if (!row || typeof row !== "object") continue;
+    const rec = row as Record<string, unknown>;
+    const id = typeof rec.id === "string" ? rec.id : null;
+    const title = typeof rec.title === "string" ? rec.title : null;
+    if (!id || !title) continue;
+    items.push({
+      id,
+      title,
+      body: typeof rec.body === "string" ? rec.body : null,
+      kind: typeof rec.kind === "string" ? rec.kind : null,
+      resource_type:
+        typeof rec.resource_type === "string" ? rec.resource_type : null,
+      created_at: typeof rec.created_at === "string" ? rec.created_at : null,
+      read_at: typeof rec.read_at === "string" ? rec.read_at : null,
+    });
+  }
+  return items;
+}
+
+async function readNotificationsSafe(): Promise<NotificationItem[]> {
+  try {
+    const supabase = await createServerSupabase();
+    const { data, error } = await supabase.rpc("api_list_my_notifications", {
+      p_limit: 10,
+      p_offset: 0,
+    });
+    if (error) return [];
+    return parseNotifications(data);
+  } catch {
+    return [];
+  }
+}
 
 /**
  * ADR-0016 Phase 2 — one shell for every protected route. Pages own data and
@@ -16,13 +91,27 @@ export async function Shell({ children }: { children: React.ReactNode }) {
   const organizationId = await activeOrganization(facilities);
   const current = facilities.find((row) => row.organization_id === organizationId);
 
+  const [capabilities, notifications] = await Promise.all([
+    organizationId ? readCachedDashboardCapabilities(organizationId) : null,
+    readNotificationsSafe(),
+  ]);
+
+  const commandRoutes: CommandRoute[] = [
+    ...visibleLinks(capabilities).map((link) => ({
+      href: link.href,
+      label: link.label,
+      section: "Desk",
+    })),
+    ...EXTRA_COMMAND_ROUTES,
+  ];
+
   return (
     <div className="min-h-screen bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <Nav />
       <main className="min-w-0 min-h-screen bg-surface text-ink">
-        {(facilities.length > 1 || current) && (
-          <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 sm:px-8 print:hidden">
-            <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
+        <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 sm:px-8 print:hidden">
+          <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
               {facilities.length > 1 ? (
                 <form
                   action={switchFacility}
@@ -67,8 +156,13 @@ export async function Shell({ children }: { children: React.ReactNode }) {
                 </div>
               ) : null}
             </div>
-          </header>
-        )}
+
+            <div className="flex shrink-0 items-center gap-2">
+              <CommandPalette routes={commandRoutes} />
+              <NotificationBell notifications={notifications} />
+            </div>
+          </div>
+        </header>
         <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
           {facilitiesError && <Banner tone="danger">{refusal(facilitiesError)}</Banner>}
           {children}

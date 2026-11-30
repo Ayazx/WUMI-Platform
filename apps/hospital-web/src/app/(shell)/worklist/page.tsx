@@ -15,9 +15,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatGrid } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { cancelOrder } from "./actions";
 
 export const instant = false;
 
@@ -113,8 +115,12 @@ function PriorityBadge({ priority }: { priority: string | null | undefined }) {
   );
 }
 
-export default async function WorklistPage() {
-  const supabase = await createServerSupabase();
+export default async function WorklistPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; err?: string }>;
+}) {
+  const [sp, supabase] = await Promise.all([searchParams, createServerSupabase()]);
   const facility = await selectedFacility(supabase);
   const { data, error } = facility
     ? await supabase.rpc("api_get_clinician_worklist", {
@@ -165,6 +171,8 @@ export default async function WorklistPage() {
         }
       />
 
+      {sp.ok === "cancelled" && <Banner tone="success">Order cancelled.</Banner>}
+      {sp.err && <Banner tone="danger">{refusal(sp.err)}</Banner>}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
       <StatGrid
@@ -327,12 +335,20 @@ export default async function WorklistPage() {
                           {formatTimestamp(order.authored_on)}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3">
-                          <Link
-                            href={`/patients/${order.patient_id}`}
-                            className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
-                          >
-                            Open chart →
-                          </Link>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/patients/${order.patient_id}`}
+                              className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
+                            >
+                              Open chart →
+                            </Link>
+                            <form action={cancelOrder}>
+                              <input type="hidden" name="serviceRequestId" value={order.id} />
+                              <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/15">
+                                Cancel
+                              </SubmitButton>
+                            </form>
+                          </div>
                         </td>
                       </tr>
                     ))}

@@ -13,6 +13,8 @@ async function transition(
   const supabase = await createServerSupabase();
   await requireFacilityOrRedirect(supabase, "/queue");
   const id = String(formData.get("appointmentId") ?? "");
+  const day = String(formData.get("date") ?? "");
+  const daySuffix = /^\d{4}-\d{2}-\d{2}$/.test(day) ? `&date=${encodeURIComponent(day)}` : "";
   const args: Record<string, unknown> =
     rpc === "api_cancel_appointment"
       ? { p_appointment_id: id, p_reason: String(formData.get("reason") ?? "") || null }
@@ -21,17 +23,17 @@ async function transition(
   const { data, error } = await supabase.rpc(rpc, args);
   const result = (data ?? {}) as Record<string, unknown>;
 
-  if (error) redirect(`/queue?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/queue?err=${encodeURIComponent(error.message)}${daySuffix}`);
 
   // Each RPC reports success under its own verb; anything else is a refusal with a reason.
   const ok = Object.values(result).some((v) => v === true);
   if (!ok) {
     const reason = String(result.reason ?? "refused");
-    redirect(`/queue?err=${encodeURIComponent(reason)}`);
+    redirect(`/queue?err=${encodeURIComponent(reason)}${daySuffix}`);
   }
 
   revalidatePath("/queue");
-  redirect("/queue?ok=1");
+  redirect(`/queue?ok=1${daySuffix}`);
 }
 
 export async function arriveAppointment(formData: FormData) {

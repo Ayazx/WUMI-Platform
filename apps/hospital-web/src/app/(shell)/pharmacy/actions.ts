@@ -83,3 +83,38 @@ export async function dispensePrescription(formData: FormData) {
   revalidatePath("/pharmacy");
   redirect("/pharmacy?ok=dispensed");
 }
+
+/** Places a claimed prescription on hold (optional reason stored encrypted). */
+export async function holdPrescription(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const requestId = String(formData.get("requestId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim() || null;
+
+  const { error } = await supabase.rpc("api_hold_medication_request", {
+    p_medication_request_id: requestId,
+    p_reason: reason,
+  });
+  if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+
+  revalidatePath("/pharmacy");
+  redirect("/pharmacy?ok=held");
+}
+
+/** Declines a claimed prescription with a required reason (min 10 chars). */
+export async function declinePrescription(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const requestId = String(formData.get("requestId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 10) {
+    redirect("/pharmacy?err=reason_required");
+  }
+
+  const { error } = await supabase.rpc("api_decline_medication_request", {
+    p_medication_request_id: requestId,
+    p_reason: reason,
+  });
+  if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+
+  revalidatePath("/pharmacy");
+  redirect("/pharmacy?ok=declined");
+}

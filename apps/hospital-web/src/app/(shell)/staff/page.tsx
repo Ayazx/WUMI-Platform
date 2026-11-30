@@ -1,7 +1,9 @@
+import Link from "next/link";
 import {
   CheckCircle2,
   KeyRound,
   Mail,
+  Shield,
   ShieldCheck,
   UserCheck,
   UserPlus,
@@ -65,12 +67,38 @@ type AdminUserRow = {
   overrides?: AdminUserOverride[];
 };
 
+type PermissionCatalogItem = {
+  permission: string;
+  description?: string | null;
+};
+
+type RolePermissionItem = {
+  role: string;
+  permission: string;
+};
+
+type PermissionCatalog = {
+  permissions: PermissionCatalogItem[];
+  role_permissions: RolePermissionItem[];
+};
+
 const stamp = (value: string | null | undefined) =>
   value ? value.slice(0, 16).replace("T", " ") : "—";
 
 function parseArray<T>(data: unknown): T[] {
   if (!Array.isArray(data)) return [];
   return data.filter((item): item is T => item !== null && typeof item === "object");
+}
+
+function parseCatalog(data: unknown): PermissionCatalog {
+  if (!data || typeof data !== "object") {
+    return { permissions: [], role_permissions: [] };
+  }
+  const obj = data as Record<string, unknown>;
+  return {
+    permissions: parseArray<PermissionCatalogItem>(obj.permissions),
+    role_permissions: parseArray<RolePermissionItem>(obj.role_permissions),
+  };
 }
 
 const INPUT_CLASS =
@@ -100,20 +128,36 @@ export default async function StaffPage({
   const [
     { data: invitesData, error: invitesError },
     { data: usersData, error: usersError },
+    { data: catalogData, error: catalogError },
   ] = isAdmin
     ? await Promise.all([
         activeFacilityId
           ? supabase.rpc("api_list_staff_invites", { p_facility_id: activeFacilityId })
           : Promise.resolve({ data: [], error: null }),
         supabase.rpc("api_list_admin_users"),
+        supabase.rpc("api_get_permission_catalog"),
       ])
     : [
         { data: [], error: null },
         { data: [], error: null },
+        { data: null, error: null },
       ];
 
   const invites = parseArray<StaffInviteRow>(invitesData);
   const users = parseArray<AdminUserRow>(usersData);
+  const catalog = parseCatalog(catalogData);
+  const permissionDescriptions = new Map<string, string>(
+    catalog.permissions.map((p) => [p.permission, p.description ?? ""]),
+  );
+  const permissionsByRole = new Map<string, string[]>();
+  for (const item of catalog.role_permissions) {
+    const list = permissionsByRole.get(item.role) ?? [];
+    list.push(item.permission);
+    permissionsByRole.set(item.role, list);
+  }
+  const roleCatalogEntries = Array.from(permissionsByRole.entries()).sort(([a], [b]) =>
+    a.localeCompare(b),
+  );
 
   const activeStaffCount = users.filter((u) => u.status !== "pending" && u.status !== "suspended").length;
   const pendingApprovalCount = users.filter((u) => u.status === "pending").length;
@@ -180,6 +224,7 @@ export default async function StaffPage({
         )}
         {invitesError && <Banner tone="warn">{refusal(invitesError.message)}</Banner>}
         {usersError && <Banner tone="warn">{refusal(usersError.message)}</Banner>}
+        {catalogError && <Banner tone="warn">{refusal(catalogError.message)}</Banner>}
       </div>
 
       {isAdmin && <StatGrid items={kpis} />}
@@ -373,9 +418,21 @@ export default async function StaffPage({
                           className="align-top transition-colors hover:bg-hover/60"
                         >
                           <td className="px-5 py-3.5">
-                            <div className="font-medium text-ink">{user.email}</div>
+                            <Link
+                              href={`/staff/${user.id}`}
+                              className="font-medium text-ink underline-offset-2 transition-colors hover:text-accent-ink hover:underline"
+                            >
+                              {user.email}
+                            </Link>
                             {user.display_name && (
-                              <div className="mt-0.5 text-xs text-ink-3">{user.display_name}</div>
+                              <div className="mt-0.5 text-xs text-ink-3">
+                                <Link
+                                  href={`/staff/${user.id}`}
+                                  className="hover:text-accent-ink hover:underline"
+                                >
+                                  {user.display_name}
+                                </Link>
+                              </div>
                             )}
                             {user.role_request_reason && (
                               <div className="mt-1 text-xs text-ink-3">
@@ -409,41 +466,93 @@ export default async function StaffPage({
                             )}
                           </td>
                           <td className="px-5 py-3.5">
-                            {user.status === "pending" ? (
-                              <form
-                                action={approveStaffMember}
-                                className="flex flex-wrap items-center gap-2"
-                              >
-                                <input type="hidden" name="targetUserId" value={user.id} />
-                                <select
-                                  name="role"
-                                  aria-label={`Assign role for ${user.email}`}
-                                  defaultValue={defaultApproveRole}
-                                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent-ink focus:outline-none"
+                            <div className="flex flex-wrap items-center gap-2">
+                              {user.status === "pending" ? (
+                                <form
+                                  action={approveStaffMember}
+                                  className="flex flex-wrap items-center gap-2"
                                 >
-                                  {INVITABLE_ROLES.map((item) => (
-                                    <option key={item.value} value={item.value}>
-                                      {item.label}
-                                    </option>
-                                  ))}
-                                </select>
-                                <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
-                                  <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>Approve</span>
-                                </SubmitButton>
-                              </form>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 text-xs text-ink-3">
-                                <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                                <span>Active</span>
-                              </span>
-                            )}
+                                  <input type="hidden" name="targetUserId" value={user.id} />
+                                  <select
+                                    name="role"
+                                    aria-label={`Assign role for ${user.email}`}
+                                    defaultValue={defaultApproveRole}
+                                    className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink focus:border-accent-ink focus:outline-none"
+                                  >
+                                    {INVITABLE_ROLES.map((item) => (
+                                      <option key={item.value} value={item.value}>
+                                        {item.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
+                                    <UserCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>Approve</span>
+                                  </SubmitButton>
+                                </form>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 text-xs text-ink-3">
+                                  <CheckCircle2 className="h-3.5 w-3.5 text-success" aria-hidden="true" />
+                                  <span>Active</span>
+                                </span>
+                              )}
+                              <Link
+                                href={`/staff/${user.id}`}
+                                className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                              >
+                                <span>Manage →</span>
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       );
                     })}
                   </tbody>
                 </table>
+              </div>
+            )}
+          </SectionCard>
+
+          <SectionCard
+            title="Role permission catalog"
+            titleId="permission-catalog-heading"
+            description="Read-only reference of default permissions assigned to each facility role. Open any staff member above to apply per-user overrides."
+            noPadding
+          >
+            {roleCatalogEntries.length === 0 ? (
+              <EmptyState
+                icon={<Shield className="h-5 w-5" aria-hidden="true" />}
+                title="Permission catalog unavailable"
+                description="No role-to-permission mappings were returned for this account."
+              />
+            ) : (
+              <div className="divide-y divide-line">
+                {roleCatalogEntries.map(([role, perms]) => (
+                  <div
+                    key={role}
+                    className="grid gap-3 px-5 py-4 sm:grid-cols-[200px_1fr] sm:items-start"
+                  >
+                    <div>
+                      <div className="text-sm font-semibold capitalize text-ink">
+                        {role.replace(/_/g, " ")}
+                      </div>
+                      <div className="mt-0.5 font-mono text-[11px] text-ink-4">
+                        {perms.length} default {perms.length === 1 ? "permission" : "permissions"}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {perms.map((perm) => (
+                        <span
+                          key={`${role}-${perm}`}
+                          title={permissionDescriptions.get(perm) || undefined}
+                          className="inline-flex items-center rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] text-ink-2"
+                        >
+                          {perm}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </SectionCard>

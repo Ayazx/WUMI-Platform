@@ -3,7 +3,9 @@ import {
   FileText,
   FlaskConical,
   Lock,
+  PauseCircle,
   ShieldAlert,
+  XCircle,
 } from "lucide-react";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
@@ -13,7 +15,12 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
-import { releaseReport, saveResults } from "./actions";
+import {
+  holdLabOrder,
+  rejectLabOrder,
+  releaseReport,
+  saveResults,
+} from "./actions";
 
 export const instant = false;
 
@@ -432,6 +439,66 @@ export default async function LabResultPage({
               </SubmitButton>
             </div>
           </form>
+        </SectionCard>
+      )}
+
+      {!released && (order.status === "active" || order.status === "on-hold") && (
+        <SectionCard
+          title="Order actions"
+          titleId="order-actions-heading"
+          description="Place this order on hold while awaiting specimen clarification, or reject it with a clinical reason to notify the ordering clinician."
+        >
+          <div className="space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-band/40 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">Hold order</p>
+                <p className="mt-0.5 text-xs text-ink-3">
+                  Pauses processing and notifies the ordering clinician without
+                  cancelling the request.
+                </p>
+              </div>
+              <form action={holdLabOrder} className="shrink-0">
+                <input type="hidden" name="orderId" value={orderId} />
+                <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-warn/45 bg-warn-surface px-3.5 py-2 text-xs font-semibold text-warn hover:bg-hover">
+                  <PauseCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Put on hold</span>
+                </SubmitButton>
+              </form>
+            </div>
+
+            <form
+              action={rejectLabOrder}
+              className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface/20 px-4 py-3.5"
+            >
+              <input type="hidden" name="orderId" value={orderId} />
+              <label
+                htmlFor="rejection-reason"
+                className="block text-sm font-medium text-ink"
+              >
+                Rejection reason
+              </label>
+              <p className="mt-0.5 text-xs text-ink-3">
+                Revokes the order and sends an encrypted reason to the ordering
+                clinician (minimum 10 characters).
+              </p>
+              <div className="mt-3 flex flex-wrap items-center gap-3">
+                <input
+                  id="rejection-reason"
+                  name="reason"
+                  type="text"
+                  required
+                  minLength={10}
+                  placeholder="Specimen hemolyzed / insufficient volume — please recollect"
+                  aria-label="Rejection reason"
+                  className="min-w-[240px] flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+                />
+                <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-4 py-2 text-xs font-semibold text-danger hover:bg-hover">
+                  <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Reject order</span>
+                </SubmitButton>
+              </div>
+            </form>
+          </div>
         </SectionCard>
       )}
     </div>

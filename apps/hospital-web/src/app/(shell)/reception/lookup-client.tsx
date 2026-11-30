@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import {
   CalendarPlus,
+  Check,
   CheckCircle2,
   Clock,
+  Copy,
   ScanLine,
   Search,
   SearchX,
@@ -47,6 +49,19 @@ export function ReceptionLookup({
   usableService: { service_code: string; provider_name: string } | null;
 }) {
   const [state, formAction] = useActionState(lookupReceptionPatient, initialState);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  async function copyAppId(appId: string) {
+    try {
+      await navigator.clipboard.writeText(appId);
+      setCopiedId(appId);
+      setTimeout(() => {
+        setCopiedId((current) => (current === appId ? null : current));
+      }, 2000);
+    } catch {
+      // Clipboard unavailable in insecure contexts; fail silently.
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -110,12 +125,36 @@ export function ReceptionLookup({
                         className="align-top transition-colors hover:bg-hover/50"
                       >
                         <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
-                          <Link
-                            href={`/patients/${r.patient_id}`}
-                            className="font-medium text-accent-ink underline-offset-2 hover:underline"
-                          >
-                            {r.app_id ?? "—"}
-                          </Link>
+                          {r.app_id ? (
+                            <div className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken/70 px-2 py-0.5">
+                              <Link
+                                href={`/patients/${r.patient_id}`}
+                                className="font-semibold text-accent-ink underline-offset-2 hover:underline"
+                              >
+                                {r.app_id}
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => copyAppId(r.app_id!)}
+                                aria-label={`Copy App ID ${r.app_id}`}
+                                title={copiedId === r.app_id ? "Copied" : "Copy App ID"}
+                                className="inline-flex items-center rounded-[var(--radius-sm)] p-0.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
+                              >
+                                {copiedId === r.app_id ? (
+                                  <Check className="h-3 w-3 text-success" aria-hidden="true" />
+                                ) : (
+                                  <Copy className="h-3 w-3" aria-hidden="true" />
+                                )}
+                              </button>
+                            </div>
+                          ) : (
+                            <Link
+                              href={`/patients/${r.patient_id}`}
+                              className="font-medium text-accent-ink underline-offset-2 hover:underline"
+                            >
+                              —
+                            </Link>
+                          )}
                         </td>
                         <td className="whitespace-nowrap px-4 py-3 font-medium">
                           <Link

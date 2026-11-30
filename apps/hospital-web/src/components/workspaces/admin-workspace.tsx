@@ -89,10 +89,15 @@ export async function AdminWorkspace({
 
   const actions: ActionCardItem[] = [
     {
+      href: "/dashboard",
+      title: "Executive Dashboard",
+      description: "Inspect 14-day patient flow, revenue rails, diagnostics, and governance telemetry.",
+      emphasis: "primary",
+    },
+    {
       href: "/staff",
       title: "Staff & Role Invites",
       description: "Issue role-bound invite codes, approve staff, and manage overrides.",
-      emphasis: "primary",
     },
     {
       href: "/billing",

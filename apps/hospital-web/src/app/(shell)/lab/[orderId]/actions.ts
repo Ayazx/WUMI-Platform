@@ -83,3 +83,42 @@ export async function releaseReport(formData: FormData) {
   revalidatePath("/lab");
   redirect(`/lab?ok=released`);
 }
+
+/** Places a claimed lab order on hold (e.g. awaiting specimen clarification). */
+export async function holdLabOrder(formData: FormData) {
+  const orderId = String(formData.get("orderId") ?? "").trim();
+  const supabase = await createServerSupabase();
+
+  const { error } = await supabase.rpc("api_hold_service_request", {
+    p_service_request_id: orderId,
+  });
+  if (error) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/lab");
+  revalidatePath(`/lab/${orderId}`);
+  redirect("/lab?ok=held");
+}
+
+/** Rejects a claimed lab order with a required clinical reason (min 10 chars). */
+export async function rejectLabOrder(formData: FormData) {
+  const orderId = String(formData.get("orderId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+  if (reason.length < 10) {
+    redirect(`/lab/${orderId}?err=reason_required`);
+  }
+
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("api_reject_service_request", {
+    p_service_request_id: orderId,
+    p_reason: reason,
+  });
+  if (error) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath("/lab");
+  revalidatePath(`/lab/${orderId}`);
+  redirect("/lab?ok=rejected");
+}

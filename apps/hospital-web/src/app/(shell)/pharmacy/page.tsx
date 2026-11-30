@@ -1,5 +1,12 @@
 import { Fragment } from "react";
-import { CheckCircle2, Lock, Pill, ShieldAlert } from "lucide-react";
+import {
+  CheckCircle2,
+  Lock,
+  PauseCircle,
+  Pill,
+  ShieldAlert,
+  XCircle,
+} from "lucide-react";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { InboxRefresh } from "@/components/inbox-refresh";
@@ -10,7 +17,12 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { acceptPrescription, dispensePrescription } from "./actions";
+import {
+  acceptPrescription,
+  declinePrescription,
+  dispensePrescription,
+  holdPrescription,
+} from "./actions";
 import { DispenseForm } from "./dispense-form";
 import { reasonOptions } from "@/lib/pharmacy-ack.mjs";
 
@@ -197,7 +209,11 @@ export default async function PharmacyPage({
               ? refusal(error.message)
               : sp.ok === "accepted"
                 ? "Prescription claimed."
-                : "Dispensed."}
+                : sp.ok === "held"
+                  ? "Prescription placed on hold."
+                  : sp.ok === "declined"
+                    ? "Prescription declined."
+                    : "Dispensed."}
         </Banner>
       )}
 
@@ -332,6 +348,64 @@ export default async function PharmacyPage({
                           </div>
                         </td>
                       </tr>
+                      {r.accepted && r.status === "active" && (
+                        <tr className="bg-sunken/35">
+                          <td colSpan={5} className="px-4 py-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="font-mono text-[11px] uppercase tracking-[0.06em] text-ink-4">
+                                Order disposition
+                              </span>
+                              <div className="flex flex-wrap items-start gap-2">
+                                <form action={holdPrescription}>
+                                  <input
+                                    type="hidden"
+                                    name="requestId"
+                                    value={r.id}
+                                  />
+                                  <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-2.5 py-1 text-xs font-semibold text-warn hover:bg-hover">
+                                    <PauseCircle
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Hold</span>
+                                  </SubmitButton>
+                                </form>
+                                <details className="group">
+                                  <summary className="inline-flex cursor-pointer list-none items-center gap-1 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2.5 py-1 text-xs font-semibold text-danger transition-colors hover:bg-hover [&::-webkit-details-marker]:hidden">
+                                    <XCircle
+                                      className="h-3.5 w-3.5"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Decline</span>
+                                  </summary>
+                                  <form
+                                    action={declinePrescription}
+                                    className="mt-2 flex flex-wrap items-center gap-1.5"
+                                  >
+                                    <input
+                                      type="hidden"
+                                      name="requestId"
+                                      value={r.id}
+                                    />
+                                    <input
+                                      name="reason"
+                                      type="text"
+                                      required
+                                      minLength={10}
+                                      placeholder="Decline reason (min 10 chars)"
+                                      aria-label="Decline reason"
+                                      className="w-48 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2 py-1 text-xs text-ink placeholder:text-ink-4"
+                                    />
+                                    <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-2.5 py-1 text-xs font-semibold text-danger hover:bg-hover">
+                                      <span>Confirm decline</span>
+                                    </SubmitButton>
+                                  </form>
+                                </details>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                       {checkFailed && (
                         <tr className="bg-danger-surface/30">
                           <td colSpan={5} className="px-4 py-3">

@@ -118,5 +118,5 @@ export async function bookAppointment(formData: FormData) {
   }
 
   (await cookies()).delete(SCHEDULE_PATIENT_COOKIE);
-  redirect("/queue?ok=booked");
+  redirect(day ? `/queue?ok=booked&date=${encodeURIComponent(day)}` : "/queue?ok=booked");
 }

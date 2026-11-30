@@ -3,9 +3,47 @@ import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { createOrder, finalizeEncounter, prescribe, saveEncounter } from "./actions";
+import {
+  addDiagnosis,
+  createOrder,
+  finalizeEncounter,
+  prescribe,
+  recordVitals,
+  saveEncounter,
+} from "./actions";
 
 export const instant = false;
+
+type FacilityOption = { id: string; name: string };
+
+const COMMON_ICD10_DIAGNOSES: readonly [string, string][] = [
+  ["I10", "Essential hypertension"],
+  ["E11.9", "Type 2 diabetes mellitus"],
+  ["J06.9", "Acute upper respiratory infection"],
+  ["A90", "Dengue fever"],
+  ["D50.9", "Iron deficiency anaemia"],
+  ["K29.7", "Gastritis"],
+  ["K02.9", "Dental caries"],
+];
+
+function normalizeFacilities(raw: unknown): FacilityOption[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw &&
+        typeof raw === "object" &&
+        Array.isArray((raw as { facilities?: unknown }).facilities)
+      ? (raw as { facilities: unknown[] }).facilities
+      : [];
+  const out: FacilityOption[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const fid = String(row.id ?? row.facility_id ?? "").trim();
+    const name = String(row.name ?? "").trim();
+    if (fid && name) out.push({ id: fid, name });
+  }
+  return out;
+}
 
 type Summary = {
   access?: Record<string, unknown>;
@@ -112,7 +150,12 @@ export default async function PatientPage({
   }[];
   const draft = visits.find((v) => v.status === "in-progress");
 
-  const [{ data: thread }, { data: formulary }] = draft
+  const [
+    { data: thread },
+    { data: formulary },
+    { data: labFacilitiesRaw },
+    { data: pharmacyFacilitiesRaw },
+  ] = draft
     ? await Promise.all([
         supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
         supabase
@@ -121,11 +164,21 @@ export default async function PatientPage({
           .eq("system", "urn:wumi:formulary")
           .order("display")
           .limit(60),
+        supabase.rpc("api_list_lab_facilities").then(
+          (res) => res,
+          () => ({ data: null }),
+        ),
+        supabase.rpc("api_list_pharmacy_facilities").then(
+          (res) => res,
+          () => ({ data: null }),
+        ),
       ])
-    : [{ data: null }, { data: null }];
+    : [{ data: null }, { data: null }, { data: null }, { data: null }];
 
   const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
+  const labFacilities = normalizeFacilities(labFacilitiesRaw);
+  const pharmacyFacilities = normalizeFacilities(pharmacyFacilitiesRaw);
 
   const activeAllergies = (s.allergies ?? []).filter(
     (a) => a.status !== "entered-in-error",
@@ -161,6 +214,8 @@ export default async function PatientPage({
                 signed: "Encounter signed and closed.",
                 ordered: "Test ordered — it is now in the lab inbox.",
                 prescribed: "Prescription written — it is now in the pharmacy inbox.",
+                vitals: "Vitals recorded.",
+                diagnosis: "Diagnosis recorded.",
               } as Record<string, string>)[sp.ok ?? ""] ?? "Saved."}
         </p>
       )}
@@ -370,6 +425,160 @@ export default async function PatientPage({
 
           {draft && (
             <>
+              {/* Record Vitals Card */}
+              <form
+                action={recordVitals}
+                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
+              >
+                <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                    Record vitals
+                  </h2>
+                </div>
+                <input type="hidden" name="patientId" value={id} />
+                <input type="hidden" name="encounterId" value={draft.id} />
+                <div className="grid gap-3.5 p-5">
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                    <div>
+                      <label
+                        htmlFor="vital-systolic-bp"
+                        className="mb-1 block text-xs font-medium text-ink-3"
+                      >
+                        Systolic BP (mmHg)
+                      </label>
+                      <input
+                        id="vital-systolic-bp"
+                        name="systolicBp"
+                        type="number"
+                        step="1"
+                        min="1"
+                        placeholder="120"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="vital-diastolic-bp"
+                        className="mb-1 block text-xs font-medium text-ink-3"
+                      >
+                        Diastolic BP (mmHg)
+                      </label>
+                      <input
+                        id="vital-diastolic-bp"
+                        name="diastolicBp"
+                        type="number"
+                        step="1"
+                        min="1"
+                        placeholder="80"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="vital-pulse"
+                        className="mb-1 block text-xs font-medium text-ink-3"
+                      >
+                        Pulse (beats/min)
+                      </label>
+                      <input
+                        id="vital-pulse"
+                        name="pulse"
+                        type="number"
+                        step="1"
+                        min="1"
+                        placeholder="72"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="vital-temp"
+                        className="mb-1 block text-xs font-medium text-ink-3"
+                      >
+                        Temp (°C)
+                      </label>
+                      <input
+                        id="vital-temp"
+                        name="temp"
+                        type="number"
+                        step="0.1"
+                        min="25"
+                        placeholder="37.0"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </div>
+                    <div>
+                      <label
+                        htmlFor="vital-weight"
+                        className="mb-1 block text-xs font-medium text-ink-3"
+                      >
+                        Weight (kg)
+                      </label>
+                      <input
+                        id="vital-weight"
+                        name="weight"
+                        type="number"
+                        step="0.1"
+                        min="0.5"
+                        placeholder="70.0"
+                        className={`${INPUT_CLASS} tabular-nums`}
+                      />
+                    </div>
+                  </div>
+                  <div className="pt-1">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                      Record vitals
+                    </SubmitButton>
+                  </div>
+                </div>
+              </form>
+
+              {/* Record Diagnosis (ICD-10) Card */}
+              <form
+                action={addDiagnosis}
+                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
+              >
+                <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                    Record diagnosis (ICD-10)
+                  </h2>
+                </div>
+                <input type="hidden" name="patientId" value={id} />
+                <input type="hidden" name="encounterId" value={draft.id} />
+                <div className="grid gap-3.5 p-5">
+                  <div>
+                    <label
+                      htmlFor="icd10-diagnosis"
+                      className="mb-1 block text-xs font-medium text-ink-3"
+                    >
+                      ICD-10 diagnosis
+                    </label>
+                    <select
+                      id="icd10-diagnosis"
+                      name="diagnosis"
+                      className={INPUT_CLASS}
+                    >
+                      {COMMON_ICD10_DIAGNOSES.map(([code, display]) => (
+                        <option key={code} value={`${code}|${display}`}>
+                          {code} — {display}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    name="note"
+                    aria-label="Diagnosis note"
+                    placeholder="Diagnosis note (optional)"
+                    className={INPUT_CLASS}
+                  />
+                  <div className="pt-1">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                      Add diagnosis
+                    </SubmitButton>
+                  </div>
+                </div>
+              </form>
+
               {/* Order a Test Card */}
               <form
                 action={createOrder}
@@ -414,6 +623,27 @@ export default async function PatientPage({
                     placeholder="Clinical reason"
                     className={INPUT_CLASS}
                   />
+                  <div>
+                    <label
+                      htmlFor="target-lab"
+                      className="mb-1 block text-xs font-medium text-ink-3"
+                    >
+                      Target lab
+                    </label>
+                    <select
+                      id="target-lab"
+                      name="targetLabId"
+                      defaultValue=""
+                      className={INPUT_CLASS}
+                    >
+                      <option value="">All labs (global)</option>
+                      {labFacilities.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div className="pt-1">
                     <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
                       Send to lab
@@ -502,6 +732,27 @@ export default async function PatientPage({
                     placeholder="Instructions (after meals…)"
                     className={INPUT_CLASS}
                   />
+                  <div>
+                    <label
+                      htmlFor="target-pharmacy"
+                      className="mb-1 block text-xs font-medium text-ink-3"
+                    >
+                      Target pharmacy
+                    </label>
+                    <select
+                      id="target-pharmacy"
+                      name="targetPharmacyId"
+                      defaultValue=""
+                      className={INPUT_CLASS}
+                    >
+                      <option value="">All pharmacies (global)</option>
+                      {pharmacyFacilities.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
                   <div className="rounded-[var(--radius-sm)] border border-warn/30 bg-warn-surface/35 p-3">
                     <label className="flex items-center gap-2 text-xs font-medium text-warn">
                       <input
