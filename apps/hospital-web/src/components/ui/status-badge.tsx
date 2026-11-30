@@ -3,7 +3,10 @@
  * per screen (WF-06). Unknown statuses render neutrally rather than crashing on
  * a status the UI has not learned yet.
  */
-const statuses: Record<string, { label: string; tone: "neutral" | "open" | "active" | "done" | "closed" }> = {
+const statuses: Record<
+  string,
+  { label: string; tone: "neutral" | "open" | "active" | "done" | "closed" }
+> = {
   // appointments
   booked: { label: "Expected", tone: "open" },
   arrived: { label: "In waiting room", tone: "active" },
@@ -31,10 +34,10 @@ const statuses: Record<string, { label: string; tone: "neutral" | "open" | "acti
 
 const tones = {
   neutral: "bg-raised text-ink-3 border-line-strong",
-  open: "bg-accent-surface text-accent-ink border-accent/40",
-  active: "bg-warn-surface text-warn border-warn/40",
-  done: "bg-success-surface text-success border-success/40",
-  closed: "bg-danger-surface text-danger border-danger/40",
+  open: "bg-accent-surface text-accent-ink border-accent-ink/35",
+  active: "bg-warn-surface text-warn border-warn/35",
+  done: "bg-success-surface text-success border-success/35",
+  closed: "bg-danger-surface text-danger border-danger/35",
 } as const;
 
 export function StatusBadge({ status }: { status: string }) {
@@ -44,8 +47,9 @@ export function StatusBadge({ status }: { status: string }) {
   };
   return (
     <span
-      className={`inline-block rounded border px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${tones[meta.tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-[var(--lift-sm)] transition-colors duration-150 ease-[var(--ease-out-expo)] ${tones[meta.tone]}`}
     >
+      <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
       {meta.label}
     </span>
   );

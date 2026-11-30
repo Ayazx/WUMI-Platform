@@ -1,7 +1,7 @@
 const tones = {
-  success: "border-success/40 bg-success-surface text-success",
-  warn: "border-warn/40 bg-warn-surface text-warn",
-  danger: "border-danger/40 bg-danger-surface text-danger",
+  success: "border-success/35 bg-success-surface text-success",
+  warn: "border-warn/35 bg-warn-surface text-warn",
+  danger: "border-danger/35 bg-danger-surface text-danger",
 } as const;
 
 export type BannerTone = keyof typeof tones;
@@ -18,8 +18,15 @@ export function Banner({
   children: React.ReactNode;
 }) {
   return (
-    <p role="status" className={`mb-5 rounded-[var(--radius-sm)] border px-3 py-2 text-sm ${tones[tone]}`}>
-      {children}
+    <p
+      role="status"
+      className={`mb-5 flex items-start gap-2.5 rounded-[var(--radius-md)] border px-3.5 py-2.5 text-sm font-medium leading-relaxed shadow-[var(--lift-sm)] transition-colors duration-150 ease-[var(--ease-out-expo)] ${tones[tone]}`}
+    >
+      <span
+        aria-hidden="true"
+        className="mt-2 inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+      />
+      <span className="min-w-0 flex-1">{children}</span>
     </p>
   );
 }

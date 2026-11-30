@@ -18,6 +18,15 @@ type Summary = {
   timeline?: unknown[];
 };
 
+function getInitials(given?: string, family?: string): string {
+  const first = (given ?? "").trim().charAt(0).toUpperCase();
+  const last = (family ?? "").trim().charAt(0).toUpperCase();
+  return `${first}${last}` || "PT";
+}
+
+const INPUT_CLASS =
+  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors duration-150 focus:border-accent-ink";
+
 export default async function PatientPage({
   params,
   searchParams,
@@ -42,28 +51,36 @@ export default async function PatientPage({
   // who has lost access is a lie about the patient, and a dangerous one: it reads as "nothing wrong".
   if (recordError || !record) {
     return (
-      <div>
-        <h1 className="text-2xl font-semibold">This record is not open to you</h1>
+      <div className="max-w-xl rounded-[var(--radius-lg)] border border-line bg-raised p-6 shadow-[var(--lift-sm)]">
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-4">
+          Record Access
+        </p>
+        <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink">
+          This record is not open to you
+        </h1>
         {sp.ok === "signed" && (
           <p
             role="status"
-            className="mt-4 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
+            className="mt-4 rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface/50 px-3.5 py-2.5 text-sm text-accent-ink"
           >
             Encounter signed and closed.
           </p>
         )}
         {/* Deliberately not refusal(): the generic "your role cannot look patients up" copy is about
             the reception lookup, and it would be a lie here. The reason is stated below instead. */}
-        <p className="mt-2 max-w-prose text-sm text-ink-2">
+        <p className="mt-3 max-w-prose text-sm leading-relaxed text-ink-2">
           You are signed in, but nothing on this patient is visible to you right now.
         </p>
-        <p className="mt-4 max-w-prose text-sm text-ink-3">
+        <p className="mt-3 max-w-prose text-sm leading-relaxed text-ink-3">
           Access to a patient record comes from treatment, the patient&apos;s consent, or break-glass.
           A visit that has been signed and closed is no longer an open treatment relationship — which
           is why signing a visit removes the record from your list. Nothing has been lost: the note is
           stored, and the patient can still show it to you.
         </p>
-        <Link href="/queue" className="mt-6 inline-block text-sm text-accent-ink underline">
+        <Link
+          href="/queue"
+          className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink underline-offset-4 hover:underline"
+        >
           Back to the queue
         </Link>
       </div>
@@ -107,53 +124,33 @@ export default async function PatientPage({
       ])
     : [{ data: null }, { data: null }];
 
-  const items = ((thread as { items?: Record<string, string>[] } | null)?.items ?? []);
+  const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
+
+  const activeAllergies = (s.allergies ?? []).filter(
+    (a) => a.status !== "entered-in-error",
+  );
+  const initials = getInitials(patient.given_name, patient.family_name);
 
   return (
     <div>
-
-      <header className="mb-4">
-        {/* A merged record answers with the survivor (ADR-0012), and the page says which id was asked
-            for. Silence here would let a desk believe it opened the record it typed. */}
-        {sp.mergedFrom && (
-          <p className="mb-3 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn">
-            You opened a record that has been merged into this one. Everything below is the surviving
-            patient; the record you asked for ({sp.mergedFrom.slice(0, 8)}…) is kept, not deleted, and can be
-            separated again by an administrator.
-          </p>
-        )}
-        <h1 className="text-2xl font-semibold">
-          {patient.given_name} {patient.family_name}
-        </h1>
-        <p className="mt-1 text-sm text-ink-3">
-          {patient.app_id} · {patient.gender} · born {patient.birth_date}
+      {/* A merged record answers with the survivor (ADR-0012), and the page says which id was asked
+          for. Silence here would let a desk believe it opened the record it typed. */}
+      {sp.mergedFrom && (
+        <p className="mb-4 rounded-[var(--radius-md)] border border-warn/40 bg-warn-surface/60 px-4 py-3 text-sm text-warn">
+          You opened a record that has been merged into this one. Everything below is the surviving
+          patient; the record you asked for ({sp.mergedFrom.slice(0, 8)}…) is kept, not deleted, and can be
+          separated again by an administrator.
         </p>
-      </header>
-
-      <p className="mb-6 inline-block rounded-lg border border-line-strong px-3 py-1.5 text-xs text-ink-2">
-        consent posture: <b>{String(access.posture ?? "—")}</b> · encounters{" "}
-        {access.consent_encounters ? "granted" : "not granted"} · labs{" "}
-        {access.consent_labs ? "granted" : "not granted"} · prescriptions{" "}
-        {access.consent_prescriptions ? "granted" : "not granted"}
-        {" · "}
-        {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
-            same access check — will not refuse. The route still answers 403 if it does. */}
-        <a
-          href={`/api/patients/${id}/export`}
-          className="text-accent-ink underline underline-offset-2"
-        >
-          Download record
-        </a>
-      </p>
+      )}
 
       {(sp.ok || sp.err) && (
         <p
           role="status"
           className={
             sp.err
-              ? "mb-6 rounded-lg border border-warn/40 bg-warn-surface/40 px-3 py-2 text-sm text-warn"
-              : "mb-6 rounded-lg border border-accent/30 bg-accent-surface/40 px-3 py-2 text-sm text-accent-ink"
+              ? "mb-4 rounded-[var(--radius-md)] border border-warn/40 bg-warn-surface/60 px-4 py-3 text-sm text-warn"
+              : "mb-4 rounded-[var(--radius-md)] border border-accent-ink/35 bg-accent-surface/50 px-4 py-3 text-sm text-accent-ink"
           }
         >
           {sp.err
@@ -168,176 +165,454 @@ export default async function PatientPage({
         </p>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Panel title="Active problems" rows={s.active_problems} nameKey="code_display" />
-        <Panel title="Allergies" rows={s.allergies} nameKey="code_display" />
-        <Panel title="Current medications" rows={s.current_medications} nameKey="code_display" />
-        <Panel title="Recent results" rows={s.recent_results} nameKey="code_display" />
-      </div>
+      {/* Patient Identity Banner Card */}
+      <header className="rounded-[var(--radius-lg)] border border-line bg-raised p-5 shadow-[var(--lift-sm)]">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <div
+              aria-hidden="true"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full border border-accent-ink/25 bg-accent-surface text-sm font-semibold tracking-tight text-accent-ink"
+            >
+              {initials}
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-ink sm:text-2xl">
+                {patient.given_name} {patient.family_name}
+              </h1>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-3">
+                <span className="font-mono font-medium text-ink-2">
+                  {patient.app_id}
+                </span>
+                <span aria-hidden="true" className="text-ink-4">
+                  ·
+                </span>
+                <span className="capitalize">{patient.gender}</span>
+                <span aria-hidden="true" className="text-ink-4">
+                  ·
+                </span>
+                <span className="tabular-nums">born {patient.birth_date}</span>
+              </p>
+            </div>
+          </div>
 
-      {draft && (
-        <div className="mt-8 grid gap-4 lg:grid-cols-2">
-          <form action={createOrder} className="rounded-xl border border-line bg-raised p-5">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              Order a test
-            </h2>
-            <input type="hidden" name="patientId" value={id} />
-            <input type="hidden" name="encounterId" value={draft.id} />
-            <input type="hidden" name="system" value="http://loinc.org" />
-            <div className="grid gap-3">
-              <select name="code" aria-label="Diagnosis code" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-                {[["58410-2", "CBC panel"], ["4548-4", "HbA1c"], ["2345-7", "Glucose"], ["2160-0", "Creatinine"]].map(([c, d]) => (
-                  <option key={c} value={c}>{d} ({c})</option>
-                ))}
-              </select>
-              <input name="display" required placeholder="Test name" defaultValue="CBC panel" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-              <input name="reason" placeholder="Clinical reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-              <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-                Send to lab
-              </SubmitButton>
-            </div>
-          </form>
-          <form action={prescribe} className="rounded-xl border border-line bg-raised p-5">
-            <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-              Prescribe
-            </h2>
-            <input type="hidden" name="patientId" value={id} />
-            <input type="hidden" name="encounterId" value={draft.id} />
-            <div className="grid gap-3">
-              <select name="medication" aria-label="Medication" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm">
-                {meds.map((m) => (
-                  <option key={m.code} value={`${m.code}|${m.display}`}>{m.display}</option>
-                ))}
-              </select>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <select name="frequency" aria-label="Frequency" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm">
-                  {["OD", "BD", "TDS", "QID"].map((f) => <option key={f} value={f}>{f}</option>)}
-                </select>
-                <input name="durationDays" aria-label="Duration (days)" type="number" min="1" defaultValue="7" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm" />
-                <input name="dispenseQuantity" aria-label="Dispense quantity" type="number" min="1" defaultValue="14" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm" />
-                <select name="doseUnit" aria-label="Dose unit" defaultValue="tablet" className="rounded-lg border border-line-strong bg-surface px-2 py-2 text-sm">
-                  {["tablet", "capsule", "ml", "mg", "mcg", "vial", "puff", "drop", "unit"].map((u) => (
-                    <option key={u} value={u}>{u}</option>
-                  ))}
-                </select>
-              </div>
-              <input name="instructions" placeholder="Instructions (after meals…)" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-              <label className="flex items-center gap-2 text-xs text-warn">
-                <input type="checkbox" name="allergyOverride" className="accent-accent" />
-                override allergy block
-              </label>
-              <input name="allergyOverrideReason" placeholder="Override reason" className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm" />
-              <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-                Prescribe
-              </SubmitButton>
-            </div>
-          </form>
+          {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
+              same access check — will not refuse. The route still answers 403 if it does. */}
+          <a
+            href={`/api/patients/${id}/export`}
+            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover hover:text-ink"
+          >
+            Download record
+          </a>
         </div>
-      )}
 
-      {draft && items.length > 0 && (
-        <section className="mt-6 rounded-xl border border-line bg-raised p-5">
-          <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
-            This encounter · {items.length}
-          </h2>
-          <ul className="divide-y divide-line">
-            {items.map((it, i) => (
-              <li key={i} className="flex items-center gap-3 py-2 text-sm">
-                <span className="rounded bg-raised px-2 py-0.5 text-xs uppercase text-ink-3">
-                  {it.entry_type?.replace("_", " ")}
-                </span>
-                <span className="text-ink-2">{it.title}</span>
-                <span className="ml-auto text-xs text-ink-4">{it.status}</span>
-              </li>
+        {activeAllergies.length > 0 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
+            <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-danger">
+              Allergy alert
+            </span>
+            {activeAllergies.slice(0, 6).map((a, idx) => (
+              <span
+                key={idx}
+                className="rounded-full border border-danger/35 bg-danger-surface px-2.5 py-0.5 text-xs font-medium text-danger"
+              >
+                {String(a.code_display ?? a.display ?? "Recorded allergy")}
+              </span>
             ))}
-          </ul>
-        </section>
-      )}
-
-      <section className="mt-8 rounded-xl border border-line bg-raised p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-          Encounter history · {visits.length}
-        </h2>
-        <ul className="divide-y divide-line">
-          {visits.slice(0, 8).map((v) => (
-            <li key={v.id} className="py-3 text-sm">
-              <div className="flex items-center gap-3">
-                <span className="rounded bg-raised px-2 py-0.5 text-xs uppercase text-ink-3">
-                  {v.status}
-                </span>
-                <Link href={`/visits/${v.id}`} className="text-accent-ink hover:underline">
-                  {v.reason ?? "View visit"}
-                </Link>
-                <span className="ml-auto text-xs text-ink-4">
-                  {v.period_start?.slice(0, 16).replace("T", " ")}
-                </span>
-              </div>
-              {v.note && (
-                <p className="mt-1 line-clamp-2 text-ink-3">{v.note}</p>
-              )}
-            </li>
-          ))}
-          {visits.length === 0 && (
-            <li className="py-3 text-sm text-ink-4">No encounters yet.</li>
-          )}
-        </ul>
-      </section>
-
-      <section className="mt-8 rounded-xl border border-line bg-raised p-5">
-        <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-ink-3">
-          {draft ? "Continue open visit" : "New encounter"}
-        </h2>
-
-        <form key={draft?.updated_at ?? "new"} action={saveEncounter} className="grid gap-3">
-          <input type="hidden" name="patientId" value={id} />
-          {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
-              save — which is why a patient's history filled with empty in-progress visits. */}
-          <input type="hidden" name="encounterId" value={draft?.id ?? ""} />
-          {/* The version this page read. If a colleague saves first, the server refuses rather than
-              letting this form quietly replace their note (G-65). */}
-          <input type="hidden" name="expectedUpdatedAt" value={draft?.updated_at ?? ""} />
-          <input
-            name="reason"
-            defaultValue={draft?.reason ?? ""}
-            placeholder="Reason for visit"
-            className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-          />
-          <textarea
-            name="note"
-            rows={5}
-            defaultValue={draft?.note ?? ""}
-            placeholder="Clinical note"
-            className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-          />
-          <textarea
-            name="assessment"
-            rows={3}
-            defaultValue={draft?.assessment ?? ""}
-            placeholder="Assessment"
-            className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm"
-          />
-          <SubmitButton className="w-fit rounded-lg bg-accent px-4 py-2 text-sm font-semibold">
-            Save encounter
-          </SubmitButton>
-        </form>
-
-        {/* The action existed with no control on any screen, so a visit could never be closed: every
-            patient accumulated open in-progress encounters. Signing is what makes a note final. */}
-        {draft && (
-          <form action={finalizeEncounter} className="mt-4 border-t border-line pt-4">
-            <input type="hidden" name="patientId" value={id} />
-            <input type="hidden" name="encounterId" value={draft.id} />
-            <p className="mb-2 text-xs text-ink-4">
-              Signing closes this visit. The note stays readable and can only be changed by an
-              addendum — it cannot be edited after signing.
-            </p>
-            <SubmitButton className="rounded-lg border border-line-strong px-4 py-2 text-sm text-ink-2 hover:bg-raised">
-              Sign and close encounter
-            </SubmitButton>
-          </form>
+            {activeAllergies.length > 6 && (
+              <span className="text-xs font-medium text-danger">
+                +{activeAllergies.length - 6} more
+              </span>
+            )}
+          </div>
         )}
-      </section>
 
+        <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line pt-3.5 text-xs text-ink-3">
+          <span>
+            consent posture:{" "}
+            <b className="font-semibold text-ink">
+              {String(access.posture ?? "—")}
+            </b>
+          </span>
+          <span aria-hidden="true" className="text-ink-4">
+            ·
+          </span>
+          <span>
+            encounters{" "}
+            <span
+              className={
+                access.consent_encounters ? "text-success" : "text-ink-4"
+              }
+            >
+              {access.consent_encounters ? "granted" : "not granted"}
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-ink-4">
+            ·
+          </span>
+          <span>
+            labs{" "}
+            <span className={access.consent_labs ? "text-success" : "text-ink-4"}>
+              {access.consent_labs ? "granted" : "not granted"}
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-ink-4">
+            ·
+          </span>
+          <span>
+            prescriptions{" "}
+            <span
+              className={
+                access.consent_prescriptions ? "text-success" : "text-ink-4"
+              }
+            >
+              {access.consent_prescriptions ? "granted" : "not granted"}
+            </span>
+          </span>
+        </p>
+      </header>
+
+      {/* Main 2-column EHR split */}
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        {/* Left Column: Active Encounter Documentation, Orders, Prescriptions, Sign-off */}
+        <div className="space-y-6">
+          {/* Encounter Documentation Card */}
+          <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-band/60 px-5 py-3.5">
+              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                {draft ? "Continue open visit" : "New encounter"}
+              </h2>
+              {draft && (
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wide text-accent-ink">
+                  <span
+                    aria-hidden="true"
+                    className="h-1.5 w-1.5 rounded-full bg-accent-ink"
+                  />
+                  In progress
+                </span>
+              )}
+            </div>
+
+            <form
+              key={draft?.updated_at ?? "new"}
+              action={saveEncounter}
+              className="grid gap-3.5 p-5"
+            >
+              <input type="hidden" name="patientId" value={id} />
+              {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
+                  save — which is why a patient's history filled with empty in-progress visits. */}
+              <input type="hidden" name="encounterId" value={draft?.id ?? ""} />
+              {/* The version this page read. If a colleague saves first, the server refuses rather than
+                  letting this form quietly replace their note (G-65). */}
+              <input
+                type="hidden"
+                name="expectedUpdatedAt"
+                value={draft?.updated_at ?? ""}
+              />
+              <div>
+                <input
+                  name="reason"
+                  defaultValue={draft?.reason ?? ""}
+                  placeholder="Reason for visit"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <textarea
+                  name="note"
+                  rows={5}
+                  defaultValue={draft?.note ?? ""}
+                  placeholder="Clinical note"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <textarea
+                  name="assessment"
+                  rows={3}
+                  defaultValue={draft?.assessment ?? ""}
+                  placeholder="Assessment"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div className="pt-1">
+                <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                  Save encounter
+                </SubmitButton>
+              </div>
+            </form>
+          </section>
+
+          {draft && items.length > 0 && (
+            <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+              <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                  This encounter · {items.length}
+                </h2>
+              </div>
+              <ul className="divide-y divide-line">
+                {items.map((it, i) => (
+                  <li
+                    key={i}
+                    className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm"
+                  >
+                    <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide text-ink-3">
+                      {it.entry_type?.replace("_", " ")}
+                    </span>
+                    <span className="font-medium text-ink-2">{it.title}</span>
+                    <span className="ml-auto font-mono text-[11px] uppercase text-ink-4">
+                      {it.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {draft && (
+            <>
+              {/* Order a Test Card */}
+              <form
+                action={createOrder}
+                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
+              >
+                <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                    Order a test
+                  </h2>
+                </div>
+                <input type="hidden" name="patientId" value={id} />
+                <input type="hidden" name="encounterId" value={draft.id} />
+                <input type="hidden" name="system" value="http://loinc.org" />
+                <div className="grid gap-3.5 p-5">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <select
+                      name="code"
+                      aria-label="Diagnosis code"
+                      className={INPUT_CLASS}
+                    >
+                      {[
+                        ["58410-2", "CBC panel"],
+                        ["4548-4", "HbA1c"],
+                        ["2345-7", "Glucose"],
+                        ["2160-0", "Creatinine"],
+                      ].map(([c, d]) => (
+                        <option key={c} value={c}>
+                          {d} ({c})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      name="display"
+                      required
+                      placeholder="Test name"
+                      defaultValue="CBC panel"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <input
+                    name="reason"
+                    placeholder="Clinical reason"
+                    className={INPUT_CLASS}
+                  />
+                  <div className="pt-1">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                      Send to lab
+                    </SubmitButton>
+                  </div>
+                </div>
+              </form>
+
+              {/* Prescribe Medication Card */}
+              <form
+                action={prescribe}
+                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
+              >
+                <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                    Prescribe
+                  </h2>
+                </div>
+                <input type="hidden" name="patientId" value={id} />
+                <input type="hidden" name="encounterId" value={draft.id} />
+                <div className="grid gap-3.5 p-5">
+                  <select
+                    name="medication"
+                    aria-label="Medication"
+                    className={INPUT_CLASS}
+                  >
+                    {meds.map((m) => (
+                      <option key={m.code} value={`${m.code}|${m.display}`}>
+                        {m.display}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                    <select
+                      name="frequency"
+                      aria-label="Frequency"
+                      className={INPUT_CLASS}
+                    >
+                      {["OD", "BD", "TDS", "QID"].map((f) => (
+                        <option key={f} value={f}>
+                          {f}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      name="durationDays"
+                      aria-label="Duration (days)"
+                      type="number"
+                      min="1"
+                      defaultValue="7"
+                      className={`${INPUT_CLASS} tabular-nums`}
+                    />
+                    <input
+                      name="dispenseQuantity"
+                      aria-label="Dispense quantity"
+                      type="number"
+                      min="1"
+                      defaultValue="14"
+                      className={`${INPUT_CLASS} tabular-nums`}
+                    />
+                    <select
+                      name="doseUnit"
+                      aria-label="Dose unit"
+                      defaultValue="tablet"
+                      className={INPUT_CLASS}
+                    >
+                      {[
+                        "tablet",
+                        "capsule",
+                        "ml",
+                        "mg",
+                        "mcg",
+                        "vial",
+                        "puff",
+                        "drop",
+                        "unit",
+                      ].map((u) => (
+                        <option key={u} value={u}>
+                          {u}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <input
+                    name="instructions"
+                    placeholder="Instructions (after meals…)"
+                    className={INPUT_CLASS}
+                  />
+                  <div className="rounded-[var(--radius-sm)] border border-warn/30 bg-warn-surface/35 p-3">
+                    <label className="flex items-center gap-2 text-xs font-medium text-warn">
+                      <input
+                        type="checkbox"
+                        name="allergyOverride"
+                        className="accent-accent"
+                      />
+                      override allergy block
+                    </label>
+                    <input
+                      name="allergyOverrideReason"
+                      placeholder="Override reason"
+                      className={`mt-2.5 ${INPUT_CLASS}`}
+                    />
+                  </div>
+                  <div className="pt-1">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                      Prescribe
+                    </SubmitButton>
+                  </div>
+                </div>
+              </form>
+
+              {/* Sign & Close Encounter Card */}
+              {/* The action existed with no control on any screen, so a visit could never be closed: every
+                  patient accumulated open in-progress encounters. Signing is what makes a note final. */}
+              <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+                <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                    Sign &amp; close encounter
+                  </h2>
+                </div>
+                <form action={finalizeEncounter} className="p-5">
+                  <input type="hidden" name="patientId" value={id} />
+                  <input type="hidden" name="encounterId" value={draft.id} />
+                  <p className="mb-4 text-xs leading-relaxed text-ink-3">
+                    Signing closes this visit. The note stays readable and can only be changed by an
+                    addendum — it cannot be edited after signing.
+                  </p>
+                  <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover">
+                    Sign and close encounter
+                  </SubmitButton>
+                </form>
+              </section>
+            </>
+          )}
+        </div>
+
+        {/* Right Column: Clinical Summary Rail */}
+        <aside className="space-y-4">
+          <Panel
+            title="Active problems"
+            rows={s.active_problems}
+            nameKey="code_display"
+          />
+          <Panel
+            title="Allergies"
+            rows={s.allergies}
+            nameKey="code_display"
+            tone="danger"
+          />
+          <Panel
+            title="Current medications"
+            rows={s.current_medications}
+            nameKey="code_display"
+          />
+          <Panel
+            title="Recent results"
+            rows={s.recent_results}
+            nameKey="code_display"
+          />
+
+          <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+            <div className="border-b border-line bg-band/60 px-4 py-3">
+              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                Encounter history · {visits.length}
+              </h2>
+            </div>
+            <ul className="divide-y divide-line">
+              {visits.slice(0, 8).map((v) => (
+                <li key={v.id} className="px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-ink-3">
+                      {v.status}
+                    </span>
+                    <Link
+                      href={`/visits/${v.id}`}
+                      className="font-medium text-accent-ink underline-offset-4 hover:underline"
+                    >
+                      {v.reason ?? "View visit"}
+                    </Link>
+                    <span className="ml-auto font-mono text-[11px] tabular-nums text-ink-4">
+                      {v.period_start?.slice(0, 16).replace("T", " ")}
+                    </span>
+                  </div>
+                  {v.note && (
+                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-3">
+                      {v.note}
+                    </p>
+                  )}
+                </li>
+              ))}
+              {visits.length === 0 && (
+                <li className="px-4 py-4 text-xs text-ink-4">
+                  No encounters yet.
+                </li>
+              )}
+            </ul>
+          </section>
+        </aside>
+      </div>
     </div>
   );
 }
@@ -346,26 +621,46 @@ function Panel({
   title,
   rows,
   nameKey,
+  tone = "default",
 }: {
   title: string;
   rows?: Record<string, unknown>[];
   nameKey: string;
+  tone?: "default" | "danger";
 }) {
   const visible = (rows ?? []).filter((r) => r.status !== "entered-in-error");
+  const isDangerAlert = tone === "danger" && visible.length > 0;
+
   return (
-    <section className="rounded-xl border border-line bg-raised p-5">
-      <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-ink-3">
-        {title} · {visible.length}
-      </h2>
-      <ul className="space-y-1 text-sm text-ink-2">
+    <section
+      className={`overflow-hidden rounded-[var(--radius-md)] border bg-raised shadow-[var(--lift-sm)] ${
+        isDangerAlert ? "border-danger/35" : "border-line"
+      }`}
+    >
+      <div
+        className={`flex items-center justify-between border-b px-4 py-3 ${
+          isDangerAlert
+            ? "border-danger/25 bg-danger-surface/40"
+            : "border-line bg-band/60"
+        }`}
+      >
+        <h2
+          className={`font-mono text-[11px] font-semibold uppercase tracking-[0.14em] ${
+            isDangerAlert ? "text-danger" : "text-ink-3"
+          }`}
+        >
+          {title} · {visible.length}
+        </h2>
+      </div>
+      <ul className="divide-y divide-line/60 px-4 py-1 text-sm text-ink-2">
         {visible.slice(0, 8).map((r, i) => {
           const isProvisional =
             r.is_provisional === true ||
             r.is_provisional === "true" ||
             r.status === "preliminary";
           return (
-            <li key={i} className="flex items-baseline gap-2">
-              <span>
+            <li key={i} className="flex flex-wrap items-baseline gap-2 py-2">
+              <span className="text-sm text-ink">
                 {String(
                   r[nameKey] ??
                     r.code_display ??
@@ -377,14 +672,14 @@ function Panel({
               {/* A result without its number is a filename. The flag is the database's own
                   interpretation, computed on write against the reference range. */}
               {(r.value_quantity != null || Boolean(r.value_string)) && (
-                <span className="text-xs tabular-nums text-ink-3">
+                <span className="ml-auto font-mono text-xs tabular-nums text-ink-3">
                   {String(r.value_quantity ?? r.value_string)}
                   {r.value_unit ? ` ${String(r.value_unit)}` : ""}
                 </span>
               )}
               {Boolean(r.interpretation) && (
                 <span
-                  className={`rounded px-1 text-[10px] font-semibold uppercase ${
+                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
                     ["L", "H", "LL", "HH", "A"].includes(String(r.interpretation))
                       ? "bg-danger-surface text-danger"
                       : "text-ink-4"
@@ -394,7 +689,7 @@ function Panel({
                 </span>
               )}
               {isProvisional && (
-                <span className="rounded border border-warn/40 bg-warn-surface px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-warn">
+                <span className="rounded border border-warn/40 bg-warn-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-warn">
                   PROVISIONAL
                 </span>
               )}
@@ -403,9 +698,13 @@ function Panel({
         })}
         {/* Never truncate silently: a list that hides four medications reads as a complete list. */}
         {visible.length > 8 && (
-          <li className="text-ink-4">and {visible.length - 8} more</li>
+          <li className="py-2 text-xs text-ink-4">
+            and {visible.length - 8} more
+          </li>
         )}
-        {visible.length === 0 && <li className="text-ink-4">None.</li>}
+        {visible.length === 0 && (
+          <li className="py-3 text-xs text-ink-4">None.</li>
+        )}
       </ul>
     </section>
   );

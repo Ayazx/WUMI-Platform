@@ -75,6 +75,24 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
     return session;
   };
 
+  // Late-evening runs exhaust today's seeded grid (ends 20:00). Extend today's evening block so a
+  // slot is always bookable, and restore it afterwards.
+  const psql = (statement: string) =>
+    execFileSync(
+      "docker",
+      ["exec", "-i", "supabase_db_wumi-health", "psql", "-U", "postgres", "-d", "postgres", "-q", "-t", "-A", "-c", statement],
+      { encoding: "utf8" },
+    ).trim();
+  const extendedIds = psql(
+    "UPDATE public.practitioner_availability SET ends_at_local = '23:59:00' " +
+      "WHERE organization_id = '00000000-0000-0000-0000-0000000000c1' " +
+      "AND weekday = EXTRACT(ISODOW FROM (now() AT TIME ZONE 'Asia/Karachi'))::int " +
+      "AND ends_at_local = '20:00:00' RETURNING id::text;",
+  )
+    .split("\n")
+    .map((s) => s.trim())
+    .filter((s) => /^[0-9a-f-]{36}$/i.test(s));
+
   try {
     // =========================================================================
     // STEP 1: Reception / Nurse Bot (nurse@wumihealth.dev)
@@ -439,6 +457,17 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
       `Expected cross-actor audit trail, got actors: ${JSON.stringify([...distinctActors])}`,
     ).toBeGreaterThanOrEqual(2);
   } finally {
+    if (extendedIds.length) {
+      try {
+        psql(
+          `UPDATE public.practitioner_availability SET ends_at_local = '20:00:00' WHERE id IN (${extendedIds
+            .map((id) => `'${id}'`)
+            .join(",")});`,
+        );
+      } catch {
+        // best-effort restore
+      }
+    }
     await Promise.all(contexts.map((c) => c.close().catch(() => undefined)));
   }
 });

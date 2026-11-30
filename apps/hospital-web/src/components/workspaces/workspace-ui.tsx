@@ -51,38 +51,51 @@ export function WorkspaceHeader({
   timezone?: string | null;
 }) {
   return (
-    <header className="mb-8">
-      <p className="text-xs font-medium uppercase tracking-[0.2em] text-accent-ink">
+    <header className="mb-8 border-b border-line pb-6">
+      <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-accent-ink">
         {eyebrow}
       </p>
-      <h1 className="mt-1 break-words text-2xl font-semibold text-ink">{title}</h1>
-      {subtitle && <p className="mt-1 text-sm text-ink-2">{subtitle}</p>}
-      <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
+      <h1 className="mt-1.5 break-words text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
+        {title}
+      </h1>
+      {subtitle && (
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-2">
+          {subtitle}
+        </p>
+      )}
+      <p className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-3">
         <span>{formatToday(timezone)}</span>
         {email && (
           <>
             <span aria-hidden="true" className="text-ink-4">
               ·
             </span>
-            <span className="break-all">{email}</span>
+            <span className="break-all font-mono text-[11px] text-ink-3">
+              {email}
+            </span>
           </>
         )}
         <span aria-hidden="true" className="text-ink-4">
           ·
         </span>
-        <span className="text-ink-2">{formatRoleLabel(role)}</span>
+        <span className="font-medium text-ink-2">{formatRoleLabel(role)}</span>
         {aal && (
           <>
             <span aria-hidden="true" className="text-ink-4">
               ·
             </span>
-            <span>session {aal}</span>
+            <span className="font-mono text-[11px] uppercase tracking-wide text-ink-3">
+              session {aal}
+            </span>
           </>
         )}
         <span aria-hidden="true" className="text-ink-4">
           ·
         </span>
-        <Link href="/sessions" className="text-accent-ink underline-offset-2 hover:underline">
+        <Link
+          href="/sessions"
+          className="font-medium text-accent-ink underline-offset-4 transition-colors duration-150 hover:underline"
+        >
           Sessions
         </Link>
       </p>
@@ -104,6 +117,12 @@ const kpiToneStyles = {
   warn: "text-warn",
 } as const;
 
+const kpiTopBorderStyles = {
+  default: "",
+  accent: "border-t-2 border-t-accent-ink",
+  warn: "border-t-2 border-t-warn",
+} as const;
+
 export function KpiGrid({ items }: { items: readonly KpiItem[] }) {
   const cols =
     items.length >= 4
@@ -115,15 +134,33 @@ export function KpiGrid({ items }: { items: readonly KpiItem[] }) {
   return (
     <section aria-label="Key metrics" className={`grid gap-4 ${cols}`}>
       {items.map((item) => {
-        const valueClass = kpiToneStyles[item.tone ?? "default"];
+        const tone = item.tone ?? "default";
+        const valueClass = kpiToneStyles[tone];
+        const topBorderClass = kpiTopBorderStyles[tone];
         const inner = (
           <>
-            <p className={`text-3xl font-semibold tabular-nums ${valueClass}`}>
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-4">
+                {item.label}
+              </p>
+              {item.href && (
+                <span
+                  aria-hidden="true"
+                  className="text-xs text-ink-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+                >
+                  →
+                </span>
+              )}
+            </div>
+            <p
+              className={`mt-2.5 text-3xl font-semibold tracking-tight tabular-nums ${valueClass}`}
+            >
               {item.value}
             </p>
-            <p className="mt-1 text-xs uppercase tracking-wide text-ink-4">{item.label}</p>
             {item.detail && (
-              <p className="mt-2 text-xs text-ink-3">{item.detail}</p>
+              <p className="mt-2 text-xs leading-relaxed text-ink-3">
+                {item.detail}
+              </p>
             )}
           </>
         );
@@ -133,7 +170,7 @@ export function KpiGrid({ items }: { items: readonly KpiItem[] }) {
             <Link
               key={item.label}
               href={item.href}
-              className="group block rounded-[var(--radius-md)] border border-line bg-raised p-5 transition hover:border-accent/50 hover:bg-accent-surface/20"
+              className={`group block rounded-[var(--radius-md)] border border-line bg-raised p-5 shadow-[var(--lift-sm)] transition-colors duration-150 hover:border-line-strong hover:bg-hover ${topBorderClass}`}
             >
               {inner}
             </Link>
@@ -143,7 +180,7 @@ export function KpiGrid({ items }: { items: readonly KpiItem[] }) {
         return (
           <div
             key={item.label}
-            className="rounded-[var(--radius-md)] border border-line bg-raised p-5"
+            className={`rounded-[var(--radius-md)] border border-line bg-raised p-5 shadow-[var(--lift-sm)] ${topBorderClass}`}
           >
             {inner}
           </div>
@@ -169,28 +206,38 @@ export function ActionGrid({
 }) {
   return (
     <section className="mt-8">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-3">
+      <h2 className="mb-3.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
         {heading}
       </h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
           <Link
             key={item.href}
             href={item.href}
-            className={`group flex flex-col justify-between rounded-[var(--radius-md)] border p-4 transition ${
+            className={`group flex flex-col justify-between rounded-[var(--radius-md)] border p-5 shadow-[var(--lift-sm)] transition-colors duration-150 ${
               item.emphasis === "primary"
-                ? "border-accent/50 bg-accent-surface/30 hover:border-accent hover:bg-accent-surface/50"
-                : "border-line bg-raised hover:border-line-strong hover:bg-sunken"
+                ? "border-accent-ink/35 bg-accent-surface/40 hover:border-accent-ink/60 hover:bg-accent-surface/65"
+                : "border-line bg-raised hover:border-line-strong hover:bg-hover"
             }`}
           >
             <div>
-              <h3 className="text-sm font-semibold text-ink group-hover:text-accent-ink">
-                {item.title}
-              </h3>
-              <p className="mt-1 text-xs text-ink-3">{item.description}</p>
+              <div className="flex items-start justify-between gap-3">
+                <h3 className="text-sm font-semibold text-ink transition-colors duration-150 group-hover:text-accent-ink">
+                  {item.title}
+                </h3>
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 text-sm text-ink-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+                >
+                  →
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs leading-relaxed text-ink-3">
+                {item.description}
+              </p>
             </div>
-            <p className="mt-3 text-xs font-medium text-accent-ink group-hover:underline">
-              Open →
+            <p className="mt-4 text-xs font-medium text-accent-ink underline-offset-4 group-hover:underline">
+              Open
             </p>
           </Link>
         ))}
@@ -217,23 +264,23 @@ export function WorkspaceListSection({
   const isEmpty = count === 0;
   return (
     <section className="mt-8">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-3">
-          {title}
-          {typeof count === "number" ? ` · ${count}` : ""}
-        </h2>
-        {actionHref && actionLabel && (
-          <Link
-            href={actionHref}
-            className="text-xs font-medium text-accent-ink underline-offset-2 hover:underline"
-          >
-            {actionLabel} →
-          </Link>
-        )}
-      </div>
-      <div className="rounded-[var(--radius-md)] border border-line bg-raised">
+      <div className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-band/60 px-5 py-3.5">
+          <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+            {title}
+            {typeof count === "number" ? ` · ${count}` : ""}
+          </h2>
+          {actionHref && actionLabel && (
+            <Link
+              href={actionHref}
+              className="text-xs font-medium text-accent-ink underline-offset-4 transition-colors duration-150 hover:underline"
+            >
+              {actionLabel} →
+            </Link>
+          )}
+        </div>
         {isEmpty ? (
-          <p className="p-5 text-sm text-ink-4">{emptyMessage}</p>
+          <p className="px-5 py-6 text-sm text-ink-4">{emptyMessage}</p>
         ) : (
           <ul className="divide-y divide-line">{children}</ul>
         )}

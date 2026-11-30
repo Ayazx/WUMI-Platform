@@ -23,13 +23,20 @@ export const metadata: Metadata = {
   description: "Clinical workstation for Wumi Health facilities.",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('wumi-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      data-theme="dark"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col bg-surface text-ink">{children}</body>
     </html>
   );
 }

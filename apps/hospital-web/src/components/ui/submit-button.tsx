@@ -17,6 +17,7 @@ import { useHydrated } from "@/lib/use-hydrated";
  */
 export function SubmitButton({
   className = "",
+  disabled,
   children,
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
@@ -24,8 +25,8 @@ export function SubmitButton({
   return (
     <button
       type="submit"
-      disabled={!hydrated}
-      className={`${className} disabled:cursor-not-allowed disabled:opacity-50`}
+      disabled={Boolean(disabled) || !hydrated}
+      className={`${className} transition-[background-color,border-color,color,transform,opacity] duration-150 ease-[var(--ease-out-expo)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100`}
       {...props}
     >
       {children}

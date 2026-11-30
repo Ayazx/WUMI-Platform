@@ -1,47 +1,94 @@
 @import "tailwindcss";
 
-/* Wumi workstation design tokens — the single source of colour.
- * Values are the slate/teal palette the app already uses, promoted to tokens so
- * a change happens here and nowhere else. Brand anchors (teal #3db598, navy
- * #073651, accent #34f6c5) are mobile-side; this surface is the dark desk theme
- * and must stay legible for an 8-hour shift.
- * Rule: no hex literal outside this file (DESIGN-CONSTITUTION D-01/D-04).
+/* Wumi workstation design tokens — Lagoon Ink (dark default) + Clinic Paper (light).
+ * Single source of colour across the entire workstation.
+ * Rule: no hex or Tailwind palette literal outside this file (DESIGN-CONSTITUTION D-01/D-04).
  */
 :root {
-  --surface-base: #020617;
-  --surface-raised: #0f172a;
-  --surface-sunken: #0b1220;
-  --border: #1e293b;
-  --border-strong: #334155;
+  color-scheme: dark;
 
-  --text-primary: #f1f5f9;
-  --text-secondary: #cbd5e1;
-  --text-muted: #b3c0cf;
-  --text-subtle: #94a3b8;
+  --surface-base: #09181b;
+  --surface-band: #0c2124;
+  --surface-raised: #0f2429;
+  --surface-sunken: #061114;
+  --surface-hover: #132c31;
 
-  --accent: #0f766e;
-  --accent-hover: #115e59;
-  --accent-text: #2dd4bf;
-  --accent-surface: #042f2e;
+  --border: rgba(245, 246, 250, 0.10);
+  --border-strong: rgba(245, 246, 250, 0.20);
 
-  --success: #34d399;
-  --success-surface: #022c22;
+  --text-primary: #f5f6fa;
+  --text-secondary: #d7e3e5;
+  --text-muted: #93a9ac;
+  --text-subtle: #7e9699;
+
+  --accent: #c7ff2e;
+  --accent-hover: #a7e302;
+  --accent-fg: #041e23;
+  --accent-text: #c7ff2e;
+  --accent-surface: rgba(199, 255, 46, 0.11);
+
+  --tide: #00cec9;
+
+  --success: #25c77a;
+  --success-surface: rgba(37, 199, 122, 0.14);
   --warn: #fbbf24;
-  --warn-surface: #451a03;
-  --danger: #f87171;
-  --danger-surface: #450a0a;
+  --warn-surface: rgba(251, 191, 36, 0.14);
+  --danger: #ff6b70;
+  --danger-surface: rgba(225, 39, 46, 0.16);
+
+  --lift-sm: 0 0 0 1px rgba(231, 255, 242, 0.07), 0 1px 2px rgba(2, 12, 15, 0.5);
+  --lift-md: 0 0 0 1px rgba(231, 255, 242, 0.08), 0 10px 28px -12px rgba(2, 12, 15, 0.7);
 
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 14px;
 
+  --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ring: var(--accent-text);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --surface-base: #f7f7f1;
+  --surface-band: #f1f8dd;
+  --surface-raised: #ffffff;
+  --surface-sunken: #f0f2ea;
+  --surface-hover: #eef2e6;
+
+  --border: rgba(10, 10, 10, 0.12);
+  --border-strong: rgba(10, 10, 10, 0.24);
+
+  --text-primary: #0a0a0a;
+  --text-secondary: #1d1f24;
+  --text-muted: #525a54;
+  --text-subtle: #646d67;
+
+  --accent: #0a0a0a;
+  --accent-hover: #1d1f24;
+  --accent-fg: #f7f7f1;
+  --accent-text: #1a7b4d;
+  --accent-surface: rgba(26, 123, 77, 0.10);
+
+  --tide: #0e8f8c;
+
+  --success: #1a7b4d;
+  --success-surface: rgba(26, 123, 77, 0.11);
+  --warn: #92400e;
+  --warn-surface: rgba(217, 119, 6, 0.14);
+  --danger: #c92028;
+  --danger-surface: rgba(201, 32, 40, 0.12);
+
+  --lift-sm: 0 1px 2px rgba(10, 10, 10, 0.06);
+  --lift-md: 0 8px 24px -10px rgba(10, 10, 10, 0.12);
 }
 
 @theme inline {
   --color-surface: var(--surface-base);
+  --color-band: var(--surface-band);
   --color-raised: var(--surface-raised);
   --color-sunken: var(--surface-sunken);
+  --color-hover: var(--surface-hover);
   --color-line: var(--border);
   --color-line-strong: var(--border-strong);
 
@@ -52,8 +99,11 @@
 
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
+  --color-accent-fg: var(--accent-fg);
   --color-accent-ink: var(--accent-text);
   --color-accent-surface: var(--accent-surface);
+
+  --color-tide: var(--tide);
 
   --color-success: var(--success);
   --color-success-surface: var(--success-surface);
@@ -61,6 +111,9 @@
   --color-warn-surface: var(--warn-surface);
   --color-danger: var(--danger);
   --color-danger-surface: var(--danger-surface);
+
+  --shadow-lift-sm: var(--lift-sm);
+  --shadow-lift-md: var(--lift-md);
 
   --radius-token-sm: var(--radius-sm);
   --radius-token-md: var(--radius-md);
@@ -70,13 +123,23 @@
   --font-mono: var(--font-geist-mono);
 }
 
-/* No light-mode flip: this is a dark desk theme. The starter's
- * prefers-color-scheme block made the body background disagree with every page. */
 body {
   background: var(--surface-base);
   color: var(--text-primary);
   font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   font-feature-settings: "tnum" 1;
+}
+
+/* Guarantee WCAG AAA contrast on every solid accent CTA across all routes,
+ * including routes still carrying `bg-accent text-ink`:
+ * Lagoon Ink dark: #041e23 on #c7ff2e (14.6:1).
+ * Clinic Paper light: #f7f7f1 on #0a0a0a (18.4:1).
+ */
+button.bg-accent,
+a.bg-accent,
+.bg-accent {
+  background-color: var(--accent);
+  color: var(--accent-fg) !important;
 }
 
 /* Keyboard users must always see where they are (WCAG 2.2 AA). */
@@ -100,10 +163,13 @@ body {
 }
 
 @media print {
-  :root {
+  :root,
+  [data-theme="light"] {
     --surface-base: #ffffff;
+    --surface-band: #ffffff;
     --surface-raised: #ffffff;
     --surface-sunken: #ffffff;
+    --surface-hover: #ffffff;
     --border: #000000;
     --border-strong: #000000;
 
@@ -114,6 +180,7 @@ body {
 
     --accent: #000000;
     --accent-hover: #000000;
+    --accent-fg: #ffffff;
     --accent-text: #000000;
     --accent-surface: #ffffff;
   }
