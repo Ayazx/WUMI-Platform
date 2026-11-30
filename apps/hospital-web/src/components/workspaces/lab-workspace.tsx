@@ -1,0 +1,153 @@
+import Link from "next/link";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { Banner } from "@/components/ui/banner";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { refusal } from "@/lib/errors";
+import {
+  ActionGrid,
+  KpiGrid,
+  WorkspaceHeader,
+  WorkspaceListSection,
+  type ActionCardItem,
+  type KpiItem,
+} from "./workspace-ui";
+
+type LabOrder = {
+  id: string;
+  status: string;
+  accepted: boolean;
+  priority: string;
+  code_code: string;
+  code_display: string;
+  authored_on: string;
+  patient_app_id: string;
+};
+
+export async function LabWorkspace({
+  supabase,
+  facility,
+  role,
+  email,
+  aal,
+}: {
+  supabase: SupabaseClient;
+  facility: { id: string; name: string; timezone?: string | null };
+  role: "lab_technician" | "lab_admin";
+  email?: string | null;
+  aal?: string | null;
+}) {
+  const isLabAdmin = role === "lab_admin";
+  const { data, error } = await supabase.rpc("api_get_lab_inbox", {});
+  const orders = (data ?? []) as LabOrder[];
+
+  const unclaimed = orders.filter((o) => !o.accepted).length;
+  const inProgress = orders.filter((o) => o.accepted && o.status === "active").length;
+  const topOrders = orders.slice(0, 6);
+
+  const kpis: KpiItem[] = [
+    {
+      label: "Unclaimed orders",
+      value: unclaimed,
+      detail: "Incoming requisitions waiting to be claimed",
+      href: "/lab",
+      tone: unclaimed > 0 ? "warn" : "default",
+    },
+    {
+      label: "Claimed in progress",
+      value: inProgress,
+      detail: "Active orders ready for analyte entry & release",
+      href: "/lab",
+      tone: "accent",
+    },
+    {
+      label: "Total in inbox",
+      value: orders.length,
+      detail: "All orders routed to this lab",
+      href: "/lab",
+    },
+  ];
+
+  const actions: ActionCardItem[] = [
+    {
+      href: "/lab",
+      title: "Open Lab Inbox",
+      description: "Claim incoming orders, enter analyte values, and sign reports.",
+      emphasis: "primary",
+    },
+    ...(isLabAdmin
+      ? [
+          {
+            href: "/staff",
+            title: "Staff & Invites",
+            description: "Invite lab technicians and manage facility role permissions.",
+          },
+          {
+            href: "/operations",
+            title: "Facility Operations",
+            description: "Review write-freeze controls and operational incident logs.",
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <div>
+      <WorkspaceHeader
+        eyebrow={isLabAdmin ? "Lab Operations Workbench" : "Lab Workbench"}
+        title={facility.name}
+        subtitle={
+          isLabAdmin
+            ? "Incoming lab orders, result release, and laboratory operations."
+            : "Claim routed orders, record analyte results, and sign reports."
+        }
+        email={email}
+        role={role}
+        aal={aal}
+        timezone={facility.timezone}
+      />
+
+      {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
+
+      <KpiGrid items={kpis} />
+
+      <ActionGrid heading="Workbench actions" items={actions} />
+
+      <WorkspaceListSection
+        title="Recent lab orders"
+        count={topOrders.length}
+        actionHref="/lab"
+        actionLabel="Open Lab Inbox"
+        emptyMessage="No orders are routed to this lab right now."
+      >
+        {topOrders.map((order) => (
+          <li
+            key={order.id}
+            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
+          >
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs text-ink-2">
+                  {order.patient_app_id}
+                </span>
+                <span className="text-xs font-medium uppercase tracking-wide text-warn">
+                  {order.priority}
+                </span>
+                <StatusBadge status={order.accepted ? "claimed" : order.status} />
+              </div>
+              <p className="mt-0.5 truncate text-xs text-ink-3">
+                {order.code_display}
+                {order.code_code ? ` · ${order.code_code}` : ""}
+              </p>
+            </div>
+            <Link
+              href={order.accepted ? `/lab/${order.id}` : "/lab"}
+              className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs font-medium text-accent-ink hover:bg-surface"
+            >
+              {order.accepted ? "Enter results →" : "Claim in inbox →"}
+            </Link>
+          </li>
+        ))}
+      </WorkspaceListSection>
+    </div>
+  );
+}
