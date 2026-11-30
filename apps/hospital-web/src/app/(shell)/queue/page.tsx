@@ -31,6 +31,19 @@ type Appointment = {
 const localTime = (iso: string | null) =>
   iso ? iso.slice(11, 16) : "—";
 
+function isoDateInZone(date: Date, timeZone?: string | null): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: timeZone || "UTC",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 10);
+  }
+}
+
 export default async function QueuePage({
   searchParams,
 }: {
@@ -102,6 +115,16 @@ export default async function QueuePage({
   const booked = appointments.filter((a) => a.status === "booked").length;
   const completed = appointments.filter((a) => a.status === "fulfilled").length;
 
+  const now = new Date();
+  const today = isoDateInZone(now, facility?.timezone);
+  const tomorrow = isoDateInZone(
+    new Date(now.getTime() + 24 * 60 * 60 * 1000),
+    facility?.timezone,
+  );
+  const activeDate = selectedDate ?? today;
+  const isToday = !selectedDate || selectedDate === today;
+  const isTomorrow = selectedDate === tomorrow;
+
   return (
     <div>
       <PageHeader
@@ -109,13 +132,62 @@ export default async function QueuePage({
         title="Front desk queue"
         subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"}`}
         actions={
-          <Link
-            href="/schedule"
-            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
-          >
-            <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Book a visit →</span>
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="flex flex-wrap items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-raised p-1 shadow-[var(--lift-sm)]"
+              role="group"
+              aria-label="Queue date navigation"
+            >
+              <Link
+                href="/queue"
+                aria-current={isToday ? "page" : undefined}
+                className={`rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  isToday
+                    ? "bg-accent-surface text-accent-ink"
+                    : "text-ink-2 hover:bg-hover hover:text-ink"
+                }`}
+              >
+                Today
+              </Link>
+              <Link
+                href={`/queue?date=${tomorrow}`}
+                aria-current={isTomorrow ? "page" : undefined}
+                className={`rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  isTomorrow
+                    ? "bg-accent-surface text-accent-ink"
+                    : "text-ink-2 hover:bg-hover hover:text-ink"
+                }`}
+              >
+                Tomorrow
+              </Link>
+              <form
+                action="/queue"
+                method="get"
+                className="flex items-center gap-1.5 pl-1"
+              >
+                <input
+                  type="date"
+                  name="date"
+                  defaultValue={activeDate}
+                  aria-label="Queue date"
+                  className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2 py-1 font-mono text-xs text-ink outline-none focus:border-accent-ink"
+                />
+                <button
+                  type="submit"
+                  className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                >
+                  View
+                </button>
+              </form>
+            </div>
+            <Link
+              href="/schedule"
+              className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+            >
+              <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Book a visit →</span>
+            </Link>
+          </div>
         }
       />
 
@@ -155,7 +227,7 @@ export default async function QueuePage({
       />
 
       <SectionCard
-        title="Today's board"
+        title={isToday ? "Today's board" : `Board for ${activeDate}`}
         description="Check in arrivals, mark no-shows, cancel appointments, or open billing."
         noPadding
       >

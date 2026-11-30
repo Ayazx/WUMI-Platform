@@ -14,6 +14,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { PrintButton } from "@/components/print-button";
 import { refusal } from "@/lib/errors";
 import {
   holdLabOrder,
@@ -242,6 +243,7 @@ export default async function LabResultPage({
               {order.priority}
             </span>
             <StatusBadge status={released ? "signed" : order.status} />
+            <PrintButton label="Print lab report" />
           </div>
         }
       />
@@ -397,7 +399,7 @@ export default async function LabResultPage({
                 </tbody>
               </table>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-band/40 px-5 py-3.5">
+            <div className="print:hidden flex flex-wrap items-center justify-between gap-3 border-t border-line bg-band/40 px-5 py-3.5">
               <p className="text-xs text-ink-3">
                 Saved results stay provisional until signed and released below.
               </p>
@@ -415,6 +417,7 @@ export default async function LabResultPage({
           title="Sign and release report"
           titleId="sign-release-heading"
           description="Releasing publishes the report to the patient and the ordering clinician. Abnormal values are flagged by the database, not by this screen."
+          className="print:hidden"
         >
           <form action={releaseReport} className="max-w-xl">
             <input type="hidden" name="orderId" value={orderId} />
@@ -447,6 +450,7 @@ export default async function LabResultPage({
           title="Order actions"
           titleId="order-actions-heading"
           description="Place this order on hold while awaiting specimen clarification, or reject it with a clinical reason to notify the ordering clinician."
+          className="print:hidden"
         >
           <div className="space-y-5">
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-band/40 px-4 py-3">

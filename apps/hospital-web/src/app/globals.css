@@ -183,11 +183,23 @@ a.bg-accent,
     --accent-fg: #ffffff;
     --accent-text: #000000;
     --accent-surface: #ffffff;
+    --tide: #000000;
+    --lift-sm: none;
+    --lift-md: none;
   }
 
   nav,
+  aside[data-shell-sidebar],
   .print\:hidden {
     display: none !important;
+  }
+
+  table {
+    break-inside: auto;
+  }
+
+  tr {
+    break-inside: avoid;
   }
 
   html,

@@ -3,6 +3,12 @@ import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { PrintButton } from "@/components/print-button";
+import { SoapQuickFill } from "@/components/soap-quick-fill";
+import {
+  VitalsTrendStrip,
+  type RawObservation,
+} from "@/components/vitals-trend-strip";
 import {
   addDiagnosis,
   createOrder,
@@ -52,7 +58,10 @@ type Summary = {
     active_problems?: Record<string, string>[];
     current_medications?: Record<string, string>[];
     recent_results?: Record<string, unknown>[];
+    observations?: Record<string, unknown>[];
+    vitals?: Record<string, unknown>[];
   };
+  observations?: Record<string, unknown>[];
   timeline?: unknown[];
 };
 
@@ -185,6 +194,13 @@ export default async function PatientPage({
   );
   const initials = getInitials(patient.given_name, patient.family_name);
 
+  const vitalObservations: RawObservation[] = [
+    ...(s.observations ?? []),
+    ...(s.vitals ?? []),
+    ...(view.observations ?? []),
+    ...(s.recent_results ?? []),
+  ];
+
   return (
     <div>
       {/* A merged record answers with the survivor (ADR-0012), and the page says which id was asked
@@ -252,12 +268,15 @@ export default async function PatientPage({
 
           {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
               same access check — will not refuse. The route still answers 403 if it does. */}
-          <a
-            href={`/api/patients/${id}/export`}
-            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover hover:text-ink"
-          >
-            Download record
-          </a>
+          <div className="print:hidden flex flex-wrap items-center gap-2">
+            <PrintButton label="Print summary" />
+            <a
+              href={`/api/patients/${id}/export`}
+              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover hover:text-ink"
+            >
+              Download record
+            </a>
+          </div>
         </div>
 
         {activeAllergies.length > 0 && (
@@ -326,6 +345,8 @@ export default async function PatientPage({
         </p>
       </header>
 
+      <VitalsTrendStrip observations={vitalObservations} />
+
       {/* Main 2-column EHR split */}
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
         {/* Left Column: Active Encounter Documentation, Orders, Prescriptions, Sign-off */}
@@ -365,14 +386,21 @@ export default async function PatientPage({
               />
               <div>
                 <input
+                  id="encounter-reason"
                   name="reason"
                   defaultValue={draft?.reason ?? ""}
                   placeholder="Reason for visit"
                   className={INPUT_CLASS}
                 />
               </div>
+              <SoapQuickFill
+                reasonId="encounter-reason"
+                noteId="encounter-note"
+                assessmentId="encounter-assessment"
+              />
               <div>
                 <textarea
+                  id="encounter-note"
                   name="note"
                   rows={5}
                   defaultValue={draft?.note ?? ""}
@@ -382,6 +410,7 @@ export default async function PatientPage({
               </div>
               <div>
                 <textarea
+                  id="encounter-assessment"
                   name="assessment"
                   rows={3}
                   defaultValue={draft?.assessment ?? ""}

@@ -102,10 +102,12 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
   const root = asRecord(payload);
   if (!root) return null;
 
-  const revenue = asRecord(root.revenue) ?? asRecord(root.billing);
-  const rails = asRecord(root.rails);
-  const lab = asRecord(root.lab) ?? asRecord(root.diagnostics);
-  const pharmacy = asRecord(root.pharmacy) ?? asRecord(root.rx);
+  const finance = asRecord(root.finance);
+  const revenue = finance ?? asRecord(root.revenue) ?? asRecord(root.billing);
+  const rails = asRecord(root.rails) ?? finance;
+  const diagnostics = asRecord(root.diagnostics);
+  const lab = asRecord(root.lab) ?? diagnostics;
+  const pharmacy = asRecord(root.pharmacy) ?? asRecord(root.rx) ?? diagnostics;
   const governance =
     asRecord(root.governance) ?? asRecord(root.audit) ?? asRecord(root.safety);
 
@@ -145,6 +147,7 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
   const railsVolume = Math.max(
     0,
     readNumber(
+      rails?.rails_volume,
       rails?.volume,
       rails?.base,
       root.rails_volume,
@@ -152,6 +155,7 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
     ),
   );
   const explicitRailsTake = readNumber(
+    rails?.rails_take,
     rails?.take,
     rails?.fees,
     root.rails_take,
@@ -163,6 +167,7 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
   const labReleased = Math.max(
     0,
     readNumber(
+      lab?.lab_released,
       lab?.released,
       lab?.completed,
       root.lab_released,
@@ -171,12 +176,19 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
   );
   const labPending = Math.max(
     0,
-    readNumber(lab?.pending, lab?.open, root.lab_pending, root.labs_pending),
+    readNumber(
+      lab?.lab_pending,
+      lab?.pending,
+      lab?.open,
+      root.lab_pending,
+      root.labs_pending,
+    ),
   );
 
   const rxDispensed = Math.max(
     0,
     readNumber(
+      pharmacy?.pharmacy_dispensed,
       pharmacy?.dispensed,
       pharmacy?.completed,
       root.rx_dispensed,
@@ -186,6 +198,7 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
   const rxPending = Math.max(
     0,
     readNumber(
+      pharmacy?.pharmacy_pending,
       pharmacy?.pending,
       pharmacy?.open,
       root.rx_pending,
@@ -217,6 +230,7 @@ function parseDashboardMetrics(payload: unknown): DashboardMetrics | null {
     auditedReads: Math.max(
       0,
       readNumber(
+        governance?.audited_reads_window,
         governance?.audited_reads,
         governance?.audit_reads,
         root.audited_reads,
