@@ -155,7 +155,7 @@ export default function MfaPage() {
           <button
             type="submit"
             disabled={pending || !hydrated}
-            className="w-full rounded-[var(--radius-sm)] bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-[var(--radius-sm)] bg-accent px-4 py-2.5 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? "Verifying…" : "Verify"}
           </button>

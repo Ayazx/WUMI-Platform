@@ -733,7 +733,7 @@ export default async function PatientPage({
                 />
               </div>
               <div className="pt-1">
-                <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
                   Save encounter
                 </SubmitButton>
               </div>
@@ -869,7 +869,7 @@ export default async function PatientPage({
                     </div>
                   </div>
                   <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
                       Record vitals
                     </SubmitButton>
                   </div>
@@ -915,7 +915,7 @@ export default async function PatientPage({
                     className={INPUT_CLASS}
                   />
                   <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
                       Add diagnosis
                     </SubmitButton>
                   </div>
@@ -988,7 +988,7 @@ export default async function PatientPage({
                     </select>
                   </div>
                   <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
                       Send to lab
                     </SubmitButton>
                   </div>
@@ -1112,7 +1112,7 @@ export default async function PatientPage({
                     />
                   </div>
                   <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors duration-150 hover:bg-accent-hover">
+                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
                       Prescribe
                     </SubmitButton>
                   </div>

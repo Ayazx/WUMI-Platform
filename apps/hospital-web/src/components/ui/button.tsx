@@ -6,7 +6,7 @@ const base =
   "inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-1.5 text-xs font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50";
 
 const variants: Record<Variant, string> = {
-  primary: "bg-accent text-white hover:bg-accent-hover",
+  primary: "bg-accent text-on-brand hover:bg-accent-hover",
   secondary: "border border-line-strong text-ink-2 hover:bg-raised",
   ghost: "text-ink-4 hover:text-warn",
   danger: "border border-danger/40 text-danger hover:bg-danger-surface",
