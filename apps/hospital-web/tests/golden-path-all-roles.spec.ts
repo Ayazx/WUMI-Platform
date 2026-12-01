@@ -168,11 +168,13 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
     // =========================================================================
     // STEP 2: Patient Bot (@supabase/supabase-js)
     // =========================================================================
-    const env = loadEnvLocal();
+    const env = process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+      ? { NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY }
+      : loadEnvLocal();
     const supabaseUrl = env.NEXT_PUBLIC_SUPABASE_URL;
     const supabaseAnonKey = env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-    expect(supabaseUrl, "NEXT_PUBLIC_SUPABASE_URL missing from .env.local").toBeTruthy();
-    expect(supabaseAnonKey, "NEXT_PUBLIC_SUPABASE_ANON_KEY missing from .env.local").toBeTruthy();
+    expect(supabaseUrl, "NEXT_PUBLIC_SUPABASE_URL missing from the test environment or .env.local").toBeTruthy();
+    expect(supabaseAnonKey, "NEXT_PUBLIC_SUPABASE_ANON_KEY missing from the test environment or .env.local").toBeTruthy();
 
     const patientSupabase = createClient(supabaseUrl, supabaseAnonKey, {
       auth: { persistSession: false, autoRefreshToken: false },

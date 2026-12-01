@@ -10,22 +10,25 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PALETTE =
-  /\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/;
-const HEX = /#[0-9a-fA-F]{3,8}\b/;
+  /\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/g;
+// Tailwind's black and white have no numeric shade. Keep font-black (weight) legal.
+const UNSHADED = /\b(?:bg|text|border(?:-[xytesrbl])?|divide|outline|ring(?:-offset)?|inset-ring|shadow|inset-shadow|drop-shadow|decoration|accent|caret|fill|stroke|from|via|to|placeholder|color)-(?:black|white)\b/g;
+const HEX = /#[0-9a-fA-F]{3,8}\b/g;
 
 function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) yield* walk(path);
-    else if (/\.(tsx?|css)$/.test(entry.name) && !path.endsWith("globals.css")) yield path;
+    else if (/\.([cm]?[jt]sx?|css|svg)$/.test(entry.name) && path !== join("src", "app", "globals.css")) yield path;
   }
 }
 
 export function findLiterals(text, file) {
   const hits = [];
   text.split("\n").forEach((line, i) => {
-    const match = line.match(PALETTE) ?? line.match(HEX);
-    if (match) hits.push(`${file}:${i + 1}  ${match[0]}`);
+    for (const pattern of [PALETTE, UNSHADED, HEX]) {
+      for (const match of line.matchAll(pattern)) hits.push(`${file}:${i + 1}  ${match[0]}`);
+    }
   });
   return hits;
 }
@@ -34,6 +37,9 @@ export function findLiterals(text, file) {
 // These planted violations run on every invocation.
 const selfTest = [
   [findLiterals('className="text-red-300"', "self-test.tsx"), true, "palette literal"],
+  [findLiterals('className="text-white"', "self-test.tsx"), true, "white palette literal"],
+  [findLiterals('className="print:border-black/50"', "self-test.tsx"), true, "print palette literal"],
+  [findLiterals('className="font-black text-ink"', "self-test.tsx"), false, "font weight control"],
   [findLiterals('style={{ color: "#450a0a" }}', "self-test.tsx"), true, "hex literal"],
   [findLiterals('className="text-danger border-line"', "self-test.tsx"), false, "token control"],
 ];
