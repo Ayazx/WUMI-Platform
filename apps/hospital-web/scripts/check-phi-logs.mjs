@@ -11,7 +11,7 @@
  * refuses log statements whose text reaches for an identifier-shaped value. Rule and the
  * safe pattern: docs/security/LOG-HYGIENE.md.
  *
- * Scanned: `src/**` (.ts/.tsx) and the SQL migrations of the sibling `wumi-health` repo.
+ * Scanned: `src/**` (JavaScript and TypeScript) and the SQL migrations of the sibling `wumi-health` repo.
  */
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
@@ -125,7 +125,7 @@ function* walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) yield* walk(path);
-    else if (/\.(tsx?|sql)$/.test(entry.name)) yield path;
+    else if (/\.([cm]?[jt]sx?|sql)$/.test(entry.name)) yield path;
   }
 }
 
