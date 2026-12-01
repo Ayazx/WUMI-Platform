@@ -102,12 +102,29 @@ export async function clearStaffOverride(formData: FormData) {
   const targetUserId = String(formData.get("targetUserId") ?? "").trim();
   const permission = String(formData.get("permission") ?? "").trim();
   const facilityId = String(formData.get("facilityId") ?? "").trim();
+  const stepupPassword = String(formData.get("stepupPassword") ?? "");
 
   if (!targetUserId) {
     backToStaff({ err: "invalid_argument" });
   }
   if (!permission) {
     backToUser(targetUserId, { err: "invalid_argument" });
+  }
+
+  // Step-up password verification (fail-closed): must verify BEFORE clearing override.
+  if (!stepupPassword) {
+    backToUser(targetUserId, { err: "reauth_failed" });
+  }
+
+  const { data: verified, error: verifyError } = await supabase.rpc("api_verify_password", {
+    p_password: stepupPassword,
+  });
+
+  if (verifyError) {
+    backToUser(targetUserId, { err: verifyError.message });
+  }
+  if (verified !== true) {
+    backToUser(targetUserId, { err: "reauth_failed" });
   }
 
   const { error } = await supabase.rpc("api_admin_clear_override", {

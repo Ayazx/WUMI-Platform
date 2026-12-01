@@ -4,6 +4,10 @@ import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { formatMoney } from "@/lib/money.mjs";
+import {
+  BillingExportControls,
+  type BillingInvoiceExportRow,
+} from "@/components/billing-export-controls";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -12,6 +16,8 @@ import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 export const instant = false;
+
+const ESTIMATED_RAILS_RATE = 0.025;
 
 type Invoice = {
   id: string;
@@ -43,6 +49,7 @@ export default async function BillingPage({
   const supabase = await createServerSupabase();
 
   const facility = await selectedFacility(supabase);
+  const facilityName = facility?.name ?? "No facility";
   const activeStatus =
     STATUS_FILTERS.find((f) => f.value !== null && f.value === sp.status)?.value ?? null;
 
@@ -61,6 +68,23 @@ export default async function BillingPage({
     (sum, i) => sum + Number(i.total) - Number(i.amount_paid),
     0,
   );
+
+  const collectionRatePct =
+    totalBilled > 0
+      ? Math.max(0, Math.min(100, (collected / totalBilled) * 100))
+      : 0;
+  const estimatedRailsFee = Math.round(collected * ESTIMATED_RAILS_RATE * 100) / 100;
+  const estimatedNetPayout = Math.round((collected - estimatedRailsFee) * 100) / 100;
+  const statementDate = new Date().toISOString().slice(0, 10);
+
+  const exportRows: BillingInvoiceExportRow[] = invoices.map((i) => ({
+    number: i.number,
+    status: i.status,
+    created_at: i.created_at,
+    total: Number(i.total),
+    amount_paid: Number(i.amount_paid),
+    currency: i.currency,
+  }));
 
   const activeFilterLabel =
     STATUS_FILTERS.find((f) => f.value === activeStatus)?.label ?? "All";
@@ -92,22 +116,67 @@ export default async function BillingPage({
 
   return (
     <div>
+      <section
+        aria-label="Printable billing statement header"
+        className="hidden print:block mb-6 border-b border-line-strong pb-4"
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
+              Wumi Health · Billing Statement
+            </p>
+            <h2 className="mt-1 text-lg font-semibold text-ink">{facilityName}</h2>
+          </div>
+          <div className="text-right font-mono text-xs text-ink-2">
+            <p>Statement Date: {statementDate}</p>
+            <p>Status Filter: {activeFilterLabel}</p>
+          </div>
+        </div>
+        <dl className="mt-4 grid grid-cols-4 gap-4 border-t border-line pt-3 text-xs">
+          <div>
+            <dt className="text-ink-3">Total Billed</dt>
+            <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+              {formatMoney(totalBilled, "PKR")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-3">Collected</dt>
+            <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+              {formatMoney(collected, "PKR")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-3">Est. 2.5% Rails Fee</dt>
+            <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+              {formatMoney(estimatedRailsFee, "PKR")}
+            </dd>
+          </div>
+          <div>
+            <dt className="text-ink-3">Est. Net Payout</dt>
+            <dd className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+              {formatMoney(estimatedNetPayout, "PKR")}
+            </dd>
+          </div>
+        </dl>
+      </section>
+
       <PageHeader
         kicker="Finance & Revenue"
         title="Billing"
-        subtitle={`${facility?.name ?? "No facility"} · every invoice is a draft until issued, and issued invoices never change — corrections are a void and a new invoice.`}
+        subtitle={`${facilityName} · every invoice is a draft until issued, and issued invoices never change — corrections are a void and a new invoice.`}
         actions={
           <>
+            <BillingExportControls invoices={exportRows} />
             <Link
               href="/queue"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
               <span>Front desk queue</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
               href="/rails"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
               <span>Rails ledger</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -121,7 +190,69 @@ export default async function BillingPage({
 
       <StatGrid items={stats} />
 
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-line bg-band/50 px-4 py-3">
+      <section
+        aria-labelledby="billing-rails-breakdown-heading"
+        className="mb-6 rounded-[var(--radius-md)] border border-line bg-raised px-5 py-4 shadow-[var(--lift-sm)] print:break-inside-avoid"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2
+              id="billing-rails-breakdown-heading"
+              className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-3"
+            >
+              Wumi Rails revenue &amp; net payout breakdown
+            </h2>
+          </div>
+          <Link
+            href="/rails"
+            className="print:hidden inline-flex items-center gap-1 text-xs font-semibold text-accent-ink underline-offset-2 hover:underline"
+          >
+            <span>View settlement batches</span>
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        <dl className="mt-3 grid gap-4 sm:grid-cols-3">
+          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
+            <dt className="text-xs text-ink-3">Collection rate</dt>
+            <dd className="mt-1 flex items-baseline justify-between gap-2">
+              <span className="font-mono text-base font-semibold tabular-nums text-ink">
+                {collectionRatePct.toFixed(1)}%
+              </span>
+              <span className="font-mono text-[11px] text-ink-3 tabular-nums">
+                {formatMoney(collected, "PKR")} / {formatMoney(totalBilled, "PKR")}
+              </span>
+            </dd>
+            <div
+              aria-hidden="true"
+              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken border border-line"
+            >
+              <div
+                className="h-full bg-tide transition-all"
+                style={{ width: `${collectionRatePct}%` }}
+              />
+            </div>
+          </div>
+
+          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
+            <dt className="text-xs text-ink-3">Estimated 2.5% Rails fee</dt>
+            <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-accent-ink">
+              {formatMoney(estimatedRailsFee, "PKR")}
+            </dd>
+            <p className="mt-1 text-[11px] text-ink-3">accrued on recorded collections</p>
+          </div>
+
+          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
+            <dt className="text-xs text-ink-3">Estimated net clinic payout</dt>
+            <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-tide">
+              {formatMoney(estimatedNetPayout, "PKR")}
+            </dd>
+            <p className="mt-1 text-[11px] text-ink-3">97.5% retained by facility</p>
+          </div>
+        </dl>
+      </section>
+
+      <div className="print:hidden mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-line bg-band/50 px-4 py-3">
         <p className="text-xs leading-relaxed text-ink-3">
           Invoices open from the{" "}
           <Link
@@ -137,7 +268,7 @@ export default async function BillingPage({
 
       <nav
         aria-label="Filter invoices by status"
-        className="mb-5 flex flex-wrap items-center gap-2"
+        className="print:hidden mb-5 flex flex-wrap items-center gap-2"
       >
         <span className="inline-flex items-center gap-1.5 pe-1 text-xs font-medium text-ink-4">
           <Filter className="h-3.5 w-3.5" aria-hidden="true" />
@@ -178,7 +309,10 @@ export default async function BillingPage({
             <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
               <tr>
                 {["Invoice", "Patient", "Status", "Total", "Paid", "Outstanding", ""].map((h) => (
-                  <th key={h} className="px-4 py-3 font-medium">
+                  <th
+                    key={h}
+                    className={`px-4 py-3 font-medium ${h === "" ? "print:hidden" : ""}`}
+                  >
                     {h}
                   </th>
                 ))}
@@ -201,7 +335,7 @@ export default async function BillingPage({
                   <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
                     {formatMoney(Number(i.total) - Number(i.amount_paid), i.currency)}
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="print:hidden px-4 py-3 text-right">
                     <Link
                       href={`/billing/${i.id}`}
                       className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:border-line-strong hover:bg-raised"
