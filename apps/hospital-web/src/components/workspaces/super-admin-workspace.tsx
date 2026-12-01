@@ -1,3 +1,4 @@
+import { MotionEnter } from "@/components/motion/motion-enter";
 import type { FacilityRow } from "@/lib/dashboard-nav";
 import {
   ActionGrid,
@@ -31,32 +32,44 @@ export function SuperAdminWorkspace({
     {
       label: "Active scope",
       value: facility ? facility.name : "Global",
-      detail: facility ? "Selected facility context" : "Platform-wide governance mode",
+      detail: facility
+        ? "Selected facility context"
+        : "Platform-wide governance mode",
       href: "/operations",
     },
   ];
 
   const actions: ActionCardItem[] = [
     {
+      href: "/dashboard?view=platform",
+      title: "Open Analytics Dashboard",
+      description:
+        "Inspect network-wide clinical volume, verified organizations, Wumi Rails GMV, and governance.",
+      emphasis: "primary",
+    },
+    {
       href: "/platform",
       title: "Organization Verification Queue",
-      description: "Review legal entity filings, verify licenses, and activate branches.",
-      emphasis: "primary",
+      description:
+        "Review legal entity filings, verify licenses, and activate branches.",
     },
     {
       href: "/staff",
       title: "Staff & Global Users",
-      description: "Audit staff memberships, approve accounts, and manage overrides.",
+      description:
+        "Audit staff memberships, approve accounts, and manage overrides.",
     },
     {
       href: "/operations",
       title: "Facility Operations",
-      description: "Inspect freeze states, break-glass activity, and incident logs.",
+      description:
+        "Inspect freeze states, break-glass review queue, and incident logs.",
     },
     {
       href: "/onboarding/register-organization",
       title: "Register Organization",
-      description: "Create a new legal organization and primary operational facility.",
+      description:
+        "Create a new legal organization and primary operational facility.",
     },
   ];
 
@@ -64,44 +77,53 @@ export function SuperAdminWorkspace({
 
   return (
     <div>
-      <WorkspaceHeader
-        eyebrow="Platform Governance Console"
-        title={facility?.name ?? "Wumi Platform Governance"}
-        subtitle="Organization verification, global staff oversight, and operational readiness."
-        email={email}
-        role="super_admin"
-        aal={aal}
-        timezone={facility?.timezone}
-      />
+      <MotionEnter delayMs={0}>
+        <WorkspaceHeader
+          eyebrow="Platform Governance Console"
+          title={facility?.name ?? "Wumi Platform Governance"}
+          subtitle="Organization verification, global staff oversight, and operational readiness."
+          email={email}
+          role="super_admin"
+          aal={aal}
+          timezone={facility?.timezone}
+          analyticsHref="/dashboard?view=platform"
+        />
+      </MotionEnter>
 
-      <KpiGrid items={kpis} />
+      <MotionEnter delayMs={50}>
+        <KpiGrid items={kpis} />
+      </MotionEnter>
 
-      <ActionGrid heading="Governance actions" items={actions} />
+      <MotionEnter delayMs={100}>
+        <ActionGrid heading="Governance actions" items={actions} />
+      </MotionEnter>
 
-      <WorkspaceListSection
-        title="Active facilities managed"
-        count={facilities.length}
-        actionHref="/platform"
-        actionLabel="Open Verification Queue"
-        emptyMessage="No active facilities are currently linked to this account."
-      >
-        {previewFacilities.map((row) => (
-          <li
-            key={row.organization_id}
-            className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="truncate font-medium text-ink">{row.name}</p>
-              <p className="truncate font-mono text-xs text-ink-4">
-                {row.organization_id}
-              </p>
-            </div>
-            <span className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-0.5 text-xs text-ink-2">
-              {formatRoleLabel(row.role)}
-            </span>
-          </li>
-        ))}
-      </WorkspaceListSection>
+      <MotionEnter delayMs={150}>
+        <WorkspaceListSection
+          title="Active facilities managed"
+          count={facilities.length}
+          actionHref="/platform"
+          actionLabel="Open Verification Queue"
+          emptyMessage="No active facilities are currently linked to this account."
+        >
+          {previewFacilities.map((row) => (
+            <li
+              key={row.organization_id}
+              className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-sm transition-colors hover:bg-hover/40"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate font-medium text-ink">{row.name}</p>
+                <p className="truncate font-mono text-xs text-ink-3">
+                  {row.organization_id}
+                </p>
+              </div>
+              <span className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-0.5 text-xs text-ink-2">
+                {formatRoleLabel(row.role)}
+              </span>
+            </li>
+          ))}
+        </WorkspaceListSection>
+      </MotionEnter>
     </div>
   );
 }

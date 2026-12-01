@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { serverClaims } from "@/lib/auth/claims";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -23,10 +24,27 @@ export async function signIn(
 
   if (error) return { error: refusal(error.message) };
 
-  // Staff roles must reach aal2 before any PHI is shown.
-  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.nextLevel === "aal2" && aal.nextLevel !== aal.currentLevel) {
+  const [{ data: aal }, { data: factors }, claims] = await Promise.all([
+    supabase.auth.mfa.getAuthenticatorAssuranceLevel(),
+    supabase.auth.mfa.listFactors(),
+    serverClaims(supabase),
+  ]);
+
+  const hasVerifiedTotp = Boolean(
+    factors?.totp?.some((factor) => factor.status === "verified"),
+  );
+
+  // Staff accounts with an enrolled authenticator must verify Step 2 before clinical routes open.
+  if (
+    (hasVerifiedTotp && aal?.currentLevel !== "aal2") ||
+    (aal?.nextLevel === "aal2" && aal.nextLevel !== aal.currentLevel)
+  ) {
     redirect("/login/mfa");
+  }
+
+  // Patients without a staff MFA factor land directly in the patient portal.
+  if (!hasVerifiedTotp && claims.role === "patient") {
+    redirect("/patient");
   }
 
   redirect("/");

@@ -1,11 +1,37 @@
 import { Suspense } from "react";
+import { redirect } from "next/navigation";
 import { Shell } from "@/components/shell";
+import { serverClaims } from "@/lib/auth/claims";
+import { readFacilitiesResult } from "@/lib/facility-context";
+import { createServerSupabase } from "@/lib/supabase/server";
 
-/** ADR-0016 S-1 — the shell mounts once for every protected route. */
+async function StaffShellGate({ children }: { children: React.ReactNode }) {
+  const supabase = await createServerSupabase();
+  const [
+    {
+      data: { user },
+    },
+    claims,
+    { facilities, error: facilitiesError },
+  ] = await Promise.all([
+    supabase.auth.getUser(),
+    serverClaims(supabase),
+    readFacilitiesResult(),
+  ]);
+
+  const isSuperAdmin = claims.role === "super_admin";
+  if (user && !isSuperAdmin && !facilitiesError && facilities.length === 0) {
+    redirect("/patient");
+  }
+
+  return <Shell>{children}</Shell>;
+}
+
+/** ADR-0016 S-1 — the shell mounts once for every protected staff route. */
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <Suspense fallback={<div className="min-h-screen bg-surface p-8 text-ink-3">Loading workstation…</div>}>
-      <Shell>{children}</Shell>
+      <StaffShellGate>{children}</StaffShellGate>
     </Suspense>
   );
 }

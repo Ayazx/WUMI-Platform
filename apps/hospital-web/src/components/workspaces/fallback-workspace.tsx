@@ -1,3 +1,4 @@
+import { MotionEnter } from "@/components/motion/motion-enter";
 import {
   ActionGrid,
   WorkspaceHeader,
@@ -19,13 +20,15 @@ export function FallbackWorkspace({
     {
       href: "/staff",
       title: "Accept a Staff Invite",
-      description: "Enter an invite code from your facility administrator to join a desk.",
+      description:
+        "Enter an invite code from your facility administrator to join a desk.",
       emphasis: "primary",
     },
     {
       href: "/onboarding/register-organization",
       title: "Register an Organization",
-      description: "Apply to onboard a new clinic, hospital, laboratory, or pharmacy.",
+      description:
+        "Apply to onboard a new clinic, hospital, laboratory, or pharmacy.",
     },
     {
       href: "/sessions",
@@ -36,20 +39,26 @@ export function FallbackWorkspace({
 
   return (
     <div>
-      <WorkspaceHeader
-        eyebrow="Wumi Workstation"
-        title={hasMultipleFacilities ? "Select a facility" : "No active facility"}
-        subtitle={
-          hasMultipleFacilities
-            ? "Choose a facility from the switcher above to open your role-specific workspace."
-            : "Your account is not linked to an active facility yet. Accept a staff invite or register a new organization below."
-        }
-        email={email}
-        role={role}
-        aal={aal}
-      />
+      <MotionEnter delayMs={0}>
+        <WorkspaceHeader
+          eyebrow="Wumi Workstation"
+          title={
+            hasMultipleFacilities ? "Select a facility" : "No active facility"
+          }
+          subtitle={
+            hasMultipleFacilities
+              ? "Choose a facility from the switcher above to open your role-specific workspace."
+              : "Your account is not linked to an active facility yet. Accept a staff invite or register a new organization below."
+          }
+          email={email}
+          role={role}
+          aal={aal}
+        />
+      </MotionEnter>
 
-      <ActionGrid heading="Get started" items={actions} />
+      <MotionEnter delayMs={60}>
+        <ActionGrid heading="Get started" items={actions} />
+      </MotionEnter>
     </div>
   );
 }

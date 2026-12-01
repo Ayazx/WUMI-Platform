@@ -15,9 +15,12 @@ const facility = (organization_id, role = "clinic_admin") => ({
   role,
 });
 
-test("all capabilities granted -> 13 links, no sub-route or receipt links", () => {
+test("all capabilities granted -> 14 links (including Analytics), no sub-route or receipt links", () => {
   const links = visibleLinks(all(true));
-  assert.equal(links.length, 13);
+  assert.equal(links.length, 14);
+  assert.equal(links[0]?.key, "overview");
+  assert.equal(links[1]?.key, "analytics");
+  assert.equal(links[1]?.href, "/dashboard");
   assert.ok(links.some((link) => link.key === "outbox"));
   assert.ok(links.some((link) => link.key === "sessions"));
   assert.ok(!links.some((link) => link.href.includes("receipt")));
@@ -36,7 +39,15 @@ test("missing, unknown, or non-boolean keys fail closed", () => {
   const caps = { overview: true, outbox: 1, invented: true, sessions: "yes" };
   assert.deepEqual(
     visibleLinks(caps).map((link) => link.key),
-    ["overview"],
+    ["overview", "analytics"],
+  );
+  assert.deepEqual(
+    visibleLinks({ outbox: 1, invented: true, sessions: "yes" }).map((link) => link.key),
+    [],
+  );
+  assert.deepEqual(
+    visibleLinks({ sessions: true }).map((link) => link.key),
+    ["sessions"],
   );
 });
 

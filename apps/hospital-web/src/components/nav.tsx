@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { WumiLogo } from "@/components/brand/wumi-logo";
 import { NavLinks } from "@/components/nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -26,23 +28,15 @@ export async function Nav() {
       className="border-b border-line bg-band px-4 py-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:overflow-y-auto lg:border-b-0 lg:border-e lg:px-3 lg:py-5 print:hidden"
     >
       <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:border-b lg:border-line lg:px-2 lg:pb-4">
-        <div className="flex items-center gap-2.5">
+        <Link
+          href="/"
+          className="group flex items-center gap-2.5 rounded-[var(--radius-sm)] transition-opacity duration-150 hover:opacity-90"
+        >
           <span
             aria-hidden="true"
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line-strong bg-raised text-accent-ink shadow-[var(--lift-sm)]"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line-strong bg-raised shadow-[var(--lift-sm)] transition-transform duration-150 group-active:scale-[0.97]"
           >
-            <svg
-              width="16"
-              height="16"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 7l3.5 10L12 9l5.5 8L21 7" />
-            </svg>
+            <WumiLogo variant="mark" size="sm" decorative />
           </span>
           <div className="flex flex-col leading-none">
             <span className="text-sm font-semibold tracking-[0.14em] uppercase text-ink">
@@ -52,7 +46,7 @@ export async function Nav() {
               Health OS
             </span>
           </div>
-        </div>
+        </Link>
       </div>
 
       {links.length === 0 ? (

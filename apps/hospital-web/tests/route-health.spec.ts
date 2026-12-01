@@ -1,9 +1,10 @@
 import { expect } from "@playwright/test";
 import { routeBundle } from "../scripts/client-bundles.mjs";
 import { readFileSync } from "node:fs";
-import { chart, invoice, labOrder, openRoute, scanAA, test, themes, type Role } from "./support/release";
+import { authThemes, chart, invoice, labOrder, openRoute, scanAA, test, themes, type Role } from "./support/release";
 
-type Screen = [role: Role, path: string, heading: string | RegExp, scanThemes?: boolean];
+type ThemeScanMode = boolean | "auth";
+type Screen = [role: Role, path: string, heading: string | RegExp, scanThemes?: ThemeScanMode];
 
 const screens: Screen[] = [
   ["doctor", "/", "Clinician actions"],
@@ -30,8 +31,22 @@ const screens: Screen[] = [
   ["clinic.admin", "/dashboard", "14-Day Patient Flow & Encounters", true],
   ["clinic.admin", "/onboarding/register-organization", "Register organization"],
   ["superadmin", "/platform", /Pending verification/],
-  ["public", "/login", "Workstation sign in"],
-  ["public", "/login/mfa", "Two-factor verification"],
+  ["patient", "/patient", /^Welcome back,/, true],
+  ["patient", "/patient/card", "Health Card & QR", true],
+  ["patient", "/patient/records", "Medical Timeline", true],
+  ["patient", "/patient/reports", "Lab Reports", true],
+  ["patient", "/patient/medications", "Medications & Info", true],
+  ["patient", "/patient/appointments", "Appointments", true],
+  ["patient", "/patient/consents", "Consents & Vault", true],
+  ["patient", "/patient/access-history", "Who Viewed My Record", true],
+  ["patient", "/patient/billing", "Invoices & Receipts", true],
+  ["patient", "/patient/profile", "Profile & Claim", true],
+  ["patient", "/patient/security", "Security & Sessions", true],
+  ["public", "/login", "Workstation sign in", "auth"],
+  ["public", "/login/forgot-password", "Forgot password", "auth"],
+  ["public", "/login/reset-password", "Set new password", "auth"],
+  ["public", "/login/mfa", "Two-factor verification", "auth"],
+  ["public", "/register", "Create patient account", "auth"],
   ["public", "/unavailable", "The workstation cannot reach the server"],
 ];
 
@@ -45,9 +60,15 @@ test("every built UI route has a browser health check", () => {
 for (const [role, path, heading, scanThemes] of screens) {
   test.describe(path, () => {
     test.use({ role });
-    for (const theme of scanThemes ? themes : [undefined]) {
+    const themeList =
+      scanThemes === "auth" ? authThemes : scanThemes ? themes : ([undefined] as const);
+    for (const theme of themeList) {
       test(theme ? `runtime and WCAG AA (${theme})` : "runtime", async ({ page }, testInfo) => {
         await openRoute(page, path, heading, theme);
+        if (scanThemes === "auth") {
+          await expect(page.getByRole("button", { name: /^Theme:/ })).toHaveCount(0);
+          await expect(page.getByRole("menu", { name: "Workstation themes" })).toHaveCount(0);
+        }
         if (!theme || theme === "dark") {
           const paths = await page.evaluate(() => {
             const preloads = new Set(Array.from(document.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="script"]'), link => link.href));

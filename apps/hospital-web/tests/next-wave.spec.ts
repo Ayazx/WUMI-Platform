@@ -28,7 +28,7 @@ async function signIn(browser: Browser, email: string) {
     encoding: "utf8",
   }).trim();
   await page.getByPlaceholder("000000").fill(code);
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     timeout: 30_000,
   });
@@ -49,7 +49,7 @@ test("executive dashboard renders telemetry KPIs, 14-day SVG chart, diagnostics 
     ).toBeVisible({ timeout: 15_000 });
 
     // 4 KPI cards in StatGrid
-    await expect(page.getByText("Revenue collected")).toBeVisible();
+    await expect(page.getByText("Revenue collected").first()).toBeVisible();
     await expect(page.getByText("Active consents").first()).toBeVisible();
     await expect(page.getByText("Lab & Rx throughput")).toBeVisible();
     await expect(page.getByText("Governance status")).toBeVisible();

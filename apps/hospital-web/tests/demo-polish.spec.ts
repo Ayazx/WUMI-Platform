@@ -30,7 +30,7 @@ async function signIn(browser: Browser, email: string) {
     encoding: "utf8",
   }).trim();
   await page.getByPlaceholder("000000").fill(code);
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     timeout: 30_000,
   });
@@ -63,6 +63,15 @@ async function switchThemeViaPalette(
 }
 
 async function assertWcagAA(page: Page) {
+  await page.waitForLoadState("networkidle");
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
   const results = await new AxeBuilder({ page })
     .withTags(["wcag2a", "wcag2aa"])
     .analyze();

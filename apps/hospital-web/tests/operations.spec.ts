@@ -29,7 +29,7 @@ test("an administrator freezes writes, reads still work, and an incident is clos
     encoding: "utf8",
   });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 
   await page.goto("/operations");

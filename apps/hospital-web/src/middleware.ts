@@ -35,7 +35,10 @@ export async function middleware(request: NextRequest) {
 
   const path = request.nextUrl.pathname;
   const isPublic =
-    path.startsWith("/login") || path.startsWith("/auth") || path.startsWith("/unavailable");
+    path.startsWith("/login") ||
+    path.startsWith("/register") ||
+    path.startsWith("/auth") ||
+    path.startsWith("/unavailable");
   const isApi = path.startsWith("/api/");
 
   // API routes return JSON status codes (401/403/503) instead of HTML login/MFA redirects.

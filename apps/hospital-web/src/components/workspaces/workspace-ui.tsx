@@ -1,5 +1,11 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { BarChart3 } from "lucide-react";
+import {
+  GroupedBarChart,
+  type GroupedBarDatum,
+  type GroupedBarSeries,
+} from "@/components/charts";
 
 const ROLE_LABELS: Record<string, string> = {
   nurse: "Nurse",
@@ -41,6 +47,8 @@ export function WorkspaceHeader({
   role,
   aal,
   timezone,
+  analyticsHref,
+  analyticsLabel = "Open Analytics Dashboard",
 }: {
   eyebrow: string;
   title: string;
@@ -49,25 +57,40 @@ export function WorkspaceHeader({
   role?: string | null;
   aal?: string | null;
   timezone?: string | null;
+  analyticsHref?: string;
+  analyticsLabel?: string;
 }) {
   return (
     <header className="mb-8 border-b border-line pb-6">
-      <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-accent-ink">
-        {eyebrow}
-      </p>
-      <h1 className="mt-1.5 break-words text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
-        {title}
-      </h1>
-      {subtitle && (
-        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-2">
-          {subtitle}
-        </p>
-      )}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="min-w-0 flex-1">
+          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-accent-ink">
+            {eyebrow}
+          </p>
+          <h1 className="mt-1.5 break-words text-2xl font-semibold tracking-tight text-ink sm:text-[1.75rem]">
+            {title}
+          </h1>
+          {subtitle && (
+            <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-2">
+              {subtitle}
+            </p>
+          )}
+        </div>
+        {analyticsHref && (
+          <Link
+            href={analyticsHref}
+            className="inline-flex shrink-0 items-center gap-2 rounded-[var(--radius-sm)] border border-accent-ink/40 bg-accent-surface/50 px-3.5 py-2 text-xs font-semibold text-ink shadow-[var(--lift-sm)] transition-all duration-150 hover:border-accent-ink/70 hover:bg-accent-surface active:scale-[0.98]"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+            <span>{analyticsLabel} →</span>
+          </Link>
+        )}
+      </div>
       <p className="mt-3.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-ink-3">
         <span>{formatToday(timezone)}</span>
         {email && (
           <>
-            <span aria-hidden="true" className="text-ink-4">
+            <span aria-hidden="true" className="text-ink-3">
               ·
             </span>
             <span className="break-all font-mono text-[11px] text-ink-3">
@@ -75,13 +98,13 @@ export function WorkspaceHeader({
             </span>
           </>
         )}
-        <span aria-hidden="true" className="text-ink-4">
+        <span aria-hidden="true" className="text-ink-3">
           ·
         </span>
         <span className="font-medium text-ink-2">{formatRoleLabel(role)}</span>
         {aal && (
           <>
-            <span aria-hidden="true" className="text-ink-4">
+            <span aria-hidden="true" className="text-ink-3">
               ·
             </span>
             <span className="font-mono text-[11px] uppercase tracking-wide text-ink-3">
@@ -89,7 +112,7 @@ export function WorkspaceHeader({
             </span>
           </>
         )}
-        <span aria-hidden="true" className="text-ink-4">
+        <span aria-hidden="true" className="text-ink-3">
           ·
         </span>
         <Link
@@ -140,20 +163,20 @@ export function KpiGrid({ items }: { items: readonly KpiItem[] }) {
         const inner = (
           <>
             <div className="flex items-start justify-between gap-2">
-              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-4">
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3">
                 {item.label}
               </p>
               {item.href && (
                 <span
                   aria-hidden="true"
-                  className="text-xs text-ink-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+                  className="text-xs text-ink-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-ink"
                 >
                   →
                 </span>
               )}
             </div>
             <p
-              className={`mt-2.5 text-3xl font-semibold tracking-tight tabular-nums ${valueClass}`}
+              className={`mt-2.5 font-mono text-3xl font-semibold tracking-tight tabular-nums ${valueClass}`}
             >
               {item.value}
             </p>
@@ -170,7 +193,7 @@ export function KpiGrid({ items }: { items: readonly KpiItem[] }) {
             <Link
               key={item.label}
               href={item.href}
-              className={`group block rounded-[var(--radius-md)] border border-line bg-raised p-5 shadow-[var(--lift-sm)] transition-colors duration-150 hover:border-line-strong hover:bg-hover ${topBorderClass}`}
+              className={`group block rounded-[var(--radius-md)] border border-line bg-raised p-5 shadow-[var(--lift-sm)] transition-all duration-150 hover:border-line-strong hover:bg-hover active:scale-[0.99] ${topBorderClass}`}
             >
               {inner}
             </Link>
@@ -214,7 +237,7 @@ export function ActionGrid({
           <Link
             key={item.href}
             href={item.href}
-            className={`group flex flex-col justify-between rounded-[var(--radius-md)] border p-5 shadow-[var(--lift-sm)] transition-colors duration-150 ${
+            className={`group flex flex-col justify-between rounded-[var(--radius-md)] border p-5 shadow-[var(--lift-sm)] transition-all duration-150 active:scale-[0.99] ${
               item.emphasis === "primary"
                 ? "border-accent-ink/35 bg-accent-surface/40 hover:border-accent-ink/60 hover:bg-accent-surface/65"
                 : "border-line bg-raised hover:border-line-strong hover:bg-hover"
@@ -227,7 +250,7 @@ export function ActionGrid({
                 </h3>
                 <span
                   aria-hidden="true"
-                  className="shrink-0 text-sm text-ink-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-ink"
+                  className="shrink-0 text-sm text-ink-3 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-accent-ink"
                 >
                   →
                 </span>
@@ -280,10 +303,88 @@ export function WorkspaceListSection({
           )}
         </div>
         {isEmpty ? (
-          <p className="px-5 py-6 text-sm text-ink-4">{emptyMessage}</p>
+          <p className="px-5 py-6 text-sm text-ink-3">{emptyMessage}</p>
         ) : (
           <ul className="divide-y divide-line">{children}</ul>
         )}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Extracts daily series points from `api_get_role_analytics` payload safely for
+ * inline workspace pulse charts (zero PHI).
+ */
+export function extractRoleDailyBarData(
+  payload: unknown,
+  primaryKey: string,
+  secondaryKey: string,
+): GroupedBarDatum[] {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return [];
+  const raw = (payload as Record<string, unknown>).daily_series;
+  if (!Array.isArray(raw)) return [];
+  const out: GroupedBarDatum[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const row = item as Record<string, unknown>;
+    const date = typeof row.date === "string" ? row.date : "";
+    if (!date) continue;
+    const parts = date.slice(0, 10).split("-");
+    const label = parts.length === 3 ? `${parts[1]}/${parts[2]}` : date.slice(0, 5);
+    out.push({
+      label,
+      sublabel: date,
+      values: {
+        [primaryKey]: Number(row.primary) || 0,
+        [secondaryKey]: Number(row.secondary) || 0,
+      },
+    });
+  }
+  return out;
+}
+
+export function WorkspaceAnalyticsPulse({
+  title,
+  description,
+  ariaLabel,
+  dashboardHref,
+  data,
+  series,
+}: {
+  title: string;
+  description: string;
+  ariaLabel: string;
+  dashboardHref: string;
+  data: GroupedBarDatum[];
+  series: GroupedBarSeries[];
+}) {
+  if (data.length === 0) return null;
+  return (
+    <section className="mt-8">
+      <div className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-band/60 px-5 py-3.5">
+          <div>
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+              {title}
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-3">{description}</p>
+          </div>
+          <Link
+            href={dashboardHref}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-accent-ink underline-offset-4 transition-colors duration-150 hover:underline"
+          >
+            <span>Open Analytics Dashboard →</span>
+          </Link>
+        </div>
+        <div className="p-5">
+          <GroupedBarChart
+            ariaLabel={ariaLabel}
+            data={data}
+            series={series}
+            height={185}
+          />
+        </div>
       </div>
     </section>
   );

@@ -43,7 +43,7 @@ async function signIn(browser: Browser, email: string) {
   await page.waitForURL("**/login/mfa**");
   const code = execFileSync("node", ["scripts/dev-totp.mjs", email], { encoding: "utf8" });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
   return page;
 }

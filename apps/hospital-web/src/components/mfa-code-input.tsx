@@ -5,6 +5,8 @@ import { useState, type ChangeEvent, type ClipboardEvent } from "react";
 type MfaCodeInputProps = {
   id?: string;
   name?: string;
+  value?: string;
+  onValueChange?: (next: string) => void;
 };
 
 function sanitizeDigits(raw: string): string {
@@ -13,24 +15,37 @@ function sanitizeDigits(raw: string): string {
 
 /**
  * Auto-focused numeric 6-digit TOTP input that strips non-digits on input/paste
- * and displays a live 0/6 → 6/6 progress badge.
+ * and displays a live 0/6 → 6/6 progress badge. Supports both controlled and
+ * uncontrolled usage.
  */
 export function MfaCodeInput({
   id = "mfa-code",
   name = "code",
+  value,
+  onValueChange,
 }: MfaCodeInputProps) {
-  const [code, setCode] = useState("");
+  const [internalCode, setInternalCode] = useState("");
+  const isControlled = value !== undefined;
+  const code = isControlled ? sanitizeDigits(value) : internalCode;
   const complete = code.length === 6;
 
+  function updateCode(raw: string) {
+    const next = sanitizeDigits(raw);
+    if (!isControlled) {
+      setInternalCode(next);
+    }
+    onValueChange?.(next);
+  }
+
   function handleChange(event: ChangeEvent<HTMLInputElement>) {
-    setCode(sanitizeDigits(event.target.value));
+    updateCode(event.target.value);
   }
 
   function handlePaste(event: ClipboardEvent<HTMLInputElement>) {
     const pasted = event.clipboardData.getData("text");
     if (!pasted) return;
     event.preventDefault();
-    setCode(sanitizeDigits(pasted));
+    updateCode(pasted);
   }
 
   return (

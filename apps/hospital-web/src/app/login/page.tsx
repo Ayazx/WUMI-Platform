@@ -1,6 +1,13 @@
 "use client";
 
-import { useActionState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useActionState } from "react";
+import { ArrowUpRight, CheckCircle2, ShieldCheck, UserRound } from "lucide-react";
+import {
+  AuthPortalShell,
+  WUMI_SITE_URL,
+} from "@/components/brand/auth-portal-shell";
 import { DemoLoginHelper } from "@/components/demo-login-helper";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useHydrated } from "@/lib/use-hydrated";
@@ -8,127 +15,97 @@ import { signIn, type SignInState } from "./actions";
 
 const initial: SignInState = { error: null };
 
-function WumiMark() {
-  return (
-    <svg
-      width="24"
-      height="24"
-      viewBox="0 0 24 24"
-      fill="none"
-      aria-hidden="true"
-      className="shrink-0 text-accent-ink"
-    >
-      <rect
-        x="2.25"
-        y="2.25"
-        width="19.5"
-        height="19.5"
-        rx="5"
-        stroke="currentColor"
-        strokeWidth="1.5"
-      />
-      <path
-        d="M6.5 9.25L9.2 15.25L12 10.25L14.8 15.25L17.5 9.25"
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+function LoginStatusBanner() {
+  const searchParams = useSearchParams();
+  const ok = searchParams.get("ok");
 
-const MECHANISMS = [
-  {
-    title: "Row-level consent enforcement",
-    detail:
-      "Chart visibility is evaluated in the database on every read against active treatment, explicit consent, or audited break-glass.",
-    dotClass: "bg-accent-ink",
-  },
-  {
-    title: "Closed-loop lab & pharmacy rails",
-    detail:
-      "Diagnostic orders and prescriptions route directly to facility workbenches with LOINC results and formulary allergy checks.",
-    dotClass: "bg-tide",
-  },
-  {
-    title: "Immutable signed encounters",
-    detail:
-      "Finalized clinical notes lock on signature; subsequent corrections append as attributed addenda.",
-    dotClass: "bg-success",
-  },
-] as const;
+  if (ok === "password_reset") {
+    return (
+      <p
+        role="status"
+        aria-live="polite"
+        className="mb-5 flex items-start gap-2 rounded-[var(--radius-sm)] border border-success/40 bg-success-surface px-3.5 py-2.5 text-xs leading-relaxed text-success"
+      >
+        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Your password has been updated. Sign in with your new password.
+        </span>
+      </p>
+    );
+  }
+
+  if (ok === "registered") {
+    return (
+      <p
+        role="status"
+        aria-live="polite"
+        className="mb-5 flex items-start gap-2 rounded-[var(--radius-sm)] border border-success/40 bg-success-surface px-3.5 py-2.5 text-xs leading-relaxed text-success"
+      >
+        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+        <span>
+          Account created. Verify your email if prompted, then sign in below.
+        </span>
+      </p>
+    );
+  }
+
+  return null;
+}
 
 export default function LoginPage() {
   const [state, action, pending] = useActionState(signIn, initial);
   const hydrated = useHydrated();
 
-  return (
-    <main className="grid min-h-screen bg-surface lg:grid-cols-[1.1fr_1fr]">
-      <section className="hidden flex-col justify-between border-e border-line bg-band px-12 py-12 lg:flex xl:px-16">
-        <div className="flex items-center gap-3">
-          <WumiMark />
-          <div className="flex items-baseline gap-2.5">
-            <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-ink">
-              Wumi Health
-            </span>
-            <span aria-hidden="true" className="text-ink-4">
-              /
-            </span>
-            <span className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-3">
-              Workstation
-            </span>
-          </div>
-        </div>
-
-        <div className="my-auto max-w-lg py-12">
-          <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-accent-ink">
-            Clinical Infrastructure
+  const leftContent = (
+    <div className="space-y-4 rounded-[var(--radius-md)] border border-line-strong bg-raised/85 p-5 shadow-[var(--lift-sm)] backdrop-blur-md">
+      <div className="flex items-start gap-3">
+        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-sunken text-accent-ink">
+          <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-sm font-medium text-ink">Staff &amp; clinicians</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+            Sign in with your facility email, then confirm with your 6-digit
+            authenticator code on Step 2.
           </p>
-          <h2 className="mt-3 text-balance text-3xl font-semibold leading-[1.15] tracking-tight text-ink xl:text-[2.125rem]">
-            Consent-governed clinical records, lab &amp; pharmacy rails — one
-            unified workstation.
-          </h2>
-          <p className="mt-4 text-sm leading-relaxed text-ink-2">
-            Every clinic encounter, diagnostic result, and dispense writes to
-            one longitudinal record the patient owns.
+        </div>
+      </div>
+
+      <div className="flex items-start gap-3 border-t border-line pt-4">
+        <span className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-sunken text-tide">
+          <UserRound className="h-4 w-4" aria-hidden="true" />
+        </span>
+        <div>
+          <p className="text-sm font-medium text-ink">Patients</p>
+          <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
+            Access your personal record, QR health card, released lab reports,
+            and consent controls.
           </p>
-
-          <ul className="mt-8 space-y-4 border-t border-line pt-8">
-            {MECHANISMS.map((item) => (
-              <li key={item.title} className="flex items-start gap-3">
-                <span
-                  aria-hidden="true"
-                  className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.dotClass}`}
-                />
-                <div>
-                  <p className="text-sm font-medium text-ink">{item.title}</p>
-                  <p className="mt-0.5 text-xs leading-relaxed text-ink-3">
-                    {item.detail}
-                  </p>
-                </div>
-              </li>
-            ))}
-          </ul>
         </div>
+      </div>
 
-        <p className="font-mono text-[11px] uppercase tracking-[0.14em] text-ink-4">
-          Wumi Health · Staff Access · AAL2 Protected
-        </p>
-      </section>
-
-      <section className="flex flex-col items-center justify-center bg-surface px-6 py-12 sm:px-10">
-        <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-          <WumiMark />
-          <span className="font-mono text-xs font-semibold uppercase tracking-[0.2em] text-ink">
-            Wumi Health
-          </span>
-        </div>
-
-        <form
-          action={action}
-          className="w-full max-w-md rounded-[var(--radius-lg)] border border-line bg-raised p-8 shadow-[var(--lift-md)]"
+      <div className="flex items-center justify-between gap-3 border-t border-line pt-3.5 text-xs">
+        <span className="text-ink-3">New clinic or branch?</span>
+        <a
+          href={`${WUMI_SITE_URL}/request-demo`}
+          className="inline-flex items-center gap-1 font-medium text-accent-ink transition-colors hover:underline"
         >
+          <span>Request onboarding</span>
+          <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+        </a>
+      </div>
+    </div>
+  );
+
+  return (
+    <AuthPortalShell
+      eyebrow="WUMI ACCESS PORTAL"
+      heading="Sign in to your clinic or patient record."
+      subcopy="Use your facility staff credentials or personal Wumi patient account to continue."
+      leftContent={leftContent}
+    >
+      <div className="wumi-enter w-full max-w-md rounded-[var(--radius-lg)] border border-line bg-raised p-8 shadow-[var(--lift-md)]">
+        <form action={action}>
           <div className="mb-7">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-accent-ink">
               Wumi Health
@@ -137,9 +114,13 @@ export default function LoginPage() {
               Workstation sign in
             </h1>
             <p className="mt-1.5 text-sm text-ink-3">
-              Clinic, lab and pharmacy staff.
+              Clinic, lab, pharmacy staff and patients.
             </p>
           </div>
+
+          <Suspense fallback={null}>
+            <LoginStatusBanner />
+          </Suspense>
 
           <div className="mb-4">
             <label
@@ -160,12 +141,20 @@ export default function LoginPage() {
           </div>
 
           <div className="mb-6">
-            <label
-              htmlFor="login-password"
-              className="mb-1.5 block text-xs font-medium text-ink-2"
-            >
-              Password
-            </label>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-medium text-ink-2"
+              >
+                Password
+              </label>
+              <Link
+                href="/login/forgot-password"
+                className="text-xs font-medium text-accent-ink transition-colors hover:underline"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <PasswordInput
               id="login-password"
               name="password"
@@ -187,19 +176,24 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={pending || !hydrated}
-            className="w-full rounded-[var(--radius-sm)] bg-accent px-4 py-2.5 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
+            className="w-full rounded-[var(--radius-sm)] bg-accent px-4 py-2.5 text-sm font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
           >
             {pending ? "Signing in…" : "Sign in"}
           </button>
 
           <DemoLoginHelper />
-
-          <p className="mt-6 border-t border-line pt-4 text-xs text-ink-4">
-            Two-factor verification is required for all clinical and operational
-            roles. Every chart read is recorded in the audit log.
-          </p>
         </form>
-      </section>
-    </main>
+
+        <p className="mt-6 flex items-center justify-between gap-2 border-t border-line pt-4 text-xs text-ink-3">
+          <span>Personal patient account?</span>
+          <Link
+            href="/register"
+            className="font-medium text-accent-ink transition-colors hover:underline"
+          >
+            Create account
+          </Link>
+        </p>
+      </div>
+    </AuthPortalShell>
   );
 }

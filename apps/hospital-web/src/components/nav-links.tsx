@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   LayoutDashboard,
   UserCheck,
   Users,
@@ -17,10 +18,11 @@ import {
   Laptop,
   CloudUpload,
 } from "lucide-react";
-import type { CapabilityKey, NavLink } from "@/lib/dashboard-nav";
+import type { NavLink, NavLinkKey } from "@/lib/dashboard-nav";
 
-const ICONS: Record<CapabilityKey, React.ComponentType<{ className?: string }>> = {
+const ICONS: Record<NavLinkKey, React.ComponentType<{ className?: string }>> = {
   overview: LayoutDashboard,
+  analytics: BarChart3,
   reception: UserCheck,
   queue: Users,
   schedule: Calendar,
@@ -53,14 +55,20 @@ export function NavLinks({ links }: { links: readonly NavLink[] }) {
             key={link.key}
             href={link.href}
             aria-current={active ? "page" : undefined}
-            className={`group flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm font-medium transition-colors ${
+            className={`group relative flex items-center gap-2.5 rounded-[var(--radius-sm)] px-2.5 py-2 text-sm font-medium transition-all duration-150 active:scale-[0.99] ${
               active
                 ? "bg-accent-surface text-ink shadow-[var(--lift-sm)]"
                 : "text-ink-2 hover:bg-hover hover:text-ink"
             }`}
           >
+            <span
+              aria-hidden="true"
+              className={`hidden h-4 w-0.5 rounded-full transition-opacity duration-150 lg:block ${
+                active ? "bg-accent-ink opacity-100" : "bg-transparent opacity-0"
+              }`}
+            />
             <Icon
-              className={`h-4 w-4 shrink-0 ${
+              className={`h-4 w-4 shrink-0 transition-colors duration-150 ${
                 active ? "text-accent-ink" : "text-ink-3 group-hover:text-ink"
               }`}
               aria-hidden="true"

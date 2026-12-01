@@ -11,7 +11,16 @@ export async function signInStaff(page: Page, email: string) {
   await page.waitForURL("**/login/mfa**");
   const code = execFileSync("node", ["scripts/dev-totp.mjs", email], { encoding: "utf8" });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
   await page.waitForURL(url => !url.pathname.startsWith("/login"), { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+}
+
+export async function signInPatient(page: Page, email = "patient@wumihealth.dev") {
+  await page.goto("/login");
+  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(seedPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL(url => url.pathname.startsWith("/patient"), { timeout: 30_000 });
   await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 }

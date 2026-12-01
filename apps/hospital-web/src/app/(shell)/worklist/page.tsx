@@ -9,6 +9,11 @@ import {
   Search,
   Users,
 } from "lucide-react";
+import { MotionEnter } from "@/components/motion/motion-enter";
+import {
+  ProviderBadgeModal,
+  type ProviderBadgeInfo,
+} from "@/components/provider-badge-modal";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -115,6 +120,23 @@ function PriorityBadge({ priority }: { priority: string | null | undefined }) {
   );
 }
 
+function parseProviderBadge(raw: unknown): ProviderBadgeInfo | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const token =
+    typeof rec.badge_token === "string" && rec.badge_token.trim().length > 0
+      ? rec.badge_token.trim()
+      : null;
+  if (!token) return null;
+  return {
+    badge_token: token,
+    label: typeof rec.label === "string" ? rec.label : null,
+    role: typeof rec.role === "string" ? rec.role : null,
+    facility_name:
+      typeof rec.facility_name === "string" ? rec.facility_name : null,
+  };
+}
+
 export default async function WorklistPage({
   searchParams,
 }: {
@@ -122,11 +144,18 @@ export default async function WorklistPage({
 }) {
   const [sp, supabase] = await Promise.all([searchParams, createServerSupabase()]);
   const facility = await selectedFacility(supabase);
-  const { data, error } = facility
-    ? await supabase.rpc("api_get_clinician_worklist", {
-        p_organization_id: facility.organization_id,
-      })
-    : { data: null, error: { message: "not_authorized" } };
+  const [{ data, error }, badgeRes] = await Promise.all([
+    facility
+      ? supabase.rpc("api_get_clinician_worklist", {
+          p_organization_id: facility.organization_id,
+        })
+      : Promise.resolve({ data: null, error: { message: "not_authorized" } }),
+    supabase.rpc("api_get_my_provider_badge"),
+  ]);
+
+  const providerBadge = !badgeRes.error
+    ? parseProviderBadge(badgeRes.data)
+    : null;
 
   const payload = (data ?? {}) as WorklistPayload;
   const draftEncounters = Array.isArray(payload.draft_encounters)
@@ -143,59 +172,64 @@ export default async function WorklistPage({
 
   return (
     <div>
-      <PageHeader
-        kicker="Clinician desk"
-        title="Clinician worklist"
-        subtitle={
-          payload.acting_facility_name
-            ? `${payload.acting_facility_name} · Everything waiting on you right now.`
-            : "Everything waiting on you right now."
-        }
-        actions={
-          <>
-            <Link
-              href="/reception"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
-            >
-              <Search className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Find patient</span>
-            </Link>
-            <Link
-              href="/schedule"
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
-            >
-              <Calendar className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-              <span>Schedule</span>
-            </Link>
-          </>
-        }
-      />
+      <MotionEnter delayMs={0}>
+        <PageHeader
+          kicker="Clinician desk"
+          title="Clinician worklist"
+          subtitle={
+            payload.acting_facility_name
+              ? `${payload.acting_facility_name} · Everything waiting on you right now.`
+              : "Everything waiting on you right now."
+          }
+          actions={
+            <>
+              {providerBadge && <ProviderBadgeModal badge={providerBadge} />}
+              <Link
+                href="/reception"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
+              >
+                <Search className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Find patient</span>
+              </Link>
+              <Link
+                href="/schedule"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
+              >
+                <Calendar className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                <span>Schedule</span>
+              </Link>
+            </>
+          }
+        />
+      </MotionEnter>
 
       {sp.ok === "cancelled" && <Banner tone="success">Order cancelled.</Banner>}
       {sp.err && <Banner tone="danger">{refusal(sp.err)}</Banner>}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
-      <StatGrid
-        items={[
-          {
-            label: "Draft encounters",
-            value: draftCount,
-            detail: "In-progress notes to sign",
-            tone: draftCount > 0 ? "warn" : "default",
-          },
-          {
-            label: "Open orders",
-            value: orderCount,
-            detail: "Active lab & diagnostic requests",
-            tone: orderCount > 0 ? "accent" : "default",
-          },
-          {
-            label: "Patients seen today",
-            value: patientCount,
-            detail: "Facility-local day",
-          },
-        ]}
-      />
+      <MotionEnter delayMs={50}>
+        <StatGrid
+          items={[
+            {
+              label: "Draft encounters",
+              value: draftCount,
+              detail: "In-progress notes to sign",
+              tone: draftCount > 0 ? "warn" : "default",
+            },
+            {
+              label: "Open orders",
+              value: orderCount,
+              detail: "Active lab & diagnostic requests",
+              tone: orderCount > 0 ? "accent" : "default",
+            },
+            {
+              label: "Patients seen today",
+              value: patientCount,
+              detail: "Facility-local day",
+            },
+          ]}
+        />
+      </MotionEnter>
 
       {!error && !hasAnyRows ? (
         <SectionCard>

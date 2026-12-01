@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build --webpack",
     "start": "next start",
-    "lint": "eslint && node scripts/check-tokens.mjs && node scripts/check-phi-logs.mjs",
+    "lint": "eslint && node scripts/check-tokens.mjs && node scripts/check-phi-logs.mjs && node scripts/check-brand-and-ui-rules.mjs",
     "test:e2e": "playwright test",
     "test:unit": "node --test scripts/*.test.mjs"
   },

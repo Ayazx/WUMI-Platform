@@ -40,6 +40,15 @@ const routes = [
 for (const route of routes) {
   test(`a11y: ${route} has no serious or critical violations`, async ({ page }) => {
     await page.goto(route);
+    await page.waitForLoadState("networkidle");
+    await page.evaluate(() =>
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+          .map((a) => a.finished.catch(() => undefined)),
+      ),
+    );
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
       .analyze();

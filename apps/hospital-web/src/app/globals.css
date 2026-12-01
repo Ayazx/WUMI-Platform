@@ -45,7 +45,13 @@
   --radius-lg: 14px;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ring: var(--accent-text);
+
+  --brand-mark-w: #3db597;
+  --brand-mark-dot: #e8f4f6;
+  --auth-aurora-fallback: radial-gradient(120% 90% at 35% 15%, rgba(0, 206, 201, 0.22) 0%, #0d2226 42%, #0b0d0e 100%);
+  --auth-guilloche: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.055) 6px 7px);
 }
 
 [data-theme="light"] {
@@ -82,6 +88,11 @@
 
   --lift-sm: 0 1px 2px rgba(10, 10, 10, 0.06);
   --lift-md: 0 8px 24px -10px rgba(10, 10, 10, 0.12);
+
+  --brand-mark-w: #3db597;
+  --brand-mark-dot: #073651;
+  --auth-aurora-fallback: radial-gradient(120% 90% at 35% 15%, rgba(0, 206, 201, 0.18) 0%, #d9e9dd 46%, #f1f4ef 100%);
+  --auth-guilloche: repeating-linear-gradient(135deg, transparent 0 6px, rgba(13, 20, 16, 0.055) 6px 7px);
 }
 
 [data-theme="sky"] {
@@ -118,6 +129,11 @@
 
   --lift-sm: 0 1px 2px rgba(18, 49, 58, 0.08);
   --lift-md: 0 8px 24px -10px rgba(18, 49, 58, 0.14);
+
+  --brand-mark-w: #3db597;
+  --brand-mark-dot: #073651;
+  --auth-aurora-fallback: radial-gradient(120% 90% at 35% 15%, rgba(0, 206, 201, 0.18) 0%, #d9e9dd 46%, #f1f4ef 100%);
+  --auth-guilloche: repeating-linear-gradient(135deg, transparent 0 6px, rgba(13, 20, 16, 0.055) 6px 7px);
 }
 
 [data-theme="navy"] {
@@ -154,6 +170,11 @@
 
   --lift-sm: 0 0 0 1px rgba(230, 239, 244, 0.08), 0 1px 2px rgba(2, 8, 14, 0.5);
   --lift-md: 0 0 0 1px rgba(230, 239, 244, 0.08), 0 8px 24px -10px rgba(2, 8, 14, 0.65);
+
+  --brand-mark-w: #3db597;
+  --brand-mark-dot: #e6eff4;
+  --auth-aurora-fallback: radial-gradient(120% 90% at 35% 15%, rgba(0, 206, 201, 0.22) 0%, #0d2226 42%, #0b0d0e 100%);
+  --auth-guilloche: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255, 255, 255, 0.055) 6px 7px);
 }
 
 @theme inline {
@@ -232,6 +253,125 @@ a.bg-accent,
   background: linear-gradient(135deg, #0a1822 50%, #2dd4bf 50%, #2dd4bf 78%, #d9a93a 78%);
 }
 
+/* Official full Wumi wordmark logo treatment — identical to wumihealth.com:
+ * white ink on dark/navy surfaces, deep black ink on light/sky/print surfaces.
+ */
+.wumi-logo-full {
+  filter: brightness(0) invert(1);
+  transition: filter 220ms var(--ease-standard);
+}
+
+[data-theme="light"] .wumi-logo-full,
+[data-theme="sky"] .wumi-logo-full,
+.wumi-logo-full-mono-dark {
+  filter: brightness(0);
+}
+
+/* Auth split-panel Aurora fallback & guilloche hairline texture. */
+.auth-aurora-fallback {
+  background: var(--auth-aurora-fallback);
+}
+
+.auth-guilloche {
+  background-image: var(--auth-guilloche);
+}
+
+/* Wumi Motion Physics Doctrine (anti-vibecode, GPU-composited, outExpo). */
+@keyframes wumi-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes wumi-bar-rise {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes wumi-line-draw {
+  from {
+    stroke-dashoffset: var(--wumi-path-len, 1000);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wumi-popover-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes wumi-sheen {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.wumi-enter {
+  animation: wumi-enter 260ms var(--ease-out-expo) both;
+}
+
+.wumi-bar-rise {
+  transform-origin: bottom;
+  transform-box: fill-box;
+  animation: wumi-bar-rise 460ms var(--ease-out-expo) both;
+}
+
+.wumi-line-draw {
+  animation: wumi-line-draw 520ms var(--ease-out-expo) both;
+}
+
+.wumi-popover-in {
+  animation: wumi-popover-in 200ms var(--ease-out-expo) both;
+}
+
+.wumi-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.wumi-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 50%,
+    transparent 100%
+  );
+  animation: wumi-sheen 1400ms var(--ease-standard) infinite;
+}
+
+[data-theme="light"] .wumi-sheen::after,
+[data-theme="sky"] .wumi-sheen::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(10, 10, 10, 0.05) 50%,
+    transparent 100%
+  );
+}
+
 /* Keyboard users must always see where they are (WCAG 2.2 AA). */
 :focus-visible {
   outline: 2px solid var(--ring);
@@ -243,7 +383,12 @@ a.bg-accent,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .wumi-sheen::after {
+    display: none;
   }
 }
 
@@ -276,8 +421,14 @@ a.bg-accent,
     --accent-text: #000000;
     --accent-surface: #ffffff;
     --tide: #000000;
+    --brand-mark-w: #000000;
+    --brand-mark-dot: #000000;
     --lift-sm: none;
     --lift-md: none;
+  }
+
+  .wumi-logo-full {
+    filter: brightness(0) !important;
   }
 
   nav,

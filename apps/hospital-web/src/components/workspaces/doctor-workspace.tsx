@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { MotionEnter } from "@/components/motion/motion-enter";
 import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { refusal } from "@/lib/errors";
 import {
   ActionGrid,
   KpiGrid,
+  WorkspaceAnalyticsPulse,
   WorkspaceHeader,
   WorkspaceListSection,
+  extractRoleDailyBarData,
   type ActionCardItem,
   type KpiItem,
 } from "./workspace-ui";
@@ -26,7 +29,9 @@ type Appointment = {
   status: string;
 };
 
-function extractWorklistPatients(payload: Record<string, unknown>): WorklistPatientPreview[] {
+function extractWorklistPatients(
+  payload: Record<string, unknown>,
+): WorklistPatientPreview[] {
   const seen = new Set<string>();
   const previews: WorklistPatientPreview[] = [];
 
@@ -57,7 +62,10 @@ function extractWorklistPatients(payload: Record<string, unknown>): WorklistPati
       const detailParts: string[] = [];
       if (typeof row.description === "string" && row.description) {
         detailParts.push(row.description);
-      } else if (typeof row.chief_complaint === "string" && row.chief_complaint) {
+      } else if (
+        typeof row.chief_complaint === "string" &&
+        row.chief_complaint
+      ) {
         detailParts.push(row.chief_complaint);
       } else {
         detailParts.push(bucket.replace(/_/g, " "));
@@ -86,11 +94,16 @@ export async function DoctorWorkspace({
   email?: string | null;
   aal?: string | null;
 }) {
-  const [worklistRes, practitionersRes] = await Promise.all([
+  const [worklistRes, practitionersRes, analyticsRes] = await Promise.all([
     supabase.rpc("api_get_clinician_worklist", {
       p_organization_id: facility.id,
     }),
     supabase.from("practitioners").select("id").eq("active", true),
+    supabase.rpc("api_get_role_analytics", {
+      p_organization_id: facility.id,
+      p_role_view: "doctor",
+      p_days: 14,
+    }),
   ]);
 
   const people = (practitionersRes.data ?? []) as { id: string }[];
@@ -108,7 +121,8 @@ export async function DoctorWorkspace({
   const appointmentsMap = new Map<string, Appointment>();
   for (const s of schedules) {
     if (s.error) continue;
-    const list = (s.data as { appointments?: Appointment[] } | null)?.appointments ?? [];
+    const list =
+      (s.data as { appointments?: Appointment[] } | null)?.appointments ?? [];
     for (const a of list) appointmentsMap.set(a.id, a);
   }
   const appointments = [...appointmentsMap.values()];
@@ -123,8 +137,14 @@ export async function DoctorWorkspace({
   const topPatients = allWorklistPatients.slice(0, 6);
 
   const worklistTotal =
-    Object.values(counts).reduce((sum, n) => sum + (Number.isFinite(n) ? Number(n) : 0), 0) ||
-    allWorklistPatients.length;
+    Object.values(counts).reduce(
+      (sum, n) => sum + (Number.isFinite(n) ? Number(n) : 0),
+      0,
+    ) || allWorklistPatients.length;
+
+  const pulseData = !analyticsRes.error
+    ? extractRoleDailyBarData(analyticsRes.data, "signed", "drafts")
+    : [];
 
   const kpis: KpiItem[] = [
     {
@@ -153,7 +173,8 @@ export async function DoctorWorkspace({
     {
       href: "/worklist",
       title: "Open My Worklist",
-      description: "Review open encounters, pending notes, and active patients.",
+      description:
+        "Review open encounters, pending notes, active patients, and your provider QR badge.",
       emphasis: "primary",
     },
     {
@@ -167,65 +188,93 @@ export async function DoctorWorkspace({
       description: "Inspect today's clinic slots and upcoming appointments.",
     },
     {
-      href: "/dashboard",
-      title: "Executive Dashboard",
-      description: "Inspect 14-day patient flow, diagnostics turnaround, and facility telemetry.",
+      href: "/dashboard?view=doctor",
+      title: "Open Analytics Dashboard",
+      description:
+        "Inspect 14-day signed encounters, ICD-10 case mix, lab orders, and Rx velocity.",
     },
   ];
 
   return (
     <div>
-      <WorkspaceHeader
-        eyebrow="Clinician Desk"
-        title={facility.name}
-        subtitle="Active patient worklist, longitudinal charts, orders, and e-prescribing."
-        email={email}
-        role="doctor"
-        aal={aal}
-        timezone={facility.timezone}
-      />
+      <MotionEnter delayMs={0}>
+        <WorkspaceHeader
+          eyebrow="Clinician Desk"
+          title={facility.name}
+          subtitle="Active patient worklist, longitudinal charts, orders, and e-prescribing."
+          email={email}
+          role="doctor"
+          aal={aal}
+          timezone={facility.timezone}
+          analyticsHref="/dashboard?view=doctor"
+        />
+      </MotionEnter>
 
       {worklistRes.error && (
         <Banner tone="danger">{refusal(worklistRes.error.message)}</Banner>
       )}
 
-      <KpiGrid items={kpis} />
+      <MotionEnter delayMs={50}>
+        <KpiGrid items={kpis} />
+      </MotionEnter>
 
-      <ActionGrid heading="Clinician actions" items={actions} />
+      {pulseData.length > 0 && (
+        <MotionEnter delayMs={90}>
+          <WorkspaceAnalyticsPulse
+            title="14-Day Clinical Practice Pulse"
+            description="Signed encounters compared against open in-progress drafts."
+            ariaLabel="14-day signed encounters and open drafts chart"
+            dashboardHref="/dashboard?view=doctor"
+            data={pulseData}
+            series={[
+              { key: "signed", label: "Signed encounters", tone: "accent" },
+              { key: "drafts", label: "Open drafts", tone: "warn" },
+            ]}
+          />
+        </MotionEnter>
+      )}
 
-      <WorkspaceListSection
-        title="Active worklist patients"
-        count={topPatients.length}
-        actionHref="/worklist"
-        actionLabel="Open full worklist"
-        emptyMessage="No active patients are on your worklist right now."
-      >
-        {topPatients.map((patient) => (
-          <li
-            key={patient.patientId}
-            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm"
-          >
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/patients/${patient.patientId}`}
-                  className="truncate font-medium text-ink hover:text-accent-ink hover:underline"
-                >
-                  {patient.label}
-                </Link>
-                <StatusBadge status={patient.status} />
-              </div>
-              <p className="mt-0.5 truncate text-xs text-ink-4">{patient.context}</p>
-            </div>
-            <Link
-              href={`/patients/${patient.patientId}`}
-              className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs font-medium text-accent-ink hover:bg-surface"
+      <MotionEnter delayMs={130}>
+        <ActionGrid heading="Clinician actions" items={actions} />
+      </MotionEnter>
+
+      <MotionEnter delayMs={170}>
+        <WorkspaceListSection
+          title="Active worklist patients"
+          count={topPatients.length}
+          actionHref="/worklist"
+          actionLabel="Open full worklist"
+          emptyMessage="No active patients are on your worklist right now."
+        >
+          {topPatients.map((patient) => (
+            <li
+              key={patient.patientId}
+              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-hover/40"
             >
-              Open chart →
-            </Link>
-          </li>
-        ))}
-      </WorkspaceListSection>
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <Link
+                    href={`/patients/${patient.patientId}`}
+                    className="truncate font-medium text-ink hover:text-accent-ink hover:underline"
+                  >
+                    {patient.label}
+                  </Link>
+                  <StatusBadge status={patient.status} />
+                </div>
+                <p className="mt-0.5 truncate text-xs text-ink-3">
+                  {patient.context}
+                </p>
+              </div>
+              <Link
+                href={`/patients/${patient.patientId}`}
+                className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-surface"
+              >
+                Open chart →
+              </Link>
+            </li>
+          ))}
+        </WorkspaceListSection>
+      </MotionEnter>
     </div>
   );
 }

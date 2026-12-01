@@ -9,15 +9,35 @@ type DemoAccount = {
   email: string;
 };
 
+type DemoAccountGroup = {
+  label: string;
+  accounts: readonly DemoAccount[];
+};
+
 const DEMO_PASSWORD = ["Wumi", "@DevTest", "2026"].join("");
 
-const DEMO_ACCOUNTS: readonly DemoAccount[] = [
-  { role: "Clinic Admin", email: "clinic.admin@wumihealth.dev" },
-  { role: "Doctor", email: "doctor@wumihealth.dev" },
-  { role: "Nurse", email: "nurse@wumihealth.dev" },
-  { role: "Lab Tech", email: "lab.tech@wumihealth.dev" },
-  { role: "Pharmacist", email: "pharmacist@wumihealth.dev" },
-  { role: "Super Admin", email: "superadmin@wumihealth.dev" },
+const DEMO_ACCOUNT_GROUPS: readonly DemoAccountGroup[] = [
+  {
+    label: "Clinical Staff",
+    accounts: [
+      { role: "Doctor", email: "doctor@wumihealth.dev" },
+      { role: "Nurse / Reception", email: "nurse@wumihealth.dev" },
+      { role: "Lab Tech", email: "lab.tech@wumihealth.dev" },
+      { role: "Pharmacist", email: "pharmacist@wumihealth.dev" },
+    ],
+  },
+  {
+    label: "Operations & Admin",
+    accounts: [
+      { role: "Clinic Admin", email: "clinic.admin@wumihealth.dev" },
+      { role: "Hospital Admin", email: "hospital.admin@wumihealth.dev" },
+      { role: "Super Admin", email: "superadmin@wumihealth.dev" },
+    ],
+  },
+  {
+    label: "Patient Portal",
+    accounts: [{ role: "Patient", email: "patient@wumihealth.dev" }],
+  },
 ];
 
 function setNativeInputValue(input: HTMLInputElement | null, value: string) {
@@ -36,16 +56,20 @@ function setNativeInputValue(input: HTMLInputElement | null, value: string) {
 }
 
 /**
- * Compact collapsed demo-account quick-fill drawer for live walkthroughs.
- * Populates #login-email and #login-password in one click without altering form submission.
+ * Compact collapsible demo-account quick-fill drawer for live walkthroughs.
+ * Populates `#login-email` and `#login-password` in one click without altering form submission.
  */
 export function DemoLoginHelper() {
   const hydrated = useHydrated();
   const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
 
   function fillCredentials(account: DemoAccount) {
-    const emailEl = document.getElementById("login-email") as HTMLInputElement | null;
-    const passwordEl = document.getElementById("login-password") as HTMLInputElement | null;
+    const emailEl = document.getElementById(
+      "login-email",
+    ) as HTMLInputElement | null;
+    const passwordEl = document.getElementById(
+      "login-password",
+    ) as HTMLInputElement | null;
 
     setNativeInputValue(emailEl, account.email);
     setNativeInputValue(passwordEl, DEMO_PASSWORD);
@@ -65,30 +89,39 @@ export function DemoLoginHelper() {
           aria-hidden="true"
         />
       </summary>
-      <div className="border-t border-line px-3 py-2.5">
-        <p className="mb-2 text-[11px] text-ink-4">
-          Click a role to fill the workstation credentials.
+      <div className="space-y-3 border-t border-line px-3 py-3">
+        <p className="text-[11px] leading-relaxed text-ink-3">
+          Select a persona to fill credentials. Demo staff 6-digit authenticator
+          codes appear automatically on Step 2; Patient signs in directly.
         </p>
-        <div className="grid grid-cols-2 gap-1.5">
-          {DEMO_ACCOUNTS.map((account) => {
-            const active = selectedEmail === account.email;
-            return (
-              <button
-                key={account.email}
-                type="button"
-                disabled={!hydrated}
-                onClick={() => fillCredentials(account)}
-                className={`rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-left text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
-                  active
-                    ? "border-accent-ink/50 bg-accent-surface text-accent-ink"
-                    : "border-line-strong bg-raised text-ink-2 hover:bg-hover hover:text-ink"
-                }`}
-              >
-                {account.role}
-              </button>
-            );
-          })}
-        </div>
+
+        {DEMO_ACCOUNT_GROUPS.map((group) => (
+          <div key={group.label} className="space-y-1.5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-4">
+              {group.label}
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              {group.accounts.map((account) => {
+                const active = selectedEmail === account.email;
+                return (
+                  <button
+                    key={account.email}
+                    type="button"
+                    disabled={!hydrated}
+                    onClick={() => fillCredentials(account)}
+                    className={`rounded-[var(--radius-sm)] border px-2.5 py-1.5 text-left text-xs font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${
+                      active
+                        ? "border-accent-ink/50 bg-accent-surface text-accent-ink"
+                        : "border-line-strong bg-raised text-ink-2 hover:bg-hover hover:text-ink"
+                    }`}
+                  >
+                    {account.role}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        ))}
       </div>
     </details>
   );

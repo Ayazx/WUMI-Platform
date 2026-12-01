@@ -26,11 +26,31 @@ export const CAPABILITY_KEYS = [
 
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
 export type Capabilities = Record<CapabilityKey, boolean>;
+export type NavLinkKey = CapabilityKey | "analytics";
 
-export type NavLink = { key: CapabilityKey; href: string; label: string };
+export type NavLink = { key: NavLinkKey; href: string; label: string };
+
+/**
+ * Capabilities that authorize viewing the role-adaptive Analytics Hub (`/dashboard`).
+ * Any active facility desk capability unlocks the nav shortcut; `/dashboard` itself
+ * still enforces server-side RPC authorization per view.
+ */
+const ANALYTICS_CAPABILITY_KEYS: readonly CapabilityKey[] = [
+  "overview",
+  "reception",
+  "queue",
+  "schedule",
+  "worklist",
+  "billing",
+  "rails",
+  "lab",
+  "pharmacy",
+  "operations",
+];
 
 export const NAV_LINKS: readonly NavLink[] = [
   { key: "overview", href: "/", label: "Overview" },
+  { key: "analytics", href: "/dashboard", label: "Analytics" },
   { key: "reception", href: "/reception", label: "Reception" },
   { key: "queue", href: "/queue", label: "Queue" },
   { key: "schedule", href: "/schedule", label: "Schedule" },
@@ -48,7 +68,13 @@ export const NAV_LINKS: readonly NavLink[] = [
 /** Unknown, missing or non-boolean capabilities hide their link. No capability set means no links. */
 export function visibleLinks(capabilities: Capabilities | null): readonly NavLink[] {
   if (!capabilities) return [];
-  return NAV_LINKS.filter((link) => capabilities[link.key] === true);
+  const hasAnalytics = ANALYTICS_CAPABILITY_KEYS.some(
+    (cap) => capabilities[cap] === true,
+  );
+  return NAV_LINKS.filter((link) => {
+    if (link.key === "analytics") return hasAnalytics;
+    return capabilities[link.key] === true;
+  });
 }
 
 /** ADR-0016 C-7 — exact contract of public.api_get_my_facilities() (migration …0188). */
