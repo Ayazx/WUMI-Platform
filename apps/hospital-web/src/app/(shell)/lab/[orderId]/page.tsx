@@ -1,5 +1,7 @@
 import {
+  AlertTriangle,
   CheckCircle2,
+  Clock,
   FileText,
   FlaskConical,
   Lock,
@@ -16,6 +18,10 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PrintButton } from "@/components/print-button";
+import {
+  CriticalAckBanner,
+  type FlaggedAnalyte,
+} from "@/components/critical-ack-banner";
 import { refusal } from "@/lib/errors";
 import {
   holdLabOrder,
@@ -34,6 +40,7 @@ type OrderDetail = {
   code_display: string;
   priority: string;
   status: string;
+  authored_on?: string | null;
   reason: string | null;
   patient_age: number | null;
   patient_sex: string | null;
@@ -85,12 +92,67 @@ function priorityBadgeClass(priority: string): string {
   return "border-line-strong bg-raised text-ink-3";
 }
 
-function flagBadgeClass(flag: string): string {
-  const upper = flag.toUpperCase();
-  if (["LL", "HH", "CRIT", "AA"].includes(upper)) {
+const CRITICAL_FLAGS = new Set(["LL", "HH", "CRIT", "AA"]);
+const ABNORMAL_FLAGS = new Set(["L", "H", "A"]);
+
+type TatTone = "danger" | "warn" | "default";
+
+function formatOrderTat(
+  authoredOn: string | null | undefined,
+  priority: string | null | undefined,
+): { label: string; tone: TatTone } | null {
+  if (!authoredOn) return null;
+  const startMs = Date.parse(authoredOn);
+  if (Number.isNaN(startMs)) return null;
+
+  const totalMinutes = Math.max(0, Math.floor((Date.now() - startMs) / 60_000));
+  let label: string;
+  if (totalMinutes < 1) {
+    label = "<1m";
+  } else if (totalMinutes < 60) {
+    label = `${totalMinutes}m`;
+  } else if (totalMinutes < 1440) {
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    label = mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  } else {
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    label = hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  }
+
+  const normalizedPriority = (priority ?? "routine").toLowerCase();
+  let tone: TatTone = "default";
+  if (normalizedPriority === "stat" || normalizedPriority === "urgent") {
+    if (totalMinutes > 60) tone = "danger";
+    else if (totalMinutes >= 40) tone = "warn";
+  } else if (normalizedPriority === "asap") {
+    if (totalMinutes > 240) tone = "danger";
+    else if (totalMinutes >= 150) tone = "warn";
+  } else {
+    if (totalMinutes > 1440) tone = "danger";
+    else if (totalMinutes >= 1080) tone = "warn";
+  }
+
+  return { label, tone };
+}
+
+function tatBadgeClass(tone: TatTone): string {
+  if (tone === "danger") {
     return "border-danger/45 bg-danger-surface text-danger";
   }
-  if (["L", "H", "A"].includes(upper)) {
+  if (tone === "warn") {
+    return "border-warn/45 bg-warn-surface text-warn";
+  }
+  return "border-line-strong bg-raised text-ink-2";
+}
+
+function flagBadgeClass(flag: string): string {
+  const upper = flag.toUpperCase();
+  if (CRITICAL_FLAGS.has(upper)) {
+    return "border-danger/45 bg-danger-surface text-danger";
+  }
+  if (ABNORMAL_FLAGS.has(upper)) {
     return "border-warn/45 bg-warn-surface text-warn";
   }
   if (upper === "N") {
@@ -219,6 +281,57 @@ export default async function LabResultPage({
     ((draft.data ?? []) as Draft[]).map((d) => [d.code, d]),
   );
   const released = order.status === "completed";
+  const orderTat = formatOrderTat(order.authored_on, order.priority);
+
+  const flaggedAnalytes: FlaggedAnalyte[] = [];
+  const seenCodes = new Set<string>();
+  for (const c of rows) {
+    seenCodes.add(c.component_code);
+    const prior = entered.get(c.component_code);
+    const flag = (prior?.interpretation ?? "").trim().toUpperCase();
+    if (!CRITICAL_FLAGS.has(flag) && !ABNORMAL_FLAGS.has(flag)) continue;
+    const range = rangeFor(c.component_code);
+    const unit = prior?.unit ?? c.default_unit ?? "";
+    const value =
+      prior?.value_codeable_display ??
+      (prior?.value_quantity != null ? String(prior.value_quantity) : "—");
+    const reference = range
+      ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
+      : "—";
+    flaggedAnalytes.push({
+      code: c.component_code,
+      name: names.get(c.component_code) ?? prior?.code_display ?? c.component_code,
+      value,
+      unit,
+      flag,
+      reference,
+    });
+  }
+  for (const [code, prior] of entered.entries()) {
+    if (seenCodes.has(code)) continue;
+    const flag = (prior.interpretation ?? "").trim().toUpperCase();
+    if (!CRITICAL_FLAGS.has(flag) && !ABNORMAL_FLAGS.has(flag)) continue;
+    const range = rangeFor(code);
+    flaggedAnalytes.push({
+      code,
+      name: prior.code_display ?? names.get(code) ?? code,
+      value:
+        prior.value_codeable_display ??
+        (prior.value_quantity != null ? String(prior.value_quantity) : "—"),
+      unit: prior.unit ?? "",
+      flag,
+      reference: range
+        ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
+        : "—",
+    });
+  }
+
+  const criticalCount = flaggedAnalytes.filter((a) =>
+    CRITICAL_FLAGS.has(a.flag),
+  ).length;
+  const abnormalCount = flaggedAnalytes.filter((a) =>
+    ABNORMAL_FLAGS.has(a.flag),
+  ).length;
 
   const demographics = [
     order.patient_app_id,
@@ -243,6 +356,31 @@ export default async function LabResultPage({
             >
               {order.priority}
             </span>
+            {orderTat && (
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${tatBadgeClass(orderTat.tone)}`}
+              >
+                <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>TAT {orderTat.label}</span>
+              </span>
+            )}
+            {criticalCount > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {criticalCount} critical
+                  {abnormalCount > 0 ? ` · ${abnormalCount} abnormal` : ""}
+                </span>
+              </span>
+            ) : abnormalCount > 0 ? (
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-warn/45 bg-warn-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                <AlertTriangle
+                  className="h-3 w-3 shrink-0"
+                  aria-hidden="true"
+                />
+                <span>{abnormalCount} abnormal</span>
+              </span>
+            ) : null}
             <StatusBadge status={released ? "signed" : order.status} />
             <PrintButton label="Print lab report" />
           </div>
@@ -287,6 +425,13 @@ export default async function LabResultPage({
         </div>
       )}
 
+      {flaggedAnalytes.length > 0 && (
+        <CriticalAckBanner
+          orderId={orderId}
+          flaggedAnalytes={flaggedAnalytes}
+        />
+      )}
+
       <SectionCard
         title="Analyte results"
         titleId="analyte-results-heading"
@@ -325,10 +470,16 @@ export default async function LabResultPage({
                         ? `${prior.value_codeable_system}|${prior.value_codeable_code}|${prior.value_codeable_display ?? ""}`
                         : "";
                     const flag = prior?.interpretation ?? "";
+                    const upperFlag = flag.trim().toUpperCase();
+                    const rowToneClass = CRITICAL_FLAGS.has(upperFlag)
+                      ? "bg-danger-surface/10 hover:bg-danger-surface/20"
+                      : ABNORMAL_FLAGS.has(upperFlag)
+                        ? "bg-warn-surface/10 hover:bg-warn-surface/20"
+                        : "hover:bg-hover/50";
                     return (
                       <tr
                         key={c.component_code}
-                        className="transition-colors hover:bg-hover/50"
+                        className={`transition-colors ${rowToneClass}`}
                       >
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">

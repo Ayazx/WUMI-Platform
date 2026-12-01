@@ -1,5 +1,11 @@
 import Link from "next/link";
-import { CheckCircle2, FileText, FlaskConical } from "lucide-react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileText,
+  FlaskConical,
+} from "lucide-react";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { InboxRefresh } from "@/components/inbox-refresh";
 import { Banner } from "@/components/ui/banner";
@@ -38,15 +44,95 @@ type LabReport = {
   updated_at: string | null;
 };
 
-function reportStatusBadgeClass(status: string): string {
+type TatTone = "danger" | "warn" | "default";
+
+type TatInfo = {
+  label: string;
+  tone: TatTone;
+  minutes: number;
+};
+
+function formatTat(
+  authoredOn: string,
+  endIso?: string | null,
+  priority?: string | null,
+): TatInfo | null {
+  const startMs = Date.parse(authoredOn);
+  const endMs = endIso ? Date.parse(endIso) : Date.now();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return null;
+
+  const totalMinutes = Math.max(0, Math.floor((endMs - startMs) / 60_000));
+  let label: string;
+  if (totalMinutes < 1) {
+    label = "<1m";
+  } else if (totalMinutes < 60) {
+    label = `${totalMinutes}m`;
+  } else if (totalMinutes < 1440) {
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    label = mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
+  } else {
+    const days = Math.floor(totalMinutes / 1440);
+    const hours = Math.floor((totalMinutes % 1440) / 60);
+    label = hours > 0 ? `${days}d ${hours}h` : `${days}d`;
+  }
+
+  const normalizedPriority = (priority ?? "routine").toLowerCase();
+  let tone: TatTone = "default";
+  if (normalizedPriority === "stat" || normalizedPriority === "urgent") {
+    if (totalMinutes > 60) tone = "danger";
+    else if (totalMinutes >= 40) tone = "warn";
+  } else if (normalizedPriority === "asap") {
+    if (totalMinutes > 240) tone = "danger";
+    else if (totalMinutes >= 150) tone = "warn";
+  } else {
+    if (totalMinutes > 1440) tone = "danger";
+    else if (totalMinutes >= 1080) tone = "warn";
+  }
+
+  return { label, tone, minutes: totalMinutes };
+}
+
+function tatBadgeClass(tone: TatTone): string {
+  if (tone === "danger") {
+    return "border-danger/45 bg-danger-surface text-danger";
+  }
+  if (tone === "warn") {
+    return "border-warn/45 bg-warn-surface text-warn";
+  }
+  return "border-line-strong bg-raised text-ink-2";
+}
+
+function isCriticalPriority(priority: string | null | undefined): boolean {
+  const normalized = (priority ?? "").toLowerCase();
+  return normalized === "stat" || normalized === "urgent";
+}
+
+function isAsapPriority(priority: string | null | undefined): boolean {
+  return (priority ?? "").toLowerCase() === "asap";
+}
+
+function reportStatusMeta(status: string): {
+  label: string;
+  badgeClass: string;
+} {
   const normalized = status.toLowerCase();
   if (["final", "amended", "corrected", "appended"].includes(normalized)) {
-    return "border-success/35 bg-success-surface text-success";
+    return {
+      label: normalized === "final" ? "Final" : status,
+      badgeClass: "border-success/35 bg-success-surface text-success",
+    };
   }
   if (normalized === "preliminary") {
-    return "border-warn/35 bg-warn-surface text-warn";
+    return {
+      label: "Preliminary",
+      badgeClass: "border-warn/35 bg-warn-surface text-warn",
+    };
   }
-  return "border-line-strong bg-raised text-ink-3";
+  return {
+    label: normalized === "registered" || normalized === "partial" ? "Draft" : status,
+    badgeClass: "border-line-strong bg-raised text-ink-3",
+  };
 }
 
 function formatReportTimestamp(iso: string | null): string {
@@ -93,6 +179,7 @@ export default async function LabPage({
 
   const pollInterval = Number(pollSeconds ?? 30);
   const orders = (data ?? []) as Order[];
+  const orderById = new Map(orders.map((o) => [o.id, o]));
   const reports = Array.isArray(resultsData) ? (resultsData as LabReport[]) : [];
   const waiting = orders.filter((o) => !o.accepted).length;
   const inProgress = orders.filter((o) => o.accepted).length;
@@ -185,70 +272,117 @@ export default async function LabPage({
                   <th className="px-4 py-3 font-semibold">Patient</th>
                   <th className="px-4 py-3 font-semibold">Test &amp; LOINC</th>
                   <th className="px-4 py-3 font-semibold">Priority</th>
+                  <th className="px-4 py-3 font-semibold">TAT</th>
                   <th className="px-4 py-3 font-semibold">Status</th>
                   <th className="px-4 py-3 text-right font-semibold">Action</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {orders.map((o) => (
-                  <tr
-                    key={o.id}
-                    className="transition-colors hover:bg-hover/60"
-                  >
-                    <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
-                      {o.patient_app_id}
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <FlaskConical
-                          className="h-3.5 w-3.5 shrink-0 text-ink-4"
-                          aria-hidden="true"
-                        />
-                        <span className="font-medium text-ink">
-                          {o.code_display}
-                        </span>
-                        <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
-                          {o.code_code}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-4 py-3">
-                      <span
-                        className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${priorityBadgeClass(o.priority)}`}
-                      >
-                        {o.priority}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <StatusBadge status={o.accepted ? "claimed" : o.status} />
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      {o.accepted ? (
-                        <Link
-                          href={`/lab/${o.id}`}
-                          className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent-ink/50 hover:bg-hover"
-                        >
-                          <FileText
-                            className="h-3.5 w-3.5 text-accent-ink"
+                {orders.map((o) => {
+                  const tat = formatTat(o.authored_on, null, o.priority);
+                  const criticalPriority = isCriticalPriority(o.priority);
+                  const asapPriority = isAsapPriority(o.priority);
+                  return (
+                    <tr
+                      key={o.id}
+                      className={`transition-colors ${
+                        criticalPriority
+                          ? "bg-danger-surface/10 hover:bg-danger-surface/20"
+                          : "hover:bg-hover/60"
+                      }`}
+                    >
+                      <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
+                        {o.patient_app_id}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <FlaskConical
+                            className={`h-3.5 w-3.5 shrink-0 ${
+                              criticalPriority ? "text-danger" : "text-ink-4"
+                            }`}
                             aria-hidden="true"
                           />
-                          <span>Enter results</span>
-                        </Link>
-                      ) : (
-                        <form action={acceptOrder} className="inline-block">
-                          <input type="hidden" name="orderId" value={o.id} />
-                          <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
-                            <CheckCircle2
-                              className="h-3.5 w-3.5"
+                          <span className="font-medium text-ink">
+                            {o.code_display}
+                          </span>
+                          <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
+                            {o.code_code}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${priorityBadgeClass(o.priority)}`}
+                          >
+                            {(criticalPriority || asapPriority) && (
+                              <AlertTriangle
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                            )}
+                            <span>{o.priority}</span>
+                          </span>
+                          {criticalPriority && (
+                            <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/35 bg-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-danger">
+                              Critical escalation
+                            </span>
+                          )}
+                          {asapPriority && (
+                            <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-warn/35 bg-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-warn">
+                              Priority
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {tat ? (
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${tatBadgeClass(tat.tone)}`}
+                          >
+                            <Clock
+                              className="h-3 w-3 shrink-0"
                               aria-hidden="true"
                             />
-                            <span>Accept</span>
-                          </SubmitButton>
-                        </form>
-                      )}
-                    </td>
-                  </tr>
-                ))}
+                            <span>{tat.label}</span>
+                          </span>
+                        ) : (
+                          <span className="font-mono text-xs text-ink-4">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <StatusBadge
+                          status={o.accepted ? "claimed" : o.status}
+                        />
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {o.accepted ? (
+                          <Link
+                            href={`/lab/${o.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent-ink/50 hover:bg-hover"
+                          >
+                            <FileText
+                              className="h-3.5 w-3.5 text-accent-ink"
+                              aria-hidden="true"
+                            />
+                            <span>Enter results</span>
+                          </Link>
+                        ) : (
+                          <form action={acceptOrder} className="inline-block">
+                            <input type="hidden" name="orderId" value={o.id} />
+                            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
+                              <CheckCircle2
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Accept</span>
+                            </SubmitButton>
+                          </form>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -280,54 +414,113 @@ export default async function LabPage({
                     <th className="px-4 py-3 font-semibold">Patient</th>
                     <th className="px-4 py-3 font-semibold">Test</th>
                     <th className="px-4 py-3 font-semibold">Status</th>
+                    <th className="px-4 py-3 font-semibold">Turnaround</th>
                     <th className="px-4 py-3 text-right font-semibold">
                       Timestamp
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {reports.map((report) => (
-                    <tr
-                      key={report.id}
-                      className="transition-colors hover:bg-hover/60"
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
-                        {report.patient_app_id}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <FileText
-                            className="h-3.5 w-3.5 shrink-0 text-ink-4"
-                            aria-hidden="true"
-                          />
-                          <span className="font-medium text-ink">
-                            {report.code_display ?? report.code_code ?? "—"}
-                          </span>
-                          {report.code_code && (
-                            <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
-                              {report.code_code}
+                  {reports.map((report) => {
+                    const statusMeta = reportStatusMeta(report.status);
+                    const criticalReport = isCriticalPriority(report.priority);
+                    const matchingOrder = orderById.get(
+                      report.service_request_id,
+                    );
+                    const reportTimestamp =
+                      report.issued_at ?? report.updated_at;
+                    const reportTat = matchingOrder?.authored_on
+                      ? formatTat(
+                          matchingOrder.authored_on,
+                          reportTimestamp,
+                          report.priority,
+                        )
+                      : reportTimestamp
+                        ? formatTat(reportTimestamp, null, "routine")
+                        : null;
+                    const isElapsedAge = !matchingOrder?.authored_on;
+
+                    return (
+                      <tr
+                        key={report.id}
+                        className={`transition-colors ${
+                          criticalReport
+                            ? "bg-danger-surface/10 hover:bg-danger-surface/20"
+                            : "hover:bg-hover/60"
+                        }`}
+                      >
+                        <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
+                          {report.patient_app_id}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <FileText
+                              className="h-3.5 w-3.5 shrink-0 text-ink-4"
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium text-ink">
+                              {report.code_display ?? report.code_code ?? "—"}
+                            </span>
+                            {report.code_code && (
+                              <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
+                                {report.code_code}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {criticalReport && (
+                              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                                <AlertTriangle
+                                  className="h-3 w-3 shrink-0"
+                                  aria-hidden="true"
+                                />
+                                <span>Critical</span>
+                              </span>
+                            )}
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${statusMeta.badgeClass}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                              />
+                              <span>{statusMeta.label}</span>
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-4 py-3">
+                          {reportTat ? (
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
+                                isElapsedAge
+                                  ? tatBadgeClass("default")
+                                  : tatBadgeClass(reportTat.tone)
+                              }`}
+                            >
+                              <Clock
+                                className="h-3 w-3 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                {isElapsedAge
+                                  ? `${reportTat.label} ago`
+                                  : reportTat.label}
+                              </span>
+                            </span>
+                          ) : (
+                            <span className="font-mono text-xs text-ink-4">
+                              —
                             </span>
                           )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${reportStatusBadgeClass(report.status)}`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
-                          />
-                          {report.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono text-xs text-ink-3 tabular-nums">
-                        {formatReportTimestamp(
-                          report.issued_at ?? report.updated_at,
-                        )}
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono text-xs text-ink-3 tabular-nums">
+                          {formatReportTimestamp(reportTimestamp)}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

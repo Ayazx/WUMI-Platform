@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireActiveFacility } from "@/lib/facility-context";
+import { requireActiveFacility, selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 async function client() {
@@ -242,4 +242,79 @@ export async function mergeDuplicate(formData: FormData) {
 
   revalidatePath(`/patients/${survivorId}`);
   redirect(`/patients/${survivorId}?ok=merged`);
+}
+
+/** Sends a pending consent request to the patient for the facility or current practitioner. */
+export async function requestPatientConsent(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const patientId = String(formData.get("patientId") ?? "").trim();
+  const rawScope = String(formData.get("scope") ?? "whole").trim();
+  const scope = rawScope === "category" ? "category" : "whole";
+  const category = String(formData.get("category") ?? "").trim();
+  const rawGranteeType = String(formData.get("granteeType") ?? "facility").trim();
+
+  const [
+    {
+      data: { user },
+      error: authError,
+    },
+    facility,
+  ] = await Promise.all([supabase.auth.getUser(), selectedFacility(supabase)]);
+
+  if (authError || !user?.id) {
+    redirect(`/patients/${patientId}?err=not_authenticated`);
+  }
+
+  const isPractitioner =
+    rawGranteeType === "practitioner" || rawGranteeType === "provider";
+
+  if (!isPractitioner && !facility?.id) {
+    redirect(`/patients/${patientId}?err=facility_not_available`);
+  }
+
+  if (
+    scope === "category" &&
+    !["encounters", "labs", "prescriptions"].includes(category)
+  ) {
+    redirect(`/patients/${patientId}?err=invalid_argument`);
+  }
+
+  const { error } = await supabase.rpc("api_request_consent", {
+    p_patient_id: patientId,
+    p_grantee_type: isPractitioner ? "provider" : "facility",
+    p_grantee_user_id: isPractitioner ? user.id : null,
+    p_grantee_facility_id: !isPractitioner ? facility!.id : null,
+    p_scope: scope,
+    p_category: scope === "category" && category ? category : null,
+  });
+
+  if (error) {
+    redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  redirect(`/patients/${patientId}?ok=consent_requested`);
+}
+
+/** Records a high-severity, audited emergency break-glass access grant for a patient record. */
+export async function triggerBreakGlass(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const patientId = String(formData.get("patientId") ?? "").trim();
+  const reason = String(formData.get("reason") ?? "").trim();
+
+  if (reason.length < 15) {
+    redirect(`/patients/${patientId}?err=break_glass_reason_too_short`);
+  }
+
+  const { error } = await supabase.rpc("api_break_glass_access", {
+    p_patient_id: patientId,
+    p_reason: reason,
+  });
+
+  if (error) {
+    redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  redirect(`/patients/${patientId}?ok=break_glass`);
 }

@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import {
+  AlertTriangle,
   CheckCircle2,
   Lock,
   PauseCircle,
@@ -141,17 +142,30 @@ export default async function PharmacyPage({
 
   let readyCount = 0;
   let blockedCount = 0;
+  let contraindicatedRxCount = 0;
+  let contraindicatedFindingsTotal = 0;
+  let checkFailedCount = 0;
+  let majorRxCount = 0;
+  let majorFindingsTotal = 0;
   for (const r of rows) {
     if (!r.accepted || r.status !== "active") continue;
     const check = safety.get(r.id);
     if (typeof check === "string") {
       blockedCount += 1;
+      checkFailedCount += 1;
     } else if (check && check.contraindicated.length > 0) {
       blockedCount += 1;
+      contraindicatedRxCount += 1;
+      contraindicatedFindingsTotal += check.contraindicated.length;
     } else {
       readyCount += 1;
+      if (check && check.major.length > 0) {
+        majorRxCount += 1;
+        majorFindingsTotal += check.major.length;
+      }
     }
   }
+  const hasSafetyPostureAlert = blockedCount > 0 || majorRxCount > 0;
 
   const stats: StatItem[] = [
     {
@@ -215,6 +229,91 @@ export default async function PharmacyPage({
                     ? "Prescription declined."
                     : "Dispensed."}
         </Banner>
+      )}
+
+      {hasSafetyPostureAlert && (
+        <section
+          aria-label="Clinical safety posture"
+          className={`mb-5 rounded-[var(--radius-md)] border p-4 shadow-[var(--lift-sm)] ${
+            blockedCount > 0
+              ? "border-danger/50 bg-danger-surface/25"
+              : "border-warn/45 bg-warn-surface/25"
+          }`}
+        >
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 items-start gap-2.5">
+              {blockedCount > 0 ? (
+                <ShieldAlert
+                  className="mt-0.5 h-4 w-4 shrink-0 text-danger"
+                  aria-hidden="true"
+                />
+              ) : (
+                <AlertTriangle
+                  className="mt-0.5 h-4 w-4 shrink-0 text-warn"
+                  aria-hidden="true"
+                />
+              )}
+              <div className="min-w-0">
+                <p
+                  className={`font-mono text-[11px] font-semibold uppercase tracking-[0.08em] ${
+                    blockedCount > 0 ? "text-danger" : "text-warn"
+                  }`}
+                >
+                  Clinical safety posture ·{" "}
+                  {blockedCount > 0
+                    ? "Active hard-stop holds"
+                    : "Override verification required"}
+                </p>
+                <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                  {blockedCount > 0
+                    ? "Contraindicated prescriptions are locked against dispensing at the server — use Hold or Decline to escalate to the prescriber."
+                    : "Claimed prescriptions with major interactions require a coded override reason per finding and step-up password verification before dispensing."}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {contraindicatedRxCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/45 bg-raised px-2.5 py-1 font-mono text-[11px] font-semibold text-danger tabular-nums shadow-[var(--lift-sm)]">
+                  <ShieldAlert
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {contraindicatedRxCount} hard-stop
+                    {contraindicatedRxCount === 1 ? "" : "s"} (
+                    {contraindicatedFindingsTotal} finding
+                    {contraindicatedFindingsTotal === 1 ? "" : "s"})
+                  </span>
+                </span>
+              )}
+              {checkFailedCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/45 bg-raised px-2.5 py-1 font-mono text-[11px] font-semibold text-danger tabular-nums shadow-[var(--lift-sm)]">
+                  <ShieldAlert
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {checkFailedCount} check unavailable (fail-closed)
+                  </span>
+                </span>
+              )}
+              {majorRxCount > 0 && (
+                <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-warn/45 bg-raised px-2.5 py-1 font-mono text-[11px] font-semibold text-warn tabular-nums shadow-[var(--lift-sm)]">
+                  <AlertTriangle
+                    className="h-3.5 w-3.5 shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {majorRxCount} major override
+                    {majorRxCount === 1 ? "" : "s"} ({majorFindingsTotal}{" "}
+                    finding{majorFindingsTotal === 1 ? "" : "s"})
+                  </span>
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
       )}
 
       <SectionCard
@@ -332,6 +431,7 @@ export default async function PharmacyPage({
                                     safetyState?.digest ?? null
                                   }
                                   action={dispensePrescription}
+                                  hasMajorFindings={findings.length > 0}
                                 />
                               )}
                             {r.accepted &&
@@ -348,6 +448,240 @@ export default async function PharmacyPage({
                           </div>
                         </td>
                       </tr>
+                      {checkFailed && (
+                        <tr className="bg-danger-surface/30">
+                          <td colSpan={5} className="px-4 py-3">
+                            <div className="flex items-start gap-2.5 text-xs font-medium text-danger">
+                              <ShieldAlert
+                                className="mt-0.5 h-4 w-4 shrink-0"
+                                aria-hidden="true"
+                              />
+                              <span>
+                                The safety check could not run (
+                                {refusal(checkFailed)}). Dispensing stays
+                                blocked until it does — the server refuses too.
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {contraindicated.length > 0 && (
+                        <tr className="bg-danger-surface/25">
+                          <td colSpan={5} className="px-4 py-4">
+                            <div className="rounded-[var(--radius-md)] border border-danger/50 bg-danger-surface/35 p-4">
+                              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-danger/25 pb-3">
+                                <div className="flex items-start gap-2.5 text-danger">
+                                  <ShieldAlert
+                                    className="mt-0.5 h-4 w-4 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  <p className="font-mono text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
+                                    CLINICAL HARD-STOP · DISPENSE BLOCKED
+                                  </p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/45 bg-raised px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger tabular-nums">
+                                    {contraindicated.length} contraindicated
+                                  </span>
+                                  <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                                    Non-overridable
+                                  </span>
+                                </div>
+                              </div>
+                              <ul className="grid gap-2.5">
+                                {contraindicated.map((f) => (
+                                  <li
+                                    key={f.finding_id}
+                                    className="rounded-[var(--radius-sm)] border border-danger/45 bg-raised p-3.5 shadow-[var(--lift-sm)]"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p className="text-sm font-semibold text-danger">
+                                        {f.b ? `${f.a} + ${f.b}` : f.a}
+                                      </p>
+                                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                                        {f.tier} · {f.kind}
+                                      </span>
+                                    </div>
+                                    {(f.reason || f.action) && (
+                                      <dl className="mt-2.5 grid gap-2 border-t border-line pt-2.5 sm:grid-cols-2">
+                                        {f.reason && (
+                                          <div>
+                                            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-4">
+                                              Clinical mechanism
+                                            </dt>
+                                            <dd className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                                              {f.reason}
+                                            </dd>
+                                          </div>
+                                        )}
+                                        {f.action && (
+                                          <div>
+                                            <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                                              Recommended action
+                                            </dt>
+                                            <dd className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                                              {f.action}
+                                            </dd>
+                                          </div>
+                                        )}
+                                      </dl>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                              <div className="mt-3 flex items-start gap-2 rounded-[var(--radius-sm)] border border-danger/40 bg-raised px-3.5 py-2.5 text-xs text-ink-2 shadow-[var(--lift-sm)]">
+                                <AlertTriangle
+                                  className="mt-0.5 h-3.5 w-3.5 shrink-0 text-danger"
+                                  aria-hidden="true"
+                                />
+                                <p className="leading-relaxed">
+                                  <span className="font-semibold text-danger">
+                                    Prescriber escalation required:
+                                  </span>{" "}
+                                  Use{" "}
+                                  <span className="font-semibold text-ink">
+                                    Hold
+                                  </span>{" "}
+                                  or{" "}
+                                  <span className="font-semibold text-ink">
+                                    Decline
+                                  </span>{" "}
+                                  below to notify the ordering clinician and
+                                  request an alternative therapy.
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
+                      {findings.length > 0 && contraindicated.length === 0 && (
+                        <tr className="bg-warn-surface/20">
+                          <td colSpan={5} className="px-4 py-4">
+                            <div className="rounded-[var(--radius-md)] border border-warn/45 bg-warn-surface/25 p-4">
+                              <div className="mb-3 border-b border-warn/25 pb-3">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="flex items-start gap-2.5 text-warn">
+                                    <ShieldAlert
+                                      className="mt-0.5 h-4 w-4 shrink-0"
+                                      aria-hidden="true"
+                                    />
+                                    <p className="font-mono text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
+                                      Major interaction override ·{" "}
+                                      {findings.length} finding
+                                      {findings.length === 1 ? "" : "s"}
+                                    </p>
+                                  </div>
+                                  <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-warn/40 bg-raised px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                    2-step verification
+                                  </span>
+                                </div>
+                                <ol className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                                  <li className="rounded-[var(--radius-sm)] border border-warn/35 bg-raised px-3 py-2 text-xs text-ink-2">
+                                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                      Step 1 · Override reason
+                                    </span>
+                                    <p className="mt-0.5 leading-relaxed">
+                                      Select a mandatory clinical override
+                                      reason for each interaction below (add an
+                                      optional rationale note in the dispense
+                                      bar if needed).
+                                    </p>
+                                  </li>
+                                  <li className="rounded-[var(--radius-sm)] border border-warn/35 bg-raised px-3 py-2 text-xs text-ink-2">
+                                    <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                      Step 2 · Step-up sign-off
+                                    </span>
+                                    <p className="mt-0.5 leading-relaxed">
+                                      Verify identity with your password in the
+                                      dispense bar above and click{" "}
+                                      <span className="font-semibold text-ink">
+                                        Dispense
+                                      </span>
+                                      .
+                                    </p>
+                                  </li>
+                                </ol>
+                              </div>
+                              <ul className="grid gap-3">
+                                {findings.map((f) => {
+                                  const pairLabel = f.b
+                                    ? `${f.a} + ${f.b}`
+                                    : f.a;
+                                  const selectId = `ack-${r.id}-${f.finding_id}`;
+                                  return (
+                                    <li
+                                      key={f.finding_id}
+                                      className="rounded-[var(--radius-sm)] border border-warn/40 bg-raised p-3.5 shadow-[var(--lift-sm)]"
+                                    >
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-semibold text-ink">
+                                          {pairLabel}
+                                        </p>
+                                        <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                          {f.tier} · {f.kind}
+                                        </span>
+                                      </div>
+                                      {(f.reason || f.action) && (
+                                        <dl className="mt-2 grid gap-2 border-t border-line pt-2 sm:grid-cols-2">
+                                          {f.reason && (
+                                            <div>
+                                              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-4">
+                                                Clinical mechanism
+                                              </dt>
+                                              <dd className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                                                {f.reason}
+                                              </dd>
+                                            </div>
+                                          )}
+                                          {f.action && (
+                                            <div>
+                                              <dt className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                                Recommended action
+                                              </dt>
+                                              <dd className="mt-0.5 text-xs leading-relaxed text-ink-2">
+                                                {f.action}
+                                              </dd>
+                                            </div>
+                                          )}
+                                        </dl>
+                                      )}
+                                      <div className="mt-3">
+                                        <label
+                                          htmlFor={selectId}
+                                          className="block font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn"
+                                        >
+                                          Mandatory override reason
+                                          <span className="sr-only">
+                                            {" "}
+                                            for {pairLabel}
+                                          </span>
+                                        </label>
+                                        <select
+                                          id={selectId}
+                                          form={formId}
+                                          name={`ack:${f.finding_id}`}
+                                          required
+                                          defaultValue=""
+                                          className="mt-1 w-full max-w-md rounded-[var(--radius-sm)] border border-warn/50 bg-sunken px-2.5 py-1.5 text-xs text-ink"
+                                        >
+                                          <option value="" disabled>
+                                            Record why this is being dispensed…
+                                          </option>
+                                          {reasonOptions(f.kind).map((code) => (
+                                            <option key={code} value={code}>
+                                              {REASONS[code]}
+                                            </option>
+                                          ))}
+                                        </select>
+                                      </div>
+                                    </li>
+                                  );
+                                })}
+                              </ul>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                       {r.accepted && r.status === "active" && (
                         <tr className="bg-sunken/35">
                           <td colSpan={5} className="px-4 py-2">
@@ -402,133 +736,6 @@ export default async function PharmacyPage({
                                   </form>
                                 </details>
                               </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                      {checkFailed && (
-                        <tr className="bg-danger-surface/30">
-                          <td colSpan={5} className="px-4 py-3">
-                            <div className="flex items-start gap-2.5 text-xs font-medium text-danger">
-                              <ShieldAlert
-                                className="mt-0.5 h-4 w-4 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>
-                                The safety check could not run (
-                                {refusal(checkFailed)}). Dispensing stays
-                                blocked until it does — the server refuses too.
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                      {contraindicated.length > 0 && (
-                        <tr className="bg-danger-surface/25">
-                          <td colSpan={5} className="px-4 py-4">
-                            <div className="rounded-[var(--radius-md)] border border-danger/50 bg-danger-surface/35 p-4">
-                              <div className="mb-3 flex items-start gap-2.5 text-danger">
-                                <ShieldAlert
-                                  className="mt-0.5 h-4 w-4 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <p className="text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
-                                  Clinical hazard — contraindicated (
-                                  {contraindicated.length}). Dispensing is
-                                  blocked; contact the prescriber to change or
-                                  cancel this prescription.
-                                </p>
-                              </div>
-                              <ul className="grid gap-2.5">
-                                {contraindicated.map((f) => (
-                                  <li
-                                    key={f.finding_id}
-                                    className="rounded-[var(--radius-sm)] border border-danger/45 bg-raised p-3.5 shadow-[var(--lift-sm)]"
-                                  >
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <p className="text-sm font-semibold text-danger">
-                                        {f.b ? `${f.a} + ${f.b}` : f.a}
-                                      </p>
-                                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
-                                        {f.tier} · {f.kind}
-                                      </span>
-                                    </div>
-                                    {f.reason && (
-                                      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
-                                        {f.reason}
-                                      </p>
-                                    )}
-                                    {f.action && (
-                                      <p className="mt-1 text-xs leading-relaxed text-ink-3">
-                                        {f.action}
-                                      </p>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                      {findings.length > 0 && contraindicated.length === 0 && (
-                        <tr className="bg-warn-surface/20">
-                          <td colSpan={5} className="px-4 py-4">
-                            <div className="rounded-[var(--radius-md)] border border-warn/45 bg-warn-surface/25 p-4">
-                              <div className="mb-3 flex items-start gap-2.5 text-warn">
-                                <ShieldAlert
-                                  className="mt-0.5 h-4 w-4 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <p className="text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
-                                  Safety check — {findings.length} interaction
-                                  {findings.length === 1 ? "" : "s"} must be
-                                  acknowledged before dispensing
-                                </p>
-                              </div>
-                              <ul className="grid gap-3">
-                                {findings.map((f) => (
-                                  <li
-                                    key={f.finding_id}
-                                    className="rounded-[var(--radius-sm)] border border-warn/40 bg-raised p-3.5 shadow-[var(--lift-sm)]"
-                                  >
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <p className="text-sm font-semibold text-ink">
-                                        {f.b ? `${f.a} + ${f.b}` : f.a}
-                                      </p>
-                                      <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
-                                        {f.tier} · {f.kind}
-                                      </span>
-                                    </div>
-                                    {f.reason && (
-                                      <p className="mt-1.5 text-xs leading-relaxed text-ink-2">
-                                        {f.reason}
-                                      </p>
-                                    )}
-                                    {f.action && (
-                                      <p className="mt-1 text-xs leading-relaxed text-ink-3">
-                                        {f.action}
-                                      </p>
-                                    )}
-                                    <select
-                                      form={formId}
-                                      name={`ack:${f.finding_id}`}
-                                      required
-                                      defaultValue=""
-                                      aria-label={`Reason for ${f.b ? `${f.a} and ${f.b}` : f.a}`}
-                                      className="mt-2.5 w-full max-w-md rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 text-xs text-ink"
-                                    >
-                                      <option value="" disabled>
-                                        Record why this is being dispensed…
-                                      </option>
-                                      {reasonOptions(f.kind).map((code) => (
-                                        <option key={code} value={code}>
-                                          {REASONS[code]}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </li>
-                                ))}
-                              </ul>
                             </div>
                           </td>
                         </tr>

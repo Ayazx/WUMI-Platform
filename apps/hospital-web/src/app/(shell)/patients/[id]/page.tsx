@@ -1,9 +1,16 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { selectedFacility } from "@/lib/facility-context";
 import { refusal } from "@/lib/errors";
 import { CopyButton } from "@/components/ui/copy-button";
+import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ConsentBreakGlassModal } from "@/components/consent-breakglass-modal";
+import {
+  PatientTimeline,
+  type TimelineEvent,
+} from "@/components/patient-timeline";
 import { PrintButton } from "@/components/print-button";
 import { SoapQuickFill } from "@/components/soap-quick-fill";
 import {
@@ -16,7 +23,9 @@ import {
   finalizeEncounter,
   prescribe,
   recordVitals,
+  requestPatientConsent,
   saveEncounter,
+  triggerBreakGlass,
 } from "./actions";
 
 export const instant = false;
@@ -75,6 +84,276 @@ function getInitials(given?: string, family?: string): string {
 const INPUT_CLASS =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors duration-150 focus:border-accent-ink";
 
+const OK_MESSAGES: Record<string, string> = {
+  saved: "Encounter saved.",
+  encounter: "Encounter saved.",
+  signed: "Encounter signed and closed.",
+  ordered: "Test ordered — it is now in the lab inbox.",
+  prescribed: "Prescription written — it is now in the pharmacy inbox.",
+  vitals: "Vitals recorded.",
+  diagnosis: "Diagnosis recorded.",
+  consent_requested: "Consent request sent to patient.",
+  break_glass: "Emergency break-glass access recorded and audited.",
+};
+
+function formatPatientError(code: string): string {
+  if (code === "break_glass_reason_too_short") {
+    return "Emergency break-glass requires a clinical justification of at least 15 characters. (break_glass_reason_too_short)";
+  }
+  return refusal(code);
+}
+
+const VITAL_LOINC_CODES = new Set([
+  "8480-6",
+  "8462-4",
+  "8867-4",
+  "8310-5",
+  "29463-7",
+  "59408-5",
+  "2708-6",
+]);
+
+function isVitalObservation(row: Record<string, unknown>): boolean {
+  const code = String(row.code_code ?? row.code ?? "").trim();
+  if (VITAL_LOINC_CODES.has(code)) return true;
+  const display = String(
+    row.code_display ?? row.display ?? row.title ?? "",
+  ).toLowerCase();
+  return (
+    display.includes("systolic") ||
+    display.includes("diastolic") ||
+    display.includes("heart rate") ||
+    display.includes("pulse") ||
+    display.includes("body temperature") ||
+    display.includes("body weight") ||
+    display.includes("spo2") ||
+    display.includes("oxygen saturation")
+  );
+}
+
+function readRowTimestamp(row: Record<string, unknown>): string {
+  for (const key of [
+    "effective_time",
+    "effective_datetime",
+    "occurred_at",
+    "authored_on",
+    "recorded_at",
+    "recorded_date",
+    "period_start",
+    "issued_at",
+    "updated_at",
+    "created_at",
+  ]) {
+    const value = row[key];
+    if (typeof value === "string" && value.trim()) return value.trim();
+  }
+  return "";
+}
+
+function formatObservationDetail(row: Record<string, unknown>): string {
+  const parts: string[] = [];
+  if (row.value_quantity != null && String(row.value_quantity).trim()) {
+    parts.push(
+      `${String(row.value_quantity)}${row.value_unit ? ` ${String(row.value_unit)}` : ""}`,
+    );
+  } else if (typeof row.value_string === "string" && row.value_string.trim()) {
+    parts.push(row.value_string.trim());
+  }
+  if (typeof row.interpretation === "string" && row.interpretation.trim()) {
+    parts.push(`Flag: ${row.interpretation.trim()}`);
+  }
+  if (row.range_low != null && row.range_high != null) {
+    parts.push(
+      `Ref ${String(row.range_low)}–${String(row.range_high)}${row.range_unit ? ` ${String(row.range_unit)}` : ""}`,
+    );
+  }
+  if (row.is_provisional === true || row.status === "preliminary") {
+    parts.push("Provisional result");
+  }
+  return parts.join(" · ");
+}
+
+function buildTimelineEvents({
+  visits,
+  rawObservations,
+  recentResults,
+  currentMedications,
+  rawTimeline,
+  access,
+}: {
+  visits: {
+    id: string;
+    status: string;
+    period_start: string | null;
+    reason: string | null;
+    note: string | null;
+    assessment: string | null;
+    updated_at: string;
+  }[];
+  rawObservations: RawObservation[];
+  recentResults: Record<string, unknown>[];
+  currentMedications: Record<string, string>[];
+  rawTimeline: unknown[];
+  access: Record<string, unknown>;
+}): TimelineEvent[] {
+  const events: TimelineEvent[] = [];
+  const seenIds = new Set<string>();
+
+  for (const v of visits) {
+    seenIds.add(`encounter:${v.id}`);
+    const detail = [v.assessment, v.note].filter(Boolean).join(" — ");
+    events.push({
+      id: `encounter:${v.id}`,
+      category: "encounter",
+      title: v.reason?.trim() || "Clinical encounter",
+      detail: detail || "Ambulatory encounter recorded on patient chart.",
+      status: v.status || "in-progress",
+      timestamp: v.period_start ?? v.updated_at ?? "",
+      href: `/visits/${v.id}`,
+    });
+  }
+
+  const combinedObservations = [...rawObservations, ...recentResults];
+  combinedObservations.forEach((row, index) => {
+    if (row.status === "entered-in-error") return;
+    const rawId = typeof row.id === "string" && row.id.trim() ? row.id.trim() : "";
+    const vital = isVitalObservation(row);
+    const category = vital ? "vital" : "lab";
+    const key = rawId
+      ? `${category}:${rawId}`
+      : `${category}:idx-${index}-${String(row.code_display ?? row.display ?? "")}-${readRowTimestamp(row)}`;
+    if (seenIds.has(key) || (rawId && (seenIds.has(`vital:${rawId}`) || seenIds.has(`lab:${rawId}`)))) {
+      return;
+    }
+    seenIds.add(key);
+
+    const title = String(
+      row.code_display ??
+        row.display ??
+        row.title ??
+        (vital ? "Vital sign" : "Lab result"),
+    );
+    const detail = formatObservationDetail(row);
+    events.push({
+      id: key,
+      category,
+      title,
+      detail:
+        detail ||
+        (row.kind === "diagnostic_report"
+          ? "Diagnostic report posted to record."
+          : vital
+            ? "Vital sign observation recorded."
+            : "Clinical result posted."),
+      status: String(row.status ?? "final"),
+      timestamp: readRowTimestamp(row),
+    });
+  });
+
+  currentMedications.forEach((med, index) => {
+    if (med.status === "entered-in-error") return;
+    const rawId = typeof med.id === "string" && med.id.trim() ? med.id.trim() : "";
+    const key = rawId ? `rx:${rawId}` : `rx:idx-${index}`;
+    if (seenIds.has(key)) return;
+    seenIds.add(key);
+
+    const title = String(
+      med.medication_code_display ?? med.code_display ?? med.display ?? "Medication",
+    );
+    const code = med.medication_code_code ?? med.code_code;
+    events.push({
+      id: key,
+      category: "rx",
+      title,
+      detail: code ? `Formulary code ${code}` : "Active medication on patient chart.",
+      status: med.status || "active",
+      timestamp: readRowTimestamp(med),
+    });
+  });
+
+  for (const item of rawTimeline) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const entryType = String(row.entry_type ?? "").trim();
+    const resourceId = String(row.resource_id ?? row.id ?? "").trim();
+    if (!entryType || !resourceId) continue;
+
+    if (entryType === "encounter") {
+      if (seenIds.has(`encounter:${resourceId}`)) continue;
+      seenIds.add(`encounter:${resourceId}`);
+      events.push({
+        id: `encounter:${resourceId}`,
+        category: "encounter",
+        title: String(row.title ?? "Clinical encounter"),
+        detail: "Historical encounter on longitudinal record.",
+        status: String(row.status ?? "finished"),
+        timestamp: readRowTimestamp(row),
+        href: `/visits/${resourceId}`,
+      });
+    } else if (entryType === "medication_request") {
+      if (seenIds.has(`rx:${resourceId}`)) continue;
+      seenIds.add(`rx:${resourceId}`);
+      events.push({
+        id: `rx:${resourceId}`,
+        category: "rx",
+        title: String(row.title ?? "Prescription"),
+        detail: "Medication request recorded on patient chart.",
+        status: String(row.status ?? "active"),
+        timestamp: readRowTimestamp(row),
+      });
+    } else if (entryType === "diagnostic_report" || entryType === "observation") {
+      const vital = entryType === "observation" && isVitalObservation(row);
+      const category = vital ? "vital" : "lab";
+      if (seenIds.has(`vital:${resourceId}`) || seenIds.has(`lab:${resourceId}`)) {
+        continue;
+      }
+      seenIds.add(`${category}:${resourceId}`);
+      events.push({
+        id: `${category}:${resourceId}`,
+        category,
+        title: String(row.title ?? (vital ? "Vital sign" : "Lab report")),
+        detail:
+          entryType === "diagnostic_report"
+            ? "Diagnostic report on longitudinal record."
+            : "Clinical observation recorded.",
+        status: String(row.status ?? "final"),
+        timestamp: readRowTimestamp(row),
+      });
+    }
+  }
+
+  const posture = String(access.posture ?? "standard");
+  const scopesSummary = [
+    `Encounters: ${access.consent_encounters ? "granted" : "not granted"}`,
+    `Labs: ${access.consent_labs ? "granted" : "not granted"}`,
+    `Prescriptions: ${access.consent_prescriptions ? "granted" : "not granted"}`,
+  ].join(" · ");
+
+  events.push({
+    id: "consent:posture",
+    category: "consent",
+    title: `Consent posture: ${posture}`,
+    detail: scopesSummary,
+    status: access.consent_whole
+      ? "whole_consent"
+      : access.open_widened
+        ? "open_posture"
+        : "scoped",
+    timestamp: "",
+  });
+
+  return events.sort((a, b) => {
+    const aMs = a.timestamp ? Date.parse(a.timestamp) : Number.NaN;
+    const bMs = b.timestamp ? Date.parse(b.timestamp) : Number.NaN;
+    const aValid = Number.isFinite(aMs);
+    const bValid = Number.isFinite(bMs);
+    if (aValid && bValid) return bMs - aMs;
+    if (aValid) return -1;
+    if (bValid) return 1;
+    return 0;
+  });
+}
+
 export default async function PatientPage({
   params,
   searchParams,
@@ -89,11 +368,14 @@ export default async function PatientPage({
     { data: record, error: recordError },
     { data: summary },
     { data: encounters },
+    activeFacility,
   ] = await Promise.all([
     supabase.rpc("api_get_patient_record", { p_patient_id: id }),
     supabase.rpc("api_get_clinician_summary", { p_patient_id: id }),
     supabase.rpc("api_list_patient_encounters", { p_patient_id: id }),
+    selectedFacility(supabase),
   ]);
+  const facilityName = activeFacility?.name ?? "Active facility";
 
   // A record you cannot read is not an empty record. Showing "0 problems, 0 allergies" to a clinician
   // who has lost access is a lie about the patient, and a dangerous one: it reads as "nothing wrong".
@@ -106,12 +388,18 @@ export default async function PatientPage({
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink">
           This record is not open to you
         </h1>
-        {sp.ok === "signed" && (
+        {(sp.ok || sp.err) && (
           <p
             role="status"
-            className="mt-4 rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface/50 px-3.5 py-2.5 text-sm text-accent-ink"
+            className={
+              sp.err
+                ? "mt-4 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface/60 px-3.5 py-2.5 text-sm text-warn"
+                : "mt-4 rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface/50 px-3.5 py-2.5 text-sm text-accent-ink"
+            }
           >
-            Encounter signed and closed.
+            {sp.err
+              ? formatPatientError(sp.err)
+              : OK_MESSAGES[sp.ok ?? ""] ?? "Saved."}
           </p>
         )}
         {/* Deliberately not refusal(): the generic "your role cannot look patients up" copy is about
@@ -125,12 +413,22 @@ export default async function PatientPage({
           is why signing a visit removes the record from your list. Nothing has been lost: the note is
           stored, and the patient can still show it to you.
         </p>
-        <Link
-          href="/queue"
-          className="mt-6 inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink underline-offset-4 hover:underline"
-        >
-          Back to the queue
-        </Link>
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          <ConsentBreakGlassModal
+            patientId={id}
+            facilityName={facilityName}
+            access={{}}
+            isLocked
+            requestAction={requestPatientConsent}
+            breakGlassAction={triggerBreakGlass}
+          />
+          <Link
+            href="/queue"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink underline-offset-4 hover:underline"
+          >
+            Back to the queue
+          </Link>
+        </div>
       </div>
     );
   }
@@ -195,12 +493,25 @@ export default async function PatientPage({
   );
   const initials = getInitials(patient.given_name, patient.family_name);
 
-  const vitalObservations: RawObservation[] = [
+  const rawObservations: RawObservation[] = [
     ...(s.observations ?? []),
     ...(s.vitals ?? []),
     ...(view.observations ?? []),
+  ];
+
+  const vitalObservations: RawObservation[] = [
+    ...rawObservations,
     ...(s.recent_results ?? []),
   ];
+
+  const timelineEvents = buildTimelineEvents({
+    visits,
+    rawObservations,
+    recentResults: s.recent_results ?? [],
+    currentMedications: s.current_medications ?? [],
+    rawTimeline: view.timeline ?? [],
+    access,
+  });
 
   return (
     <div>
@@ -224,16 +535,8 @@ export default async function PatientPage({
           }
         >
           {sp.err
-            ? refusal(sp.err)
-            : ({
-                saved: "Encounter saved.",
-                encounter: "Encounter saved.",
-                signed: "Encounter signed and closed.",
-                ordered: "Test ordered — it is now in the lab inbox.",
-                prescribed: "Prescription written — it is now in the pharmacy inbox.",
-                vitals: "Vitals recorded.",
-                diagnosis: "Diagnosis recorded.",
-              } as Record<string, string>)[sp.ok ?? ""] ?? "Saved."}
+            ? formatPatientError(sp.err)
+            : OK_MESSAGES[sp.ok ?? ""] ?? "Saved."}
         </p>
       )}
 
@@ -273,6 +576,13 @@ export default async function PatientPage({
           {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
               same access check — will not refuse. The route still answers 403 if it does. */}
           <div className="print:hidden flex flex-wrap items-center gap-2">
+            <ConsentBreakGlassModal
+              patientId={id}
+              facilityName={facilityName}
+              access={access}
+              requestAction={requestPatientConsent}
+              breakGlassAction={triggerBreakGlass}
+            />
             <PrintButton label="Print summary" />
             <a
               href={`/api/patients/${id}/export`}
@@ -897,6 +1207,16 @@ export default async function PatientPage({
           </section>
         </aside>
       </div>
+
+      {/* Longitudinal Clinical Timeline */}
+      <SectionCard
+        title="Longitudinal clinical timeline"
+        titleId="longitudinal-timeline-heading"
+        description="Reverse-chronological feed of encounters, vitals, lab results, prescriptions, and active consent posture."
+        className="mt-6"
+      >
+        <PatientTimeline events={timelineEvents} />
+      </SectionCard>
     </div>
   );
 }

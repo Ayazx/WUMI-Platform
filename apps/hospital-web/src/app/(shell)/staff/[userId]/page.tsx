@@ -394,13 +394,21 @@ export default async function StaffDetailPage({
                         </td>
                         <td className="px-5 py-3 text-xs text-ink-2">{scopeLabel}</td>
                         <td className="px-5 py-3 text-right">
-                          <form action={clearStaffOverride}>
+                          <form action={clearStaffOverride} className="inline-flex items-center gap-2">
                             <input type="hidden" name="targetUserId" value={user.id} />
                             <input type="hidden" name="permission" value={ov.permission} />
                             <input
                               type="hidden"
                               name="facilityId"
                               value={ov.facility_id ?? ""}
+                            />
+                            <PasswordInput
+                              name="stepupPassword"
+                              required
+                              autoComplete="current-password"
+                              placeholder="Password"
+                              aria-label={`Confirm password to clear ${ov.permission}`}
+                              className="h-7 w-32 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 text-xs text-ink"
                             />
                             <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-danger/40 hover:bg-danger-surface hover:text-danger">
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
