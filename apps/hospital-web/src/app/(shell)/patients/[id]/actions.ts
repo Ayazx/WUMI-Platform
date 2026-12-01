@@ -419,3 +419,144 @@ export async function createClinicalReferral(
   revalidatePath("/patient/appointments");
   return { ok: true };
 }
+
+export type CarePlanActionResult = { ok: boolean; error?: string };
+
+const CARE_PLAN_CATEGORIES = new Set([
+  "diabetes",
+  "hypertension",
+  "cardiac",
+  "respiratory",
+  "renal",
+  "maternal",
+  "general",
+]);
+
+const CARE_PLAN_STATUSES = new Set([
+  "active",
+  "on_hold",
+  "completed",
+  "cancelled",
+]);
+
+/** Creates a chronic care plan for this patient at the active facility. */
+export async function createCarePlan(
+  formData: FormData,
+): Promise<CarePlanActionResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const patientId = String(formData.get("patientId") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const category = String(formData.get("category") ?? "general")
+    .trim()
+    .toLowerCase();
+  const conditionCode =
+    String(formData.get("conditionCode") ?? "").trim().toUpperCase() || null;
+  const targetMetric = String(formData.get("targetMetric") ?? "").trim();
+  const targetValue = String(formData.get("targetValue") ?? "").trim();
+  const currentValue = String(formData.get("currentValue") ?? "").trim() || null;
+  const rawInterval = Number(formData.get("reviewIntervalDays") ?? 30);
+  const nextReviewDate =
+    String(formData.get("nextReviewDate") ?? "").trim() || null;
+  const careInstructions = String(formData.get("careInstructions") ?? "").trim();
+
+  if (
+    !patientId ||
+    !title ||
+    !CARE_PLAN_CATEGORIES.has(category) ||
+    !targetMetric ||
+    !targetValue ||
+    !Number.isInteger(rawInterval) ||
+    rawInterval < 7 ||
+    rawInterval > 365 ||
+    careInstructions.length < 10
+  ) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { error } = await supabase.rpc("api_create_care_plan", {
+    p_patient_id: patientId,
+    p_facility_id: facility.organization_id,
+    p_title: title,
+    p_category: category,
+    p_target_metric: targetMetric,
+    p_target_value: targetValue,
+    p_care_instructions: careInstructions,
+    p_condition_code: conditionCode,
+    p_current_value: currentValue,
+    p_review_interval_days: rawInterval,
+    p_next_review_date: nextReviewDate,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  revalidatePath("/patient");
+  revalidatePath("/patient/records");
+  return { ok: true };
+}
+
+/** Updates progress, status, review date, or instructions on a chronic care plan. */
+export async function updateCarePlan(
+  formData: FormData,
+): Promise<CarePlanActionResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const planId = String(formData.get("planId") ?? "").trim();
+  const patientIdHint = String(formData.get("patientId") ?? "").trim();
+  const rawStatus = String(formData.get("status") ?? "").trim().toLowerCase();
+  const status = rawStatus ? rawStatus : null;
+  const currentValue = formData.has("currentValue")
+    ? String(formData.get("currentValue") ?? "").trim()
+    : null;
+  const nextReviewDate =
+    String(formData.get("nextReviewDate") ?? "").trim() || null;
+  const careInstructions = formData.has("careInstructions")
+    ? String(formData.get("careInstructions") ?? "").trim()
+    : null;
+
+  if (
+    !planId ||
+    (status !== null && !CARE_PLAN_STATUSES.has(status)) ||
+    (careInstructions !== null && careInstructions.length < 10)
+  ) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { data, error } = await supabase.rpc("api_update_care_plan", {
+    p_plan_id: planId,
+    p_facility_id: facility.organization_id,
+    p_status: status,
+    p_current_value: currentValue,
+    p_next_review_date: nextReviewDate,
+    p_care_instructions: careInstructions,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  const updatedPatientId =
+    data &&
+    typeof data === "object" &&
+    typeof (data as { patient_id?: unknown }).patient_id === "string"
+      ? (data as { patient_id: string }).patient_id
+      : patientIdHint;
+
+  if (updatedPatientId) {
+    revalidatePath(`/patients/${updatedPatientId}`);
+  }
+  revalidatePath("/patient");
+  revalidatePath("/patient/records");
+  return { ok: true };
+}

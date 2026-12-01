@@ -12,7 +12,9 @@ import {
   UserPlus,
 } from "lucide-react";
 import { AnimatedCounter } from "@/components/charts/animated-counter";
+import { type CarePlanRecord } from "@/components/care-plans-panel";
 import { MotionEnter } from "@/components/motion/motion-enter";
+import { PatientCarePlansCard } from "@/components/patient/patient-care-plans-card";
 import {
   formatPatientFullName,
   readCachedPatientContext,
@@ -83,18 +85,27 @@ export default async function PatientInsightsPage({
 
   const supabase = await createServerSupabase();
 
-  const [analyticsRes, consentsRes] = patient
+  const [analyticsRes, consentsRes, carePlansRes] = patient
     ? await Promise.all([
         supabase.rpc("api_get_patient_health_analytics", {
           p_patient_id: null,
           p_days: days,
         }),
         supabase.rpc("api_list_my_consents"),
+        supabase.rpc("api_list_my_care_plans").then(
+          (res) => (res.error ? { data: [] } : res),
+          () => ({ data: [] }),
+        ),
       ])
     : [
         { data: null, error: null },
         { data: [], error: null },
+        { data: [] },
       ];
+
+  const carePlans: CarePlanRecord[] = Array.isArray(carePlansRes.data)
+    ? (carePlansRes.data as CarePlanRecord[])
+    : [];
 
   const analytics = (analyticsRes.data ?? null) as AnalyticsPayload | null;
   const summary = analytics?.summary ?? {};
@@ -437,6 +448,9 @@ export default async function PatientInsightsPage({
           </MotionEnter>
         </div>
       </div>
+
+      {/* Active Chronic Care Plans & Goals */}
+      {patient && <PatientCarePlansCard plans={carePlans} />}
 
       {/* Recent Lab Marker Highlights */}
       <MotionEnter delayMs={200}>

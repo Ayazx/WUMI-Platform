@@ -1,5 +1,7 @@
 import { Download, FileHeart } from "lucide-react";
+import { type CarePlanRecord } from "@/components/care-plans-panel";
 import { MotionEnter } from "@/components/motion/motion-enter";
+import { PatientCarePlansCard } from "@/components/patient/patient-care-plans-card";
 import { readCachedPatientContext } from "@/components/patient/patient-data";
 import {
   PatientReferralsCard,
@@ -88,11 +90,12 @@ export default async function PatientRecordsPage() {
 
   let events: TimelineEvent[] = [];
   let referrals: PatientReferralRow[] = [];
+  let carePlans: CarePlanRecord[] = [];
   let loadError: string | null = null;
   let totalCount = 0;
 
   if (patient) {
-    const [longitudinalRes, referralsRes] = await Promise.all([
+    const [longitudinalRes, referralsRes, carePlansRes] = await Promise.all([
       supabase.rpc("api_get_patient_longitudinal_timeline", {
         p_patient_id: patient.id,
         p_organization_id: null,
@@ -104,9 +107,16 @@ export default async function PatientRecordsPage() {
         (res) => (res.error ? { data: null } : res),
         () => ({ data: null }),
       ),
+      supabase.rpc("api_list_my_care_plans").then(
+        (res) => (res.error ? { data: [] } : res),
+        () => ({ data: [] }),
+      ),
     ]);
 
     referrals = parsePatientReferrals(referralsRes.data);
+    carePlans = Array.isArray(carePlansRes.data)
+      ? (carePlansRes.data as CarePlanRecord[])
+      : [];
 
     if (!longitudinalRes.error && longitudinalRes.data) {
       const payload = longitudinalRes.data as {
@@ -190,13 +200,14 @@ export default async function PatientRecordsPage() {
         </SectionCard>
       ) : (
         <div className="space-y-6">
-          <MotionEnter>
+          <PatientCarePlansCard plans={carePlans} />
+          <MotionEnter delayMs={40}>
             <PatientReferralsCard
               referrals={referrals}
               titleId="records-referrals-heading"
             />
           </MotionEnter>
-          <MotionEnter delayMs={60}>
+          <MotionEnter delayMs={80}>
             <SectionCard
               title="Chronological record"
               titleId="timeline-heading"

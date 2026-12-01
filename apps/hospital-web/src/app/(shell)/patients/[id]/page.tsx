@@ -7,6 +7,8 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { CarePlanModal } from "@/components/care-plan-modal";
+import { CarePlansPanel, type CarePlanRecord } from "@/components/care-plans-panel";
 import { ClinicalReferralModal } from "@/components/clinical-referral-modal";
 import { ConsentBreakGlassModal } from "@/components/consent-breakglass-modal";
 import {
@@ -22,6 +24,7 @@ import {
 } from "@/components/vitals-trend-strip";
 import {
   addDiagnosis,
+  createCarePlan,
   createClinicalReferral,
   createOrder,
   finalizeEncounter,
@@ -30,6 +33,7 @@ import {
   requestPatientConsent,
   saveEncounter,
   triggerBreakGlass,
+  updateCarePlan,
 } from "./actions";
 
 export const instant = false;
@@ -596,6 +600,7 @@ export default async function PatientPage({
   const [
     { data: longitudinalTimelineRaw },
     { data: facilityReferralsRaw },
+    { data: carePlansRaw },
     { data: thread },
     { data: formulary },
     { data: labFacilitiesRaw },
@@ -622,6 +627,15 @@ export default async function PatientPage({
             () => ({ data: null }),
           )
       : Promise.resolve({ data: null }),
+    supabase
+      .rpc("api_list_patient_care_plans", {
+        p_patient_id: id,
+        p_facility_id: activeFacility?.organization_id ?? null,
+      })
+      .then(
+        (res) => (res.error ? { data: [] } : res),
+        () => ({ data: [] }),
+      ),
     ...(draft
       ? [
           supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
@@ -647,6 +661,10 @@ export default async function PatientPage({
           Promise.resolve({ data: null }),
         ]),
   ]);
+
+  const carePlans: CarePlanRecord[] = Array.isArray(carePlansRaw)
+    ? (carePlansRaw as CarePlanRecord[])
+    : [];
 
   const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
@@ -770,6 +788,14 @@ export default async function PatientPage({
           {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
               same access check — will not refuse. The route still answers 403 if it does. */}
           <div className="print:hidden flex flex-wrap items-center gap-2">
+            {activeFacility?.organization_id && (
+              <CarePlanModal
+                patientId={id}
+                patientName={patientFullName}
+                facilityId={activeFacility.organization_id}
+                createCarePlanAction={createCarePlan}
+              />
+            )}
             <ClinicalReferralModal
               patientId={id}
               patientName={patientFullName}
@@ -1461,6 +1487,11 @@ export default async function PatientPage({
             </ul>
           </section>
         </aside>
+      </div>
+
+      {/* Chronic Care Plans */}
+      <div className="mt-6">
+        <CarePlansPanel plans={carePlans} updateCarePlanAction={updateCarePlan} />
       </div>
 
       {/* Longitudinal Clinical Timeline */}
