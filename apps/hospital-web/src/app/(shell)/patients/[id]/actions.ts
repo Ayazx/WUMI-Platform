@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { refusal } from "@/lib/errors";
 import { requireActiveFacility, selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -296,25 +297,72 @@ export async function requestPatientConsent(formData: FormData) {
   redirect(`/patients/${patientId}?ok=consent_requested`);
 }
 
+const BREAK_GLASS_REASON_CODES = new Set([
+  "emergency_treatment",
+  "patient_incapacitated",
+  "imminent_harm",
+  "care_continuity",
+  "other",
+]);
+
+export type BreakGlassResult = { ok: boolean; error?: string };
+
 /** Records a high-severity, audited emergency break-glass access grant for a patient record. */
-export async function triggerBreakGlass(formData: FormData) {
+export async function triggerBreakGlass(
+  formData: FormData,
+): Promise<BreakGlassResult> {
   const supabase = await createServerSupabase();
   const patientId = String(formData.get("patientId") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();
+  const rawReasonCode = String(
+    formData.get("reasonCode") ?? "emergency_treatment",
+  ).trim();
+  const reasonCode = BREAK_GLASS_REASON_CODES.has(rawReasonCode)
+    ? rawReasonCode
+    : "emergency_treatment";
+  const stepupPassword = String(formData.get("stepupPassword") ?? "");
 
-  if (reason.length < 15) {
-    redirect(`/patients/${patientId}?err=break_glass_reason_too_short`);
+  if (reason.length < 10) {
+    return {
+      ok: false,
+      error:
+        "Emergency break-glass requires a clinical justification of at least 10 characters. (break_glass_reason_too_short)",
+    };
+  }
+
+  if (!stepupPassword) {
+    return {
+      ok: false,
+      error:
+        "Your password was not accepted. Please check it and try again. (reauth_required)",
+    };
+  }
+
+  const { data: verified, error: verifyError } = await supabase.rpc(
+    "api_verify_password",
+    {
+      p_password: stepupPassword,
+    },
+  );
+
+  if (verifyError || verified !== true) {
+    return {
+      ok: false,
+      error:
+        "Your password was not accepted. Please check it and try again. (reauth_required)",
+    };
   }
 
   const { error } = await supabase.rpc("api_break_glass_access", {
     p_patient_id: patientId,
     p_reason: reason,
+    p_reason_code: reasonCode,
   });
 
   if (error) {
-    redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+    return { ok: false, error: refusal(error.message) };
   }
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=break_glass`);
+  return { ok: true };
 }

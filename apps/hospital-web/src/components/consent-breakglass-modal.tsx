@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
+import { useRouter } from "next/navigation";
 import { AlertTriangle, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { SubmitButton } from "@/components/ui/submit-button";
+
+export type BreakGlassActionResult = { ok: boolean; error?: string };
 
 export type ConsentBreakGlassModalProps = {
   patientId: string;
@@ -10,7 +20,7 @@ export type ConsentBreakGlassModalProps = {
   access: Record<string, unknown>;
   isLocked?: boolean;
   requestAction: (formData: FormData) => Promise<void>;
-  breakGlassAction: (formData: FormData) => Promise<void>;
+  breakGlassAction: (formData: FormData) => Promise<BreakGlassActionResult>;
 };
 
 type ActiveTab = "consent" | "breakglass";
@@ -72,8 +82,10 @@ export function ConsentBreakGlassModal({
   requestAction,
   breakGlassAction,
 }: ConsentBreakGlassModalProps) {
+  const router = useRouter();
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<ActiveTab>("consent");
+  const [tab, setTab] = useState<ActiveTab>(isLocked ? "breakglass" : "consent");
   const [granteeType, setGranteeType] = useState<"facility" | "practitioner">(
     "facility",
   );
@@ -81,19 +93,54 @@ export function ConsentBreakGlassModal({
   const [category, setCategory] = useState<
     "encounters" | "labs" | "prescriptions"
   >("encounters");
+  const [reasonCode, setReasonCode] = useState<
+    | "emergency_treatment"
+    | "patient_incapacitated"
+    | "imminent_harm"
+    | "care_continuity"
+    | "other"
+  >("emergency_treatment");
   const [reason, setReason] = useState("");
+  const [breakGlassError, setBreakGlassError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
+
+  const closeModal = useCallback(() => {
+    setOpen(false);
+    setBreakGlassError(null);
+    triggerRef.current?.focus();
+  }, []);
+
+  const handleBreakGlassSubmit = useCallback(
+    (formData: FormData) => {
+      setBreakGlassError(null);
+      startTransition(async () => {
+        const result = await breakGlassAction(formData);
+        if (!result.ok) {
+          setBreakGlassError(
+            result.error ??
+              "Emergency access could not be granted. Please verify your justification and password.",
+          );
+          return;
+        }
+        setOpen(false);
+        setBreakGlassError(null);
+        router.refresh();
+      });
+    },
+    [breakGlassAction, router],
+  );
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        setOpen(false);
+        closeModal();
       }
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
+  }, [open, closeModal]);
 
   const postureLabel = String(
     access.posture ?? (isLocked ? "restricted" : "—"),
@@ -107,8 +154,12 @@ export function ConsentBreakGlassModal({
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setTab(isLocked ? "breakglass" : "consent");
+          setOpen(true);
+        }}
         aria-haspopup="dialog"
         aria-expanded={open}
         className={
@@ -129,7 +180,7 @@ export function ConsentBreakGlassModal({
           className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-sunken/75 px-4 py-[8vh] backdrop-blur-xs"
           onMouseDown={(event) => {
             if (event.target === event.currentTarget) {
-              setOpen(false);
+              closeModal();
             }
           }}
         >
@@ -152,7 +203,7 @@ export function ConsentBreakGlassModal({
               </div>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeModal}
                 aria-label="Close consent and break-glass dialog"
                 className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
               >
@@ -388,7 +439,7 @@ export function ConsentBreakGlassModal({
                   <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
                     <button
                       type="button"
-                      onClick={() => setOpen(false)}
+                      onClick={closeModal}
                       className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink"
                     >
                       Cancel
@@ -406,10 +457,19 @@ export function ConsentBreakGlassModal({
                   id="panel-break-glass"
                   role="tabpanel"
                   aria-labelledby="tab-break-glass"
-                  action={breakGlassAction}
+                  action={handleBreakGlassSubmit}
                   className="space-y-4"
                 >
                   <input type="hidden" name="patientId" value={patientId} />
+
+                  {breakGlassError && (
+                    <p
+                      role="alert"
+                      className="rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-3.5 py-2.5 text-xs font-medium text-danger"
+                    >
+                      {breakGlassError}
+                    </p>
+                  )}
 
                   <div className="flex items-start gap-3 rounded-[var(--radius-md)] border border-danger/40 bg-danger-surface p-3.5 text-danger">
                     <AlertTriangle
@@ -430,6 +490,41 @@ export function ConsentBreakGlassModal({
                   </div>
 
                   <div>
+                    <label
+                      htmlFor="break-glass-category"
+                      className="mb-1 block text-xs font-semibold text-ink-2"
+                    >
+                      Emergency category
+                    </label>
+                    <select
+                      id="break-glass-category"
+                      name="reasonCode"
+                      value={reasonCode}
+                      onChange={(event) =>
+                        setReasonCode(
+                          event.target.value as
+                            | "emergency_treatment"
+                            | "patient_incapacitated"
+                            | "imminent_harm"
+                            | "care_continuity"
+                            | "other",
+                        )
+                      }
+                      className={INPUT_CLASS}
+                    >
+                      <option value="emergency_treatment">
+                        Emergency treatment
+                      </option>
+                      <option value="patient_incapacitated">
+                        Patient incapacitated
+                      </option>
+                      <option value="imminent_harm">Imminent harm</option>
+                      <option value="care_continuity">Care continuity</option>
+                      <option value="other">Other emergency</option>
+                    </select>
+                  </div>
+
+                  <div>
                     <div className="mb-1 flex items-center justify-between gap-2">
                       <label
                         htmlFor="break-glass-reason"
@@ -439,23 +534,40 @@ export function ConsentBreakGlassModal({
                       </label>
                       <span
                         className={`font-mono text-[11px] tabular-nums ${
-                          trimmedReasonLen >= 15
+                          trimmedReasonLen >= 10
                             ? "text-success"
                             : "text-ink-3"
                         }`}
                       >
-                        {trimmedReasonLen} / 15 min chars
+                        {trimmedReasonLen} / 10 min chars
                       </span>
                     </div>
                     <textarea
                       id="break-glass-reason"
                       name="reason"
                       rows={3}
-                      minLength={15}
+                      minLength={10}
                       required
                       value={reason}
                       onChange={(event) => setReason(event.target.value)}
-                      placeholder="Document emergency clinical justification (min 15 chars)…"
+                      placeholder="Document emergency clinical justification (min 10 chars)…"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="break-glass-password"
+                      className="mb-1 block text-xs font-semibold text-ink-2"
+                    >
+                      Password to confirm emergency access
+                    </label>
+                    <PasswordInput
+                      id="break-glass-password"
+                      name="stepupPassword"
+                      required
+                      autoComplete="current-password"
+                      placeholder="Your workstation password"
                       className={INPUT_CLASS}
                     />
                   </div>
@@ -463,14 +575,20 @@ export function ConsentBreakGlassModal({
                   <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
                     <button
                       type="button"
-                      onClick={() => setOpen(false)}
+                      onClick={closeModal}
                       className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink"
                     >
                       Cancel
                     </button>
-                    <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/55 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger hover:border-danger">
-                      Confirm emergency break-glass
-                    </SubmitButton>
+                    <button
+                      type="submit"
+                      disabled={isPending}
+                      className="rounded-[var(--radius-sm)] border border-danger/55 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger transition-colors duration-150 hover:border-danger disabled:opacity-60"
+                    >
+                      {isPending
+                        ? "Confirming…"
+                        : "Confirm emergency break-glass"}
+                    </button>
                   </div>
                 </form>
               )}

@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Bell, CheckCircle2 } from "lucide-react";
+import { acknowledgeNotificationAction } from "@/lib/notification-actions";
 
 export type NotificationItem = {
   id: string;
@@ -9,9 +11,14 @@ export type NotificationItem = {
   body?: string | null;
   kind?: string | null;
   resource_type?: string | null;
+  resource_id?: string | null;
   created_at?: string | null;
   read_at?: string | null;
 };
+
+function isCriticalNotification(kind: string | null | undefined): boolean {
+  return kind === "result_critical" || kind === "result_critical_escalation";
+}
 
 function formatNotificationTime(iso: string | null | undefined): string {
   if (!iso) return "";
@@ -41,10 +48,43 @@ export function NotificationBell({
 }: {
   notifications: readonly NotificationItem[];
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(
+    () =>
+      new Set(
+        notifications
+          .filter((item) => isCriticalNotification(item.kind) && Boolean(item.read_at))
+          .map((item) => item.id),
+      ),
+  );
+  const [pendingId, setPendingId] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const unreadCount = notifications.filter((item) => !item.read_at).length;
+  const unreadCount = notifications.filter(
+    (item) => !item.read_at && !acknowledgedIds.has(item.id),
+  ).length;
+
+  function handleAcknowledge(item: NotificationItem) {
+    setPendingId(item.id);
+    startTransition(async () => {
+      const result = await acknowledgeNotificationAction({
+        id: item.id,
+        kind: item.kind,
+        resourceId: item.resource_id,
+      });
+      setPendingId(null);
+      if (result.ok) {
+        setAcknowledgedIds((prev) => {
+          const next = new Set(prev);
+          next.add(item.id);
+          return next;
+        });
+        router.refresh();
+      }
+    });
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -125,7 +165,10 @@ export function NotificationBell({
           ) : (
             <ul className="max-h-80 divide-y divide-line overflow-y-auto">
               {notifications.map((item) => {
-                const isUnread = !item.read_at;
+                const isCritical = isCriticalNotification(item.kind);
+                const isAcknowledged =
+                  Boolean(item.read_at) || acknowledgedIds.has(item.id);
+                const isUnread = !isAcknowledged;
                 const detail = item.body || formatKindLabel(item.kind);
                 return (
                   <li
@@ -139,7 +182,11 @@ export function NotificationBell({
                         <span
                           aria-hidden="true"
                           className={`mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${
-                            isUnread ? "bg-tide" : "bg-line-strong"
+                            isUnread
+                              ? isCritical
+                                ? "bg-danger"
+                                : "bg-tide"
+                              : "bg-line-strong"
                           }`}
                         />
                         <div className="min-w-0">
@@ -151,10 +198,34 @@ export function NotificationBell({
                               {detail}
                             </p>
                           )}
+                          {isCritical && (
+                            <div className="mt-2">
+                              {isAcknowledged ? (
+                                <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-success/35 bg-success-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-success">
+                                  <CheckCircle2
+                                    className="h-3 w-3 shrink-0"
+                                    aria-hidden="true"
+                                  />
+                                  Acknowledged
+                                </span>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={isPending && pendingId === item.id}
+                                  onClick={() => handleAcknowledge(item)}
+                                  className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-2.5 py-1 text-[11px] font-semibold text-danger transition-colors duration-150 hover:border-danger disabled:opacity-50"
+                                >
+                                  {isPending && pendingId === item.id
+                                    ? "Acknowledging…"
+                                    : "Acknowledge"}
+                                </button>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
                       {item.created_at && (
-                        <span className="shrink-0 font-mono text-[10px] text-ink-4 tabular-nums">
+                        <span className="shrink-0 font-mono text-[10px] text-ink-3 tabular-nums">
                           {formatNotificationTime(item.created_at)}
                         </span>
                       )}

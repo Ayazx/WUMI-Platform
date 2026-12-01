@@ -215,39 +215,49 @@ export default async function BillingPage({
         <dl className="mt-3 grid gap-4 sm:grid-cols-3">
           <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
             <dt className="text-xs text-ink-3">Collection rate</dt>
-            <dd className="mt-1 flex items-baseline justify-between gap-2">
-              <span className="font-mono text-base font-semibold tabular-nums text-ink">
-                {collectionRatePct.toFixed(1)}%
-              </span>
-              <span className="font-mono text-[11px] text-ink-3 tabular-nums">
-                {formatMoney(collected, "PKR")} / {formatMoney(totalBilled, "PKR")}
-              </span>
-            </dd>
-            <div
-              aria-hidden="true"
-              className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken border border-line"
-            >
+            <dd className="mt-1">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="font-mono text-base font-semibold tabular-nums text-ink">
+                  {collectionRatePct.toFixed(1)}%
+                </span>
+                <span className="font-mono text-[11px] text-ink-3 tabular-nums">
+                  {formatMoney(collected, "PKR")} / {formatMoney(totalBilled, "PKR")}
+                </span>
+              </div>
               <div
-                className="h-full bg-tide transition-all"
-                style={{ width: `${collectionRatePct}%` }}
-              />
-            </div>
+                aria-hidden="true"
+                className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken border border-line"
+              >
+                <div
+                  className="h-full bg-tide transition-all"
+                  style={{ width: `${collectionRatePct}%` }}
+                />
+              </div>
+            </dd>
           </div>
 
           <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
             <dt className="text-xs text-ink-3">Estimated 2.5% Rails fee</dt>
-            <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-accent-ink">
-              {formatMoney(estimatedRailsFee, "PKR")}
+            <dd className="mt-1">
+              <span className="block font-mono text-base font-semibold tabular-nums text-accent-ink">
+                {formatMoney(estimatedRailsFee, "PKR")}
+              </span>
+              <span className="mt-1 block text-[11px] text-ink-3">
+                accrued on recorded collections
+              </span>
             </dd>
-            <p className="mt-1 text-[11px] text-ink-3">accrued on recorded collections</p>
           </div>
 
           <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
             <dt className="text-xs text-ink-3">Estimated net clinic payout</dt>
-            <dd className="mt-1 font-mono text-base font-semibold tabular-nums text-tide">
-              {formatMoney(estimatedNetPayout, "PKR")}
+            <dd className="mt-1">
+              <span className="block font-mono text-base font-semibold tabular-nums text-tide">
+                {formatMoney(estimatedNetPayout, "PKR")}
+              </span>
+              <span className="mt-1 block text-[11px] text-ink-3">
+                97.5% retained by facility
+              </span>
             </dd>
-            <p className="mt-1 text-[11px] text-ink-3">97.5% retained by facility</p>
           </div>
         </dl>
       </section>

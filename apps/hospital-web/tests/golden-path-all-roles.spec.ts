@@ -114,7 +114,7 @@ test("golden path: all 7 roles pass the baton on one brand-new patient from arri
     await expect(regStatus).toBeVisible({ timeout: 15_000 });
 
     const regText = await regStatus.innerText();
-    const appIdMatch = regText.match(/App ID:\s*(WMH-[A-Z0-9=-]+)/i);
+    const appIdMatch = regText.match(/App ID:\s*(WMH-[0-9A-Z*~$=-]+)/i);
     expect(appIdMatch, `Expected App ID in status banner: ${regText}`).not.toBeNull();
     const appId = appIdMatch![1].trim();
 

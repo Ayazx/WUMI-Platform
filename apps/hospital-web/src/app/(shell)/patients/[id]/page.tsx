@@ -98,7 +98,10 @@ const OK_MESSAGES: Record<string, string> = {
 
 function formatPatientError(code: string): string {
   if (code === "break_glass_reason_too_short") {
-    return "Emergency break-glass requires a clinical justification of at least 15 characters. (break_glass_reason_too_short)";
+    return "Emergency break-glass requires a clinical justification of at least 10 characters. (break_glass_reason_too_short)";
+  }
+  if (code === "reauth_required") {
+    return "Your password was not accepted. Please check it and try again. (reauth_required)";
   }
   return refusal(code);
 }
@@ -173,12 +176,31 @@ function formatObservationDetail(row: Record<string, unknown>): string {
   return parts.join(" · ");
 }
 
+function normalizeLongitudinalEvents(raw: unknown): Record<string, unknown>[] {
+  const list = Array.isArray(raw)
+    ? raw
+    : raw && typeof raw === "object"
+      ? Array.isArray((raw as { events?: unknown }).events)
+        ? (raw as { events: unknown[] }).events
+        : Array.isArray((raw as { items?: unknown }).items)
+          ? (raw as { items: unknown[] }).items
+          : Array.isArray((raw as { timeline?: unknown }).timeline)
+            ? (raw as { timeline: unknown[] }).timeline
+            : []
+      : [];
+  return list.filter(
+    (item): item is Record<string, unknown> =>
+      Boolean(item) && typeof item === "object",
+  );
+}
+
 function buildTimelineEvents({
   visits,
   rawObservations,
   recentResults,
   currentMedications,
   rawTimeline,
+  longitudinalEvents,
   access,
 }: {
   visits: {
@@ -194,12 +216,120 @@ function buildTimelineEvents({
   recentResults: Record<string, unknown>[];
   currentMedications: Record<string, string>[];
   rawTimeline: unknown[];
+  longitudinalEvents: Record<string, unknown>[];
   access: Record<string, unknown>;
 }): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   const seenIds = new Set<string>();
 
+  for (const row of longitudinalEvents) {
+    const rawType = String(
+      row.category ?? row.event_type ?? row.entry_type ?? row.kind ?? "",
+    )
+      .trim()
+      .toLowerCase();
+    const resourceId = String(
+      row.resource_id ?? row.event_id ?? row.id ?? "",
+    ).trim();
+    if (!rawType || !resourceId) continue;
+
+    let category: TimelineEvent["category"] | null = null;
+    let href: string | undefined;
+
+    if (rawType === "encounter" || rawType === "visit") {
+      category = "encounter";
+      href = `/visits/${resourceId}`;
+    } else if (
+      rawType === "vital" ||
+      rawType === "vitals" ||
+      (rawType === "observation" && isVitalObservation(row))
+    ) {
+      category = "vital";
+    } else if (
+      rawType === "lab" ||
+      rawType === "lab_order" ||
+      rawType === "lab_result" ||
+      rawType === "service_request" ||
+      rawType === "diagnostic_report" ||
+      rawType === "observation"
+    ) {
+      category = "lab";
+    } else if (
+      rawType === "rx" ||
+      rawType === "medication" ||
+      rawType === "medication_request" ||
+      rawType === "medication_dispense" ||
+      rawType === "dispense"
+    ) {
+      category = "rx";
+    } else if (
+      rawType === "consent" ||
+      rawType === "break_glass" ||
+      rawType === "break_glass_grant"
+    ) {
+      category = "consent";
+    }
+
+    if (!category) continue;
+    const key = `${category}:${resourceId}`;
+    if (
+      seenIds.has(key) ||
+      (category === "vital" && seenIds.has(`lab:${resourceId}`)) ||
+      (category === "lab" && seenIds.has(`vital:${resourceId}`))
+    ) {
+      continue;
+    }
+    seenIds.add(key);
+
+    const detailParts: string[] = [];
+    const obsDetail = formatObservationDetail(row);
+    if (obsDetail) detailParts.push(obsDetail);
+    if (row.is_critical === true || row.critical === true) {
+      detailParts.push("Critical result");
+    }
+    const rawSummary = String(
+      row.detail ?? row.summary ?? row.subtitle ?? row.reason ?? "",
+    ).trim();
+    if (rawSummary && !detailParts.includes(rawSummary)) {
+      detailParts.push(rawSummary);
+    }
+
+    const fallbackTitle =
+      category === "encounter"
+        ? "Clinical encounter"
+        : category === "vital"
+          ? "Vital sign"
+          : category === "lab"
+            ? rawType === "service_request" || rawType === "lab_order"
+              ? "Lab order"
+              : "Lab result"
+            : category === "rx"
+              ? rawType.includes("dispense")
+                ? "Medication dispensed"
+                : "Prescription"
+              : rawType.includes("break_glass")
+                ? "Emergency break-glass access"
+                : "Consent update";
+
+    events.push({
+      id: key,
+      category,
+      title: String(
+        row.title ??
+          row.code_display ??
+          row.display ??
+          row.label ??
+          fallbackTitle,
+      ),
+      detail: detailParts.join(" · "),
+      status: String(row.status ?? (row.is_critical === true ? "critical" : "recorded")),
+      timestamp: readRowTimestamp(row),
+      href,
+    });
+  }
+
   for (const v of visits) {
+    if (seenIds.has(`encounter:${v.id}`)) continue;
     seenIds.add(`encounter:${v.id}`);
     const detail = [v.assessment, v.note].filter(Boolean).join(" — ");
     events.push({
@@ -325,7 +455,7 @@ function buildTimelineEvents({
   const posture = String(access.posture ?? "standard");
   const scopesSummary = [
     `Encounters: ${access.consent_encounters ? "granted" : "not granted"}`,
-    `Labs: ${access.consent_labs ? "granted" : "not granted"}`,
+    `Diagnostics: ${access.consent_labs ? "granted" : "not granted"}`,
     `Prescriptions: ${access.consent_prescriptions ? "granted" : "not granted"}`,
   ].join(" · ");
 
@@ -459,34 +589,52 @@ export default async function PatientPage({
   const draft = visits.find((v) => v.status === "in-progress");
 
   const [
+    { data: longitudinalTimelineRaw },
     { data: thread },
     { data: formulary },
     { data: labFacilitiesRaw },
     { data: pharmacyFacilitiesRaw },
-  ] = draft
-    ? await Promise.all([
-        supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
-        supabase
-          .from("codes")
-          .select("code, display")
-          .eq("system", "urn:wumi:formulary")
-          .order("display")
-          .limit(60),
-        supabase.rpc("api_list_lab_facilities").then(
-          (res) => res,
-          () => ({ data: null }),
-        ),
-        supabase.rpc("api_list_pharmacy_facilities").then(
-          (res) => res,
-          () => ({ data: null }),
-        ),
-      ])
-    : [{ data: null }, { data: null }, { data: null }, { data: null }];
+  ] = await Promise.all([
+    supabase
+      .rpc("api_get_patient_longitudinal_timeline", {
+        p_patient_id: id,
+        p_organization_id: activeFacility?.id ?? null,
+      })
+      .then(
+        (res) => (res.error ? { data: null } : res),
+        () => ({ data: null }),
+      ),
+    ...(draft
+      ? [
+          supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
+          supabase
+            .from("codes")
+            .select("code, display")
+            .eq("system", "urn:wumi:formulary")
+            .order("display")
+            .limit(60),
+          supabase.rpc("api_list_lab_facilities").then(
+            (res) => res,
+            () => ({ data: null }),
+          ),
+          supabase.rpc("api_list_pharmacy_facilities").then(
+            (res) => res,
+            () => ({ data: null }),
+          ),
+        ]
+      : [
+          Promise.resolve({ data: null }),
+          Promise.resolve({ data: null }),
+          Promise.resolve({ data: null }),
+          Promise.resolve({ data: null }),
+        ]),
+  ]);
 
   const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
   const labFacilities = normalizeFacilities(labFacilitiesRaw);
   const pharmacyFacilities = normalizeFacilities(pharmacyFacilitiesRaw);
+  const longitudinalEvents = normalizeLongitudinalEvents(longitudinalTimelineRaw);
 
   const activeAllergies = (s.allergies ?? []).filter(
     (a) => a.status !== "entered-in-error",
@@ -510,6 +658,7 @@ export default async function PatientPage({
     recentResults: s.recent_results ?? [],
     currentMedications: s.current_medications ?? [],
     rawTimeline: view.timeline ?? [],
+    longitudinalEvents,
     access,
   });
 

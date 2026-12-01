@@ -132,9 +132,10 @@ export function PatientTimeline({ events }: { events: TimelineEvent[] }) {
             >
               <span>{filter.label}</span>
               <span
+                aria-hidden="true"
                 className={`rounded-full px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums leading-none ${
                   isActive
-                    ? "bg-accent-fg/15 text-accent-fg"
+                    ? "border border-accent-fg/35 text-accent-fg"
                     : "bg-sunken text-ink-3"
                 }`}
               >

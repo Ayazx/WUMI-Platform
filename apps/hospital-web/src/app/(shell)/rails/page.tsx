@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowUpRight, Landmark, ShieldCheck } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Landmark, Layers, ShieldCheck } from "lucide-react";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
@@ -25,8 +25,21 @@ type Ledger = {
   entries: LedgerEntryRow[];
 };
 
+type PersistedSettlementBatch = {
+  id: string;
+  period_kind: string;
+  period_start: string;
+  period_end: string;
+  payment_count: number;
+  gross_collected: number;
+  platform_fee: number;
+  rounding_adjustment: number;
+  net_payable: number;
+  status: string;
+};
+
 const RECONCILIATION_META: Record<
-  ReconciliationStatus,
+  ReconciliationStatus | "exception",
   { label: string; badgeClass: string }
 > = {
   settled: {
@@ -41,7 +54,38 @@ const RECONCILIATION_META: Record<
     label: "Pending review",
     badgeClass: "bg-warn-surface text-warn border-warn/35",
   },
+  exception: {
+    label: "Exception",
+    badgeClass: "bg-danger-surface text-danger border-danger/35",
+  },
 };
+
+function parsePersistedBatches(raw: unknown): PersistedSettlementBatch[] {
+  if (!raw || typeof raw !== "object") return [];
+  const list = (raw as { batches?: unknown }).batches;
+  if (!Array.isArray(list)) return [];
+  const out: PersistedSettlementBatch[] = [];
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const id = typeof row.id === "string" ? row.id : "";
+    const periodStart = typeof row.period_start === "string" ? row.period_start : "";
+    if (!id || !periodStart) continue;
+    out.push({
+      id,
+      period_kind: String(row.period_kind ?? "daily"),
+      period_start: periodStart,
+      period_end: String(row.period_end ?? periodStart),
+      payment_count: Number(row.payment_count ?? 0),
+      gross_collected: Number(row.gross_collected ?? 0),
+      platform_fee: Number(row.platform_fee ?? 0),
+      rounding_adjustment: Number(row.rounding_adjustment ?? 0),
+      net_payable: Number(row.net_payable ?? 0),
+      status: String(row.status ?? "reconciled"),
+    });
+  }
+  return out;
+}
 
 function buildSettlementBatches(
   entries: LedgerEntryRow[],
@@ -93,15 +137,33 @@ function buildSettlementBatches(
     });
 }
 
-export default async function RailsPage() {
+export default async function RailsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ view?: string; ok?: string; err?: string }>;
+}) {
+  const sp = await searchParams;
+  const isBatchesView = sp.view === "batches";
+
   const supabase = await createServerSupabase();
   const facility = await selectedFacility(supabase);
 
-  const { data, error } = facility
-    ? await supabase.rpc("api_get_rails_ledger", {
-        p_organization_id: facility.id,
-      })
-    : { data: null, error: null };
+  const [{ data, error }, { data: persistedBatchesRaw }] = facility
+    ? await Promise.all([
+        supabase.rpc("api_get_rails_ledger", {
+          p_organization_id: facility.id,
+        }),
+        supabase
+          .rpc("api_list_settlement_batches", {
+            p_organization_id: facility.id,
+            p_limit: 30,
+          })
+          .then(
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
+          ),
+      ])
+    : [{ data: null, error: null }, { data: null }];
 
   const ledger = data as Ledger | null;
   const totals = ledger?.totals;
@@ -114,6 +176,7 @@ export default async function RailsPage() {
   const totalFees = Number(totals?.fees ?? 0);
   const netClinicPayout = totalGross - totalFees;
   const batches = buildSettlementBatches(entries, rate);
+  const persistedBatches = parsePersistedBatches(persistedBatchesRaw);
   const statementDate = new Date().toISOString().slice(0, 10);
 
   const payoutSharePct =
@@ -193,10 +256,31 @@ export default async function RailsPage() {
 
       <PageHeader
         kicker="Platform Rails"
-        title="Rails ledger"
-        subtitle={`${facilityName} · the take accrues with the payment that caused it, and entries are never edited or deleted.`}
+        title={isBatchesView ? "Settlement batches" : "Rails ledger"}
+        subtitle={
+          isBatchesView
+            ? `${facilityName} · reconciled daily rollups and itemized clinic payout breakdown at ${ratePct}%.`
+            : `${facilityName} · the take accrues with the payment that caused it, and entries are never edited or deleted.`
+        }
         actions={
           <>
+            {isBatchesView ? (
+              <Link
+                href="/rails"
+                className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Ledger entries</span>
+              </Link>
+            ) : (
+              <Link
+                href="/rails?view=batches"
+                className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] transition-colors hover:bg-accent-hover"
+              >
+                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Settlement batches</span>
+              </Link>
+            )}
             <RailsSettlementControls
               facilityName={facilityName}
               rate={rate}
@@ -215,6 +299,8 @@ export default async function RailsPage() {
       />
 
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
+      {sp.err && <Banner tone="danger">{refusal(sp.err)}</Banner>}
+      {sp.ok && <Banner tone="success">Settlement update saved.</Banner>}
 
       <StatGrid items={stats} />
 
@@ -238,7 +324,7 @@ export default async function RailsPage() {
             <ShieldCheck className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
             <span>
               {batches.length > 0
-                ? `${batches.length} settlement batch${batches.length === 1 ? "" : "es"}`
+                ? `${batches.length} daily rollup${batches.length === 1 ? "" : "s"}`
                 : "Awaiting first recorded payment"}
             </span>
           </span>
@@ -308,128 +394,291 @@ export default async function RailsPage() {
         </div>
       </section>
 
-      {batches.length > 0 && (
+      {isBatchesView ? (
+        <>
+          {persistedBatches.length > 0 && (
+            <SectionCard
+              title="Closed period statements"
+              titleId="rails-persisted-batches-heading"
+              description="Immutable period statements finalized in the settlement ledger."
+              noPadding
+              className="mb-8"
+            >
+              <div
+                tabIndex={0}
+                aria-label="Closed period statements"
+                className="overflow-x-auto"
+              >
+                <div className="min-w-[680px]">
+                  <div
+                    aria-hidden="true"
+                    className="grid grid-cols-12 gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-3"
+                  >
+                    <div className="col-span-2">Period</div>
+                    <div className="col-span-2">Cadence</div>
+                    <div className="col-span-1 text-right">Txns</div>
+                    <div className="col-span-2 text-right">Gross</div>
+                    <div className="col-span-2 text-right">Platform fee</div>
+                    <div className="col-span-2 text-right">Net payable</div>
+                    <div className="col-span-1 text-right">Status</div>
+                  </div>
+                  <ul className="divide-y divide-line text-sm">
+                    {persistedBatches.map((batch) => {
+                      const statusKey =
+                        batch.status === "settled" ||
+                        batch.status === "reconciled" ||
+                        batch.status === "exception"
+                          ? batch.status
+                          : "pending_review";
+                      const meta = RECONCILIATION_META[statusKey];
+                      return (
+                        <li
+                          key={batch.id}
+                          className="grid grid-cols-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-hover/60 print:break-inside-avoid"
+                        >
+                          <div className="col-span-2 font-mono text-xs font-semibold text-ink">
+                            {batch.period_start === batch.period_end
+                              ? batch.period_start
+                              : `${batch.period_start} – ${batch.period_end}`}
+                          </div>
+                          <div className="col-span-2 font-mono text-xs uppercase text-ink-3">
+                            {batch.period_kind}
+                          </div>
+                          <div className="col-span-1 text-right font-mono text-xs tabular-nums text-ink-2">
+                            {batch.payment_count}
+                          </div>
+                          <div className="col-span-2 text-right font-mono text-xs tabular-nums text-ink-2">
+                            {formatMoney(batch.gross_collected, "PKR")}
+                          </div>
+                          <div className="col-span-2 text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
+                            {formatMoney(batch.platform_fee, "PKR")}
+                          </div>
+                          <div className="col-span-2 text-right font-mono text-xs font-semibold tabular-nums text-tide">
+                            {formatMoney(batch.net_payable, "PKR")}
+                          </div>
+                          <div className="col-span-1 flex justify-end">
+                            <span
+                              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-[var(--lift-sm)] ${meta.badgeClass}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                              />
+                              {meta.label}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            </SectionCard>
+          )}
+
+          {batches.length > 0 && (
+            <SectionCard
+              title="Daily rollups"
+              titleId="rails-daily-rollups-heading"
+              description="Collections grouped by accrual date and reconciled against the configured take rate."
+              noPadding
+              className="mb-8"
+            >
+              <div
+                tabIndex={0}
+                aria-label="Daily settlement rollups"
+                className="overflow-x-auto"
+              >
+                <div className="min-w-[680px]">
+                  <div
+                    aria-hidden="true"
+                    className="grid grid-cols-12 gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-3"
+                  >
+                    <div className="col-span-2">Batch ID</div>
+                    <div className="col-span-2">Date</div>
+                    <div className="col-span-1 text-right">Txns</div>
+                    <div className="col-span-2 text-right">Gross collections</div>
+                    <div className="col-span-2 text-right">{ratePct}% Rails fee</div>
+                    <div className="col-span-2 text-right">Net payout</div>
+                    <div className="col-span-1 text-right">Reconciliation</div>
+                  </div>
+                  <ul className="divide-y divide-line text-sm">
+                    {batches.map((batch) => {
+                      const meta = RECONCILIATION_META[batch.reconciliationStatus];
+                      return (
+                        <li
+                          key={batch.batchId}
+                          className="grid grid-cols-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-hover/60 print:break-inside-avoid"
+                        >
+                          <div className="col-span-2 font-mono text-xs font-semibold text-ink">
+                            {batch.batchId}
+                          </div>
+                          <div className="col-span-2 font-mono text-xs text-ink-3">
+                            {batch.date}
+                          </div>
+                          <div className="col-span-1 text-right font-mono text-xs tabular-nums text-ink-2">
+                            {batch.entryCount}
+                          </div>
+                          <div className="col-span-2 text-right font-mono text-xs tabular-nums text-ink-2">
+                            {formatMoney(batch.gross, "PKR")}
+                          </div>
+                          <div className="col-span-2 text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
+                            {formatMoney(batch.railsFee, "PKR")}
+                          </div>
+                          <div className="col-span-2 text-right font-mono text-xs font-semibold tabular-nums text-tide">
+                            {formatMoney(batch.netPayout, "PKR")}
+                          </div>
+                          <div className="col-span-1 flex justify-end">
+                            <span
+                              className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-[var(--lift-sm)] ${meta.badgeClass}`}
+                            >
+                              <span
+                                aria-hidden="true"
+                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
+                              />
+                              {meta.label}
+                            </span>
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              </div>
+            </SectionCard>
+          )}
+
+          <SectionCard
+            title="Reconciled ledger items"
+            titleId="rails-reconciled-items-heading"
+            description="Itemized payment entries matched to each daily batch with gross amount, rails fee, and net payout."
+            noPadding
+          >
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-3">
+                  <tr>
+                    {[
+                      "Batch",
+                      "Date",
+                      "Invoice",
+                      "Gross",
+                      `Rails fee (${ratePct}%)`,
+                      "Net payout",
+                      "Status",
+                    ].map((h) => (
+                      <th key={h} className="px-4 py-3 font-medium">
+                        {h}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {entries.map((e) => {
+                    const day = e.accrued_at.slice(0, 10);
+                    const base = Number(e.base_amount);
+                    const fee = Number(e.fee_amount);
+                    const net = base - fee;
+                    return (
+                      <tr key={e.id} className="transition-colors hover:bg-hover/60">
+                        <td className="px-4 py-3 font-mono text-xs font-semibold text-ink">
+                          STL-{day}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs text-ink-3">
+                          {day}
+                        </td>
+                        <td className="px-4 py-3 font-mono text-xs font-medium text-ink">
+                          {e.invoice_number ?? "—"}
+                        </td>
+                        <td className="px-4 py-3 font-mono tabular-nums text-ink-2">
+                          {formatMoney(base, "PKR")}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-medium tabular-nums text-accent-ink">
+                          {formatMoney(fee, "PKR")}
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold tabular-nums text-tide">
+                          {formatMoney(net, "PKR")}
+                        </td>
+                        <td className="px-4 py-3">
+                          <StatusBadge status={e.status} />
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {entries.length === 0 && (
+                    <tr>
+                      <td colSpan={7}>
+                        <EmptyState
+                          icon={<Landmark className="h-5 w-5" aria-hidden="true" />}
+                          title="No reconciled entries yet"
+                          description="Batch rows appear as soon as payments accrue on the Wumi Rails ledger."
+                          actionHref="/billing"
+                          actionLabel="Open billing"
+                        />
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </SectionCard>
+        </>
+      ) : (
         <SectionCard
-          title="Settlement batches"
-          titleId="rails-batches-heading"
-          description="Daily settlement rollups grouped by accrual date and reconciled against the configured take rate."
+          title="Ledger entries"
+          titleId="rails-ledger-heading"
+          description="Read-only, append-only ledger of accrued rails fees across facility payments."
           noPadding
-          className="mb-8"
         >
           <div className="overflow-x-auto">
-            <div className="min-w-[680px]">
-              <div
-                aria-hidden="true"
-                className="grid grid-cols-12 gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-4"
-              >
-                <div className="col-span-2">Batch ID</div>
-                <div className="col-span-2">Date</div>
-                <div className="col-span-1 text-right">Txns</div>
-                <div className="col-span-2 text-right">Gross collections</div>
-                <div className="col-span-2 text-right">{ratePct}% Rails fee</div>
-                <div className="col-span-2 text-right">Net payout</div>
-                <div className="col-span-1 text-right">Reconciliation</div>
-              </div>
-              <ul className="divide-y divide-line text-sm">
-                {batches.map((batch) => {
-                  const meta = RECONCILIATION_META[batch.reconciliationStatus];
-                  return (
-                    <li
-                      key={batch.batchId}
-                      className="grid grid-cols-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-hover/60 print:break-inside-avoid"
-                    >
-                      <div className="col-span-2 font-mono text-xs font-semibold text-ink">
-                        {batch.batchId}
-                      </div>
-                      <div className="col-span-2 font-mono text-xs text-ink-3">
-                        {batch.date}
-                      </div>
-                      <div className="col-span-1 text-right font-mono text-xs tabular-nums text-ink-2">
-                        {batch.entryCount}
-                      </div>
-                      <div className="col-span-2 text-right font-mono text-xs tabular-nums text-ink-2">
-                        {formatMoney(batch.gross, "PKR")}
-                      </div>
-                      <div className="col-span-2 text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
-                        {formatMoney(batch.railsFee, "PKR")}
-                      </div>
-                      <div className="col-span-2 text-right font-mono text-xs font-semibold tabular-nums text-tide">
-                        {formatMoney(batch.netPayout, "PKR")}
-                      </div>
-                      <div className="col-span-1 flex justify-end">
-                        <span
-                          className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-[var(--lift-sm)] ${meta.badgeClass}`}
-                        >
-                          <span
-                            aria-hidden="true"
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
-                          />
-                          {meta.label}
-                        </span>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-3">
+                <tr>
+                  {["Accrued", "Invoice", "Base", "Take", "Status"].map((h) => (
+                    <th key={h} className="px-4 py-3 font-medium">
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {entries.map((e) => (
+                  <tr key={e.id} className="transition-colors hover:bg-hover/60">
+                    <td className="px-4 py-3 font-mono text-xs text-ink-3">
+                      {e.accrued_at.slice(0, 16).replace("T", " ")}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-xs font-medium text-ink">
+                      {e.invoice_number ?? "—"}
+                    </td>
+                    <td className="px-4 py-3 font-mono tabular-nums text-ink-2">
+                      {formatMoney(e.base_amount, "PKR")}
+                    </td>
+                    <td className="px-4 py-3 font-mono font-medium tabular-nums text-accent-ink">
+                      {formatMoney(e.fee_amount, "PKR")}
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={e.status} />
+                    </td>
+                  </tr>
+                ))}
+                {entries.length === 0 && (
+                  <tr>
+                    <td colSpan={5}>
+                      <EmptyState
+                        icon={<Landmark className="h-5 w-5" aria-hidden="true" />}
+                        title="No take accrued yet"
+                        description="Accrual entries appear the moment a payment is recorded."
+                        actionHref="/billing"
+                        actionLabel="Open billing"
+                      />
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
           </div>
         </SectionCard>
       )}
-
-      <SectionCard
-        title="Ledger entries"
-        titleId="rails-ledger-heading"
-        description="Read-only, append-only ledger of accrued rails fees across facility payments."
-        noPadding
-      >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
-              <tr>
-                {["Accrued", "Invoice", "Base", "Take", "Status"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {entries.map((e) => (
-                <tr key={e.id} className="transition-colors hover:bg-hover/60">
-                  <td className="px-4 py-3 font-mono text-xs text-ink-3">
-                    {e.accrued_at.slice(0, 16).replace("T", " ")}
-                  </td>
-                  <td className="px-4 py-3 font-mono text-xs font-medium text-ink">
-                    {e.invoice_number ?? "—"}
-                  </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-ink-2">
-                    {formatMoney(e.base_amount, "PKR")}
-                  </td>
-                  <td className="px-4 py-3 font-mono font-medium tabular-nums text-accent-ink">
-                    {formatMoney(e.fee_amount, "PKR")}
-                  </td>
-                  <td className="px-4 py-3">
-                    <StatusBadge status={e.status} />
-                  </td>
-                </tr>
-              ))}
-              {entries.length === 0 && (
-                <tr>
-                  <td colSpan={5}>
-                    <EmptyState
-                      icon={<Landmark className="h-5 w-5" aria-hidden="true" />}
-                      title="No take accrued yet"
-                      description="Accrual entries appear the moment a payment is recorded."
-                      actionHref="/billing"
-                      actionLabel="Open billing"
-                    />
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </SectionCard>
 
       <p className="hidden print:block mt-6 border-t border-line pt-3 font-mono text-[10px] text-ink-3">
         Generated from the immutable Wumi Rails ledger for {facilityName} on {statementDate}.

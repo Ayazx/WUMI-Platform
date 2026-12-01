@@ -28,9 +28,9 @@ export type LedgerEntryRow = {
 };
 
 type RailsSettlementControlsProps = {
-  facilityName: string;
-  rate: number;
-  batches: SettlementBatch[];
+  facilityName?: string;
+  rate?: number;
+  batches?: SettlementBatch[];
   entries: LedgerEntryRow[];
 };
 
@@ -51,60 +51,25 @@ function formatPkrNumber(value: number): string {
   return Number.isFinite(n) ? n.toFixed(2) : "0.00";
 }
 
-function buildSettlementCsv(
-  facilityName: string,
-  rate: number,
-  batches: SettlementBatch[],
-  entries: LedgerEntryRow[],
-  generatedDate: string,
-): string {
-  const totalGross = entries.reduce((sum, e) => sum + Number(e.base_amount), 0);
-  const totalFees = entries.reduce((sum, e) => sum + Number(e.fee_amount), 0);
-  const netPayout = totalGross - totalFees;
-  const ratePct = `${(rate * 100).toFixed(1)}%`;
-
+function buildSettlementCsv(entries: LedgerEntryRow[]): string {
   const lines: string[] = [
-    csvRow(["Summary", "Value"]),
-    csvRow(["Facility", facilityName]),
-    csvRow(["Take Rate", ratePct]),
-    csvRow(["Generated Date", generatedDate]),
-    csvRow(["Gross Collections (PKR)", formatPkrNumber(totalGross)]),
-    csvRow([`${ratePct} Wumi Rails Fee (PKR)`, formatPkrNumber(totalFees)]),
-    csvRow(["Net Clinic Payout (PKR)", formatPkrNumber(netPayout)]),
-    "",
     csvRow([
       "Batch ID",
       "Settlement Date",
-      "Entries",
+      "Accrued At",
+      "Invoice Number",
       "Gross PKR",
       "Rails Fee PKR",
       "Net Payout PKR",
-      "Reconciliation Status",
-    ]),
-    ...batches.map((b) =>
-      csvRow([
-        b.batchId,
-        b.date,
-        b.entryCount,
-        formatPkrNumber(b.gross),
-        formatPkrNumber(b.railsFee),
-        formatPkrNumber(b.netPayout),
-        b.reconciliationStatus,
-      ]),
-    ),
-    "",
-    csvRow([
-      "Accrued At",
-      "Invoice Number",
-      "Base PKR",
-      "Rails Take PKR",
-      "Net PKR",
       "Status",
     ]),
     ...entries.map((e) => {
+      const day = e.accrued_at.slice(0, 10);
       const base = Number(e.base_amount);
       const fee = Number(e.fee_amount);
       return csvRow([
+        `STL-${day}`,
+        day,
         e.accrued_at,
         e.invoice_number ?? "",
         formatPkrNumber(base),
@@ -119,9 +84,6 @@ function buildSettlementCsv(
 }
 
 export function RailsSettlementControls({
-  facilityName,
-  rate,
-  batches,
   entries,
 }: RailsSettlementControlsProps) {
   const hydrated = useHydrated();
@@ -136,7 +98,7 @@ export function RailsSettlementControls({
 
   function handleExportCsv() {
     const today = new Date().toISOString().slice(0, 10);
-    const csv = buildSettlementCsv(facilityName, rate, batches, entries, today);
+    const csv = buildSettlementCsv(entries);
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");

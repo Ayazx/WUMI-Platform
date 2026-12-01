@@ -151,7 +151,9 @@ export function CriticalAckBanner({
                       : "border-warn/45 bg-warn-surface text-warn"
                   }`}
                 >
-                  {item.flag.toUpperCase()}
+                  {crit
+                    ? `Critical · ${item.flag.toUpperCase()}`
+                    : `Abnormal · ${item.flag.toUpperCase()}`}
                 </span>
                 {item.reference && item.reference !== "—" && (
                   <>
@@ -264,7 +266,9 @@ export function CriticalAckBanner({
                     : "border-warn/45 bg-warn-surface text-warn"
                 }`}
               >
-                {item.flag.toUpperCase()}
+                {crit
+                  ? `Critical · ${item.flag.toUpperCase()}`
+                  : `Abnormal · ${item.flag.toUpperCase()}`}
               </span>
               {item.reference && item.reference !== "—" && (
                 <>

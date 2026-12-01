@@ -293,7 +293,7 @@ function RadialRatioGauge({
           role="img"
           aria-label={`${label}: ${pct}% complete (${completed} completed, ${pending} pending)`}
         >
-          <title>{`${label}: ${pct}% (${completed} of ${total})`}</title>
+          <desc>{`${label}: ${pct}% (${completed} of ${total})`}</desc>
           <circle
             cx="44"
             cy="44"
@@ -399,10 +399,10 @@ function DailyActivityChart({
           role="img"
           aria-label={`14-day patient flow and encounters chart: ${totalAppointments} appointments and ${totalEncounters} encounters`}
         >
-          <title>
+          <desc>
             14-Day Patient Flow &amp; Clinical Encounters ({totalAppointments}{" "}
             appointments, {totalEncounters} encounters)
-          </title>
+          </desc>
 
           {yTicks.map((tick) => (
             <g key={tick.value}>
@@ -447,11 +447,7 @@ function DailyActivityChart({
                   height={Math.max(apptHeight, point.appointments > 0 ? 2 : 0)}
                   rx="2"
                   className="fill-current text-tide"
-                >
-                  <title>
-                    {`${point.date}: ${point.appointments} appointment${point.appointments === 1 ? "" : "s"}`}
-                  </title>
-                </rect>
+                />
                 <rect
                   x={groupStartX + barWidth + 2}
                   y={encY}
@@ -459,11 +455,7 @@ function DailyActivityChart({
                   height={Math.max(encHeight, point.encounters > 0 ? 2 : 0)}
                   rx="2"
                   className="fill-current text-accent-ink"
-                >
-                  <title>
-                    {`${point.date}: ${point.encounters} encounter${point.encounters === 1 ? "" : "s"}`}
-                  </title>
-                </rect>
+                />
                 {showLabel && (
                   <text
                     x={slotX + slotWidth / 2}
@@ -665,9 +657,9 @@ export default async function DashboardPage() {
                     role="img"
                     aria-label={`Collected ${formatMoney(collected, "PKR")} of ${formatMoney(billed, "PKR")} billed (${collectionPct}%)`}
                   >
-                    <title>
+                    <desc>
                       {`Collected ${formatMoney(collected, "PKR")} · Outstanding ${formatMoney(outstanding, "PKR")}`}
-                    </title>
+                    </desc>
                     <rect
                       x="0"
                       y="0"

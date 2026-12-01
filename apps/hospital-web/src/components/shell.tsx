@@ -62,6 +62,8 @@ function parseNotifications(raw: unknown): NotificationItem[] {
       kind: typeof rec.kind === "string" ? rec.kind : null,
       resource_type:
         typeof rec.resource_type === "string" ? rec.resource_type : null,
+      resource_id:
+        typeof rec.resource_id === "string" ? rec.resource_id : null,
       created_at: typeof rec.created_at === "string" ? rec.created_at : null,
       read_at: typeof rec.read_at === "string" ? rec.read_at : null,
     });
@@ -73,7 +75,7 @@ async function readNotificationsSafe(): Promise<NotificationItem[]> {
   try {
     const supabase = await createServerSupabase();
     const { data, error } = await supabase.rpc("api_list_my_notifications", {
-      p_limit: 10,
+      p_limit: 20,
       p_offset: 0,
     });
     if (error) return [];
