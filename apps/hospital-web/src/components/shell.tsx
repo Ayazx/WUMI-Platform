@@ -1,9 +1,11 @@
 import { CommandPalette, type CommandRoute } from "@/components/command-palette";
+import { LiveClock } from "@/components/live-clock";
 import { Nav } from "@/components/nav";
 import {
   NotificationBell,
   type NotificationItem,
 } from "@/components/notification-bell";
+import { ShortcutsHelp } from "@/components/shortcuts-help";
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatRoleLabel } from "@/components/workspaces/workspace-ui";
@@ -158,7 +160,9 @@ export async function Shell({ children }: { children: React.ReactNode }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              <LiveClock />
               <CommandPalette routes={commandRoutes} />
+              <ShortcutsHelp />
               <NotificationBell notifications={notifications} />
             </div>
           </div>

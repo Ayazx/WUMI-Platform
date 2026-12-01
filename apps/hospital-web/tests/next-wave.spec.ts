@@ -115,21 +115,23 @@ test("global Cmd+K command palette filters routes, toggles theme, and notificati
     await expect(page).toHaveURL(/\/billing(?:\?|$)/, { timeout: 15_000 });
     await expect(dialog).not.toBeVisible();
 
-    // Re-open with Meta+k and toggle theme
+    // Re-open with Meta+k and switch theme
     const themeBefore = await page.evaluate(
       () => document.documentElement.dataset.theme ?? "dark",
     );
+    const expectedTheme = themeBefore === "light" ? "dark" : "light";
+    const expectedThemeName =
+      expectedTheme === "light" ? /Theme: Clinic Paper/i : /Theme: Lagoon Ink/i;
     await page.keyboard.press("Meta+k");
     await expect(dialog).toBeVisible();
     await dialog.getByLabel("Filter routes and actions").fill("theme");
     const themeAction = dialog.getByRole("button", {
-      name: /Switch theme/i,
+      name: expectedThemeName,
     });
     await expect(themeAction).toBeVisible();
     await themeAction.click();
     await expect(dialog).not.toBeVisible();
 
-    const expectedTheme = themeBefore === "light" ? "dark" : "light";
     await expect
       .poll(() =>
         page.evaluate(() => document.documentElement.dataset.theme ?? "dark"),

@@ -10,6 +10,7 @@ import {
   Users,
 } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
+import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -211,9 +212,12 @@ export default async function StaffPage({
               <>
                 {" "}
                 Share invite code{" "}
-                <code className="rounded-[var(--radius-sm)] border border-line bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">
-                  {sp.code}
-                </code>{" "}
+                <span className="inline-flex items-center gap-1.5 align-middle">
+                  <code className="rounded-[var(--radius-sm)] border border-line bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">
+                    {sp.code}
+                  </code>
+                  <CopyButton value={sp.code} label="Copy invite code" />
+                </span>{" "}
                 with the staff member.
               </>
             ) : null}
@@ -347,7 +351,12 @@ export default async function StaffPage({
                           className="transition-colors hover:bg-hover/60"
                         >
                           <td className="px-5 py-3 font-mono text-xs font-semibold text-ink">
-                            {code}
+                            <span className="inline-flex items-center gap-1.5">
+                              <span>{code}</span>
+                              {code !== "—" && (
+                                <CopyButton value={code} label="Copy invite code" />
+                              )}
+                            </span>
                           </td>
                           <td className="px-5 py-3 capitalize text-ink-2">
                             {(invite.role ?? "—").replace(/_/g, " ")}

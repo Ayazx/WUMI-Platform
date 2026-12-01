@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
+import { CopyButton } from "@/components/ui/copy-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { PrintButton } from "@/components/print-button";
 import { SoapQuickFill } from "@/components/soap-quick-fill";
@@ -251,8 +252,11 @@ export default async function PatientPage({
                 {patient.given_name} {patient.family_name}
               </h1>
               <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-ink-3">
-                <span className="font-mono font-medium text-ink-2">
+                <span className="inline-flex items-center gap-1.5 font-mono font-medium text-ink-2">
                   {patient.app_id}
+                  {patient.app_id && (
+                    <CopyButton value={patient.app_id} label="Copy patient App ID" />
+                  )}
                 </span>
                 <span aria-hidden="true" className="text-ink-4">
                   ·

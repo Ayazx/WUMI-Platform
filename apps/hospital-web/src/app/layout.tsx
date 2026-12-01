@@ -23,7 +23,7 @@ export const metadata: Metadata = {
   description: "Clinical workstation for Wumi Health facilities.",
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('wumi-theme');document.documentElement.dataset.theme=t==='light'?'light':'dark';}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('wumi-theme');document.documentElement.dataset.theme=(t==='light'||t==='sky'||t==='navy'||t==='dark')?t:'dark';}catch(e){document.documentElement.dataset.theme='dark';}})();`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (

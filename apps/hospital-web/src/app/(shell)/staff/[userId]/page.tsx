@@ -10,6 +10,7 @@ import {
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { PasswordInput } from "@/components/ui/password-input";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -472,20 +473,23 @@ export default async function StaffDetailPage({
             </div>
 
             <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 p-3.5">
-              <label className="block text-sm">
-                <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-2">
+              <div className="text-sm">
+                <label
+                  htmlFor="staff-stepup-password"
+                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-2"
+                >
                   <Lock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
                   <span>Confirm with your password (step-up)</span>
-                </span>
-                <input
+                </label>
+                <PasswordInput
+                  id="staff-stepup-password"
                   name="stepupPassword"
-                  type="password"
                   required
                   autoComplete="current-password"
                   placeholder="Enter your account password"
                   className={INPUT_CLASS}
                 />
-              </label>
+              </div>
               <p className="mt-1.5 text-xs text-ink-3">
                 Permission overrides are high-privilege security actions and require fresh password
                 verification.

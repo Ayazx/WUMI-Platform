@@ -1,6 +1,7 @@
 @import "tailwindcss";
 
-/* Wumi workstation design tokens — Lagoon Ink (dark default) + Clinic Paper (light).
+/* Wumi workstation design tokens — 4 official themes:
+ * Lagoon Ink (dark default), Clinic Paper (light), Sky Clinical (sky), Teal · Navy · Gold (navy).
  * Single source of colour across the entire workstation.
  * Rule: no hex or Tailwind palette literal outside this file (DESIGN-CONSTITUTION D-01/D-04).
  */
@@ -70,7 +71,7 @@
   --accent-text: #1a7b4d;
   --accent-surface: rgba(26, 123, 77, 0.10);
 
-  --tide: #0e8f8c;
+  --tide: #0a6f6d;
 
   --success: #1a7b4d;
   --success-surface: rgba(26, 123, 77, 0.11);
@@ -81,6 +82,78 @@
 
   --lift-sm: 0 1px 2px rgba(10, 10, 10, 0.06);
   --lift-md: 0 8px 24px -10px rgba(10, 10, 10, 0.12);
+}
+
+[data-theme="sky"] {
+  color-scheme: light;
+
+  --surface-base: #f2fafc;
+  --surface-band: #e1f6f7;
+  --surface-raised: #ffffff;
+  --surface-sunken: #e8f4f6;
+  --surface-hover: #d8eff2;
+
+  --border: rgba(18, 49, 58, 0.12);
+  --border-strong: rgba(18, 49, 58, 0.22);
+
+  --text-primary: #12313a;
+  --text-secondary: #244852;
+  --text-muted: #48656c;
+  --text-subtle: #516d73;
+
+  --accent: #126e84;
+  --accent-hover: #0f5a6e;
+  --accent-fg: #ffffff;
+  --accent-text: #0f5a6e;
+  --accent-surface: rgba(18, 110, 132, 0.10);
+
+  --tide: #0a6f6d;
+
+  --success: #166534;
+  --success-surface: #dcfce7;
+  --warn: #92600a;
+  --warn-surface: #fef3c7;
+  --danger: #b91c1c;
+  --danger-surface: #fee2e2;
+
+  --lift-sm: 0 1px 2px rgba(18, 49, 58, 0.08);
+  --lift-md: 0 8px 24px -10px rgba(18, 49, 58, 0.14);
+}
+
+[data-theme="navy"] {
+  color-scheme: dark;
+
+  --surface-base: #0a1822;
+  --surface-band: #0f2230;
+  --surface-raised: #122a3a;
+  --surface-sunken: #07121a;
+  --surface-hover: #183649;
+
+  --border: rgba(230, 239, 244, 0.11);
+  --border-strong: rgba(230, 239, 244, 0.22);
+
+  --text-primary: #e6eff4;
+  --text-secondary: #c4d6e0;
+  --text-muted: #8ea5b2;
+  --text-subtle: #839ba7;
+
+  --accent: #2dd4bf;
+  --accent-hover: #14b8a6;
+  --accent-fg: #042f2e;
+  --accent-text: #2dd4bf;
+  --accent-surface: rgba(45, 212, 191, 0.12);
+
+  --tide: #d9a93a;
+
+  --success: #4ade80;
+  --success-surface: rgba(74, 222, 128, 0.14);
+  --warn: #fbbf24;
+  --warn-surface: rgba(251, 191, 36, 0.14);
+  --danger: #f87171;
+  --danger-surface: rgba(248, 113, 113, 0.14);
+
+  --lift-sm: 0 0 0 1px rgba(230, 239, 244, 0.08), 0 1px 2px rgba(2, 8, 14, 0.5);
+  --lift-md: 0 0 0 1px rgba(230, 239, 244, 0.08), 0 8px 24px -10px rgba(2, 8, 14, 0.65);
 }
 
 @theme inline {
@@ -142,6 +215,23 @@ a.bg-accent,
   color: var(--accent-fg) !important;
 }
 
+/* Theme picker swatches — defined here so components stay free of raw colour literals. */
+.theme-swatch-dark {
+  background: linear-gradient(135deg, #09181b 55%, #c7ff2e 55%);
+}
+
+.theme-swatch-light {
+  background: linear-gradient(135deg, #f7f7f1 55%, #1a7b4d 55%);
+}
+
+.theme-swatch-sky {
+  background: linear-gradient(135deg, #f2fafc 55%, #126e84 55%);
+}
+
+.theme-swatch-navy {
+  background: linear-gradient(135deg, #0a1822 50%, #2dd4bf 50%, #2dd4bf 78%, #d9a93a 78%);
+}
+
 /* Keyboard users must always see where they are (WCAG 2.2 AA). */
 :focus-visible {
   outline: 2px solid var(--ring);
@@ -164,7 +254,9 @@ a.bg-accent,
 
 @media print {
   :root,
-  [data-theme="light"] {
+  [data-theme="light"],
+  [data-theme="sky"],
+  [data-theme="navy"] {
     --surface-base: #ffffff;
     --surface-band: #ffffff;
     --surface-raised: #ffffff;

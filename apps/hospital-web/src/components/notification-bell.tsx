@@ -87,15 +87,15 @@ export function NotificationBell({
         className="relative inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-line-strong bg-raised text-ink-2 shadow-[var(--lift-sm)] transition-colors duration-150 hover:bg-hover hover:text-ink"
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
-        {unreadCount > 0 && (
-          <span
-            aria-hidden="true"
-            className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold leading-none text-accent-fg"
-          >
-            {unreadCount > 9 ? "9+" : unreadCount}
-          </span>
-        )}
       </button>
+      {unreadCount > 0 && (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-accent px-1 font-mono text-[10px] font-bold leading-none text-accent-fg"
+        >
+          {unreadCount > 9 ? "9+" : unreadCount}
+        </span>
+      )}
 
       {open && (
         <div

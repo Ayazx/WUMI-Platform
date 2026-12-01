@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { MfaCodeInput } from "@/components/mfa-code-input";
 import { useHydrated } from "@/lib/use-hydrated";
 import { verifyTotp, type MfaState } from "./actions";
 
@@ -138,21 +139,9 @@ export default function MfaPage() {
             </p>
           </div>
 
-          <label className="mb-5 block">
-            <span className="mb-1.5 block text-xs font-medium text-ink-2">
-              6-digit authenticator code
-            </span>
-            <input
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              required
-              autoFocus
-              placeholder="000000"
-              className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-4 py-3.5 text-center font-mono text-2xl font-medium tracking-[0.45em] tabular-nums text-ink placeholder:text-ink-4 outline-none transition-colors duration-150 focus:border-accent-ink"
-            />
-          </label>
+          <div className="mb-5">
+            <MfaCodeInput id="mfa-code" name="code" />
+          </div>
 
           {state.error && (
             <p

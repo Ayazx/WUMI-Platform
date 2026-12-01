@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Contrast, Search, X } from "lucide-react";
+import { ArrowRight, Search, X } from "lucide-react";
+import { applyTheme, THEMES, type Theme } from "./theme-toggle";
 
 export type CommandRoute = {
   href: string;
@@ -24,28 +25,13 @@ type CommandEntry =
   | {
       id: string;
       kind: "theme";
+      theme: Theme;
+      swatchClass: string;
       label: string;
       subtitle: string;
       section: string;
       searchText: string;
     };
-
-const STORAGE_KEY = "wumi-theme";
-const THEME_EVENT = "wumi-theme-change";
-
-function toggleThemePreference() {
-  if (typeof document === "undefined") return;
-  const current =
-    document.documentElement.dataset.theme === "light" ? "light" : "dark";
-  const next = current === "light" ? "dark" : "light";
-  document.documentElement.dataset.theme = next;
-  try {
-    localStorage.setItem(STORAGE_KEY, next);
-  } catch {
-    // Ignore storage failures in restricted browsing contexts.
-  }
-  window.dispatchEvent(new Event(THEME_EVENT));
-}
 
 export function CommandPalette({
   routes,
@@ -76,14 +62,18 @@ export function CommandPalette({
       });
     }
 
-    routeEntries.push({
-      id: "action:toggle-theme",
-      kind: "theme",
-      label: "Switch theme: Lagoon Ink / Clinic Paper",
-      subtitle: "Toggle dark and light workstation palette",
-      section: "Quick actions",
-      searchText: "switch theme lagoon ink clinic paper dark light appearance mode",
-    });
+    for (const option of THEMES) {
+      routeEntries.push({
+        id: `action:theme:${option.id}`,
+        kind: "theme",
+        theme: option.id,
+        swatchClass: option.swatchClass,
+        label: `Theme: ${option.label}`,
+        subtitle: `${option.subtitle} workstation palette`,
+        section: "Appearance",
+        searchText: `theme ${option.label} ${option.subtitle} ${option.keywords} appearance palette mode`.toLowerCase(),
+      });
+    }
 
     return routeEntries;
   }, [routes]);
@@ -106,7 +96,7 @@ export function CommandPalette({
         closePalette();
         router.push(entry.href);
       } else {
-        toggleThemePreference();
+        applyTheme(entry.theme);
         closePalette();
       }
     },
@@ -249,9 +239,9 @@ export function CommandPalette({
                         >
                           <div className="flex min-w-0 items-center gap-2.5">
                             {entry.kind === "theme" ? (
-                              <Contrast
-                                className="h-4 w-4 shrink-0 text-tide"
+                              <span
                                 aria-hidden="true"
+                                className={`h-4 w-4 shrink-0 rounded-full border border-line-strong ${entry.swatchClass}`}
                               />
                             ) : (
                               <ArrowRight

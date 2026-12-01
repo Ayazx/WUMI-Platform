@@ -241,7 +241,7 @@ export default async function SchedulePage({
           title={`Open slots · ${slots.length}`}
           description={
             patient
-              ? `Click any available slot on ${date} to book ${patient.given_name} ${patient.family_name}.`
+              ? `Click any available slot on ${date} to book this patient.`
               : `Showing available windows on ${date}. Look up a patient above to enable booking.`
           }
         >

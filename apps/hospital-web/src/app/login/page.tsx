@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
+import { DemoLoginHelper } from "@/components/demo-login-helper";
+import { PasswordInput } from "@/components/ui/password-input";
 import { useHydrated } from "@/lib/use-hydrated";
 import { signIn, type SignInState } from "./actions";
 
@@ -139,11 +141,15 @@ export default function LoginPage() {
             </p>
           </div>
 
-          <label className="mb-4 block">
-            <span className="mb-1.5 block text-xs font-medium text-ink-2">
+          <div className="mb-4">
+            <label
+              htmlFor="login-email"
+              className="mb-1.5 block text-xs font-medium text-ink-2"
+            >
               Staff email
-            </span>
+            </label>
             <input
+              id="login-email"
               name="email"
               type="email"
               required
@@ -151,20 +157,23 @@ export default function LoginPage() {
               className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors duration-150 focus:border-accent-ink"
               placeholder="doctor@wumihealth.dev"
             />
-          </label>
+          </div>
 
-          <label className="mb-6 block">
-            <span className="mb-1.5 block text-xs font-medium text-ink-2">
+          <div className="mb-6">
+            <label
+              htmlFor="login-password"
+              className="mb-1.5 block text-xs font-medium text-ink-2"
+            >
               Password
-            </span>
-            <input
+            </label>
+            <PasswordInput
+              id="login-password"
               name="password"
-              type="password"
               required
               autoComplete="current-password"
               className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2.5 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors duration-150 focus:border-accent-ink"
             />
-          </label>
+          </div>
 
           {state.error && (
             <p
@@ -182,6 +191,8 @@ export default function LoginPage() {
           >
             {pending ? "Signing in…" : "Sign in"}
           </button>
+
+          <DemoLoginHelper />
 
           <p className="mt-6 border-t border-line pt-4 text-xs text-ink-4">
             Two-factor verification is required for all clinical and operational

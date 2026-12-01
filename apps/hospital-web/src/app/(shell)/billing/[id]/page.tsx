@@ -15,6 +15,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { formatMoney } from "@/lib/money.mjs";
 import { Banner } from "@/components/ui/banner";
+import { CopyButton } from "@/components/ui/copy-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatGrid, type StatItem } from "@/components/ui/stat-card";
@@ -128,9 +129,12 @@ export default async function InvoicePage({
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
-            <p className="mb-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-ink">
-              {invoice.number}
-            </p>
+            <div className="mb-1.5 flex items-center gap-2">
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-accent-ink">
+                {invoice.number}
+              </p>
+              <CopyButton value={invoice.number} label="Copy invoice number" />
+            </div>
             <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
               <span className="font-mono tabular-nums">
                 {formatMoney(invoice.total, invoice.currency)}

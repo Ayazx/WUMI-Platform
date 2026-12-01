@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Pill } from "lucide-react";
+import { PasswordInput } from "@/components/ui/password-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 const DISPENSE_UNITS = [
@@ -63,13 +64,12 @@ export function DispenseForm({
           </option>
         ))}
       </select>
-      <input
+      <PasswordInput
         name="stepupPassword"
-        type="password"
         required
         placeholder="password"
         aria-label="Password to dispense"
-        className="w-28 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2 py-1.5 text-xs text-ink placeholder:text-ink-4"
+        className="w-32 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2 py-1.5 text-xs text-ink placeholder:text-ink-4"
       />
       <input
         name="overrideNote"

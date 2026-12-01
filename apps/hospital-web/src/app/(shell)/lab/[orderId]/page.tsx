@@ -11,6 +11,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
+import { PasswordInput } from "@/components/ui/password-input";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -424,9 +425,8 @@ export default async function LabResultPage({
             <input type="hidden" name="reportId" value={reportId} />
             <div className="flex flex-wrap items-center gap-3">
               <div className="relative flex-1 min-w-[220px]">
-                <input
+                <PasswordInput
                   name="stepupPassword"
-                  type="password"
                   required
                   placeholder="your password"
                   aria-label="Password to sign the report"
