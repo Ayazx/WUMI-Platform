@@ -108,6 +108,38 @@ export async function lookupReceptionPatient(
     code = error.message;
   }
 
+  // Also support WMH- App ID lookups when card_token lookup returned no rows.
+  if (!code && rows.length === 0 && /^WMH-[A-Z0-9]+$/i.test(q)) {
+    const byAppId = await supabase.rpc("api_find_patient_for_merge", {
+      p_app_id: q.toUpperCase(),
+    });
+    if (!byAppId.error && byAppId.data && typeof byAppId.data === "object") {
+      const p = byAppId.data as {
+        id?: string;
+        app_id?: string | null;
+        given_name?: string | null;
+        family_name?: string | null;
+        gender?: string | null;
+        birth_date?: string | null;
+        claimed?: boolean;
+      };
+      if (p.id) {
+        rows = [
+          {
+            patient_id: p.id,
+            app_id: p.app_id ?? null,
+            given_name: p.given_name ?? null,
+            family_name: p.family_name ?? null,
+            gender: p.gender ?? null,
+            birth_year: p.birth_date ? Number(p.birth_date.slice(0, 4)) : null,
+            cnic_masked: null,
+            claim_state: p.claimed ? "claimed" : "unclaimed",
+          },
+        ];
+      }
+    }
+  }
+
   const organizationId = (await selectedFacility(supabase))?.organization_id ?? null;
   const verifications: Record<string, VerificationStatus> = {};
   if (organizationId && rows.length > 0) {

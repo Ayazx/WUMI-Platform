@@ -409,18 +409,18 @@ export default async function RailsPage({
                 aria-label="Closed period statements"
                 className="overflow-x-auto"
               >
-                <div className="min-w-[680px]">
+                <div className="min-w-[820px]">
                   <div
                     aria-hidden="true"
-                    className="grid grid-cols-12 gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-3"
+                    className="grid grid-cols-12 items-center gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-3"
                   >
-                    <div className="col-span-2">Period</div>
-                    <div className="col-span-2">Cadence</div>
-                    <div className="col-span-1 text-right">Txns</div>
-                    <div className="col-span-2 text-right">Gross</div>
-                    <div className="col-span-2 text-right">Platform fee</div>
-                    <div className="col-span-2 text-right">Net payable</div>
-                    <div className="col-span-1 text-right">Status</div>
+                    <div className="col-span-2 whitespace-nowrap">Period</div>
+                    <div className="col-span-1 whitespace-nowrap">Cadence</div>
+                    <div className="col-span-1 whitespace-nowrap text-right">Txns</div>
+                    <div className="col-span-2 whitespace-nowrap text-right">Gross</div>
+                    <div className="col-span-2 whitespace-nowrap text-right">Platform fee</div>
+                    <div className="col-span-2 whitespace-nowrap pr-6 text-right">Net payable</div>
+                    <div className="col-span-2 whitespace-nowrap pl-4 text-right">Status</div>
                   </div>
                   <ul className="divide-y divide-line text-sm">
                     {persistedBatches.map((batch) => {
@@ -436,27 +436,27 @@ export default async function RailsPage({
                           key={batch.id}
                           className="grid grid-cols-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-hover/60 print:break-inside-avoid"
                         >
-                          <div className="col-span-2 font-mono text-xs font-semibold text-ink">
+                          <div className="col-span-2 whitespace-nowrap font-mono text-xs font-semibold text-ink">
                             {batch.period_start === batch.period_end
                               ? batch.period_start
                               : `${batch.period_start} – ${batch.period_end}`}
                           </div>
-                          <div className="col-span-2 font-mono text-xs uppercase text-ink-3">
+                          <div className="col-span-1 whitespace-nowrap font-mono text-xs uppercase text-ink-3">
                             {batch.period_kind}
                           </div>
-                          <div className="col-span-1 text-right font-mono text-xs tabular-nums text-ink-2">
+                          <div className="col-span-1 whitespace-nowrap text-right font-mono text-xs tabular-nums text-ink-2">
                             {batch.payment_count}
                           </div>
-                          <div className="col-span-2 text-right font-mono text-xs tabular-nums text-ink-2">
+                          <div className="col-span-2 whitespace-nowrap text-right font-mono text-xs tabular-nums text-ink-2">
                             {formatMoney(batch.gross_collected, "PKR")}
                           </div>
-                          <div className="col-span-2 text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
+                          <div className="col-span-2 whitespace-nowrap text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
                             {formatMoney(batch.platform_fee, "PKR")}
                           </div>
-                          <div className="col-span-2 text-right font-mono text-xs font-semibold tabular-nums text-tide">
+                          <div className="col-span-2 whitespace-nowrap pr-6 text-right font-mono text-xs font-semibold tabular-nums text-tide">
                             {formatMoney(batch.net_payable, "PKR")}
                           </div>
-                          <div className="col-span-1 flex justify-end">
+                          <div className="col-span-2 flex justify-end pl-4">
                             <span
                               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-[var(--lift-sm)] ${meta.badgeClass}`}
                             >
@@ -489,18 +489,18 @@ export default async function RailsPage({
                 aria-label="Daily settlement rollups"
                 className="overflow-x-auto"
               >
-                <div className="min-w-[680px]">
+                <div className="min-w-[820px]">
                   <div
                     aria-hidden="true"
-                    className="grid grid-cols-12 gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-3"
+                    className="grid grid-cols-12 items-center gap-3 border-b border-line bg-sunken/60 px-4 py-3 text-xs font-medium uppercase tracking-wide text-ink-3"
                   >
-                    <div className="col-span-2">Batch ID</div>
-                    <div className="col-span-2">Date</div>
-                    <div className="col-span-1 text-right">Txns</div>
-                    <div className="col-span-2 text-right">Gross collections</div>
-                    <div className="col-span-2 text-right">{ratePct}% Rails fee</div>
-                    <div className="col-span-2 text-right">Net payout</div>
-                    <div className="col-span-1 text-right">Reconciliation</div>
+                    <div className="col-span-2 whitespace-nowrap">Batch ID</div>
+                    <div className="col-span-1 whitespace-nowrap">Date</div>
+                    <div className="col-span-1 whitespace-nowrap text-right">Txns</div>
+                    <div className="col-span-2 whitespace-nowrap text-right">Gross collections</div>
+                    <div className="col-span-2 whitespace-nowrap text-right">{ratePct}% Rails fee</div>
+                    <div className="col-span-2 whitespace-nowrap pr-6 text-right">Net payout</div>
+                    <div className="col-span-2 whitespace-nowrap pl-4 text-right">Reconciliation</div>
                   </div>
                   <ul className="divide-y divide-line text-sm">
                     {batches.map((batch) => {
@@ -510,25 +510,25 @@ export default async function RailsPage({
                           key={batch.batchId}
                           className="grid grid-cols-12 items-center gap-3 px-4 py-3 transition-colors hover:bg-hover/60 print:break-inside-avoid"
                         >
-                          <div className="col-span-2 font-mono text-xs font-semibold text-ink">
+                          <div className="col-span-2 whitespace-nowrap font-mono text-xs font-semibold text-ink">
                             {batch.batchId}
                           </div>
-                          <div className="col-span-2 font-mono text-xs text-ink-3">
+                          <div className="col-span-1 whitespace-nowrap font-mono text-xs text-ink-3">
                             {batch.date}
                           </div>
-                          <div className="col-span-1 text-right font-mono text-xs tabular-nums text-ink-2">
+                          <div className="col-span-1 whitespace-nowrap text-right font-mono text-xs tabular-nums text-ink-2">
                             {batch.entryCount}
                           </div>
-                          <div className="col-span-2 text-right font-mono text-xs tabular-nums text-ink-2">
+                          <div className="col-span-2 whitespace-nowrap text-right font-mono text-xs tabular-nums text-ink-2">
                             {formatMoney(batch.gross, "PKR")}
                           </div>
-                          <div className="col-span-2 text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
+                          <div className="col-span-2 whitespace-nowrap text-right font-mono text-xs font-medium tabular-nums text-accent-ink">
                             {formatMoney(batch.railsFee, "PKR")}
                           </div>
-                          <div className="col-span-2 text-right font-mono text-xs font-semibold tabular-nums text-tide">
+                          <div className="col-span-2 whitespace-nowrap pr-6 text-right font-mono text-xs font-semibold tabular-nums text-tide">
                             {formatMoney(batch.netPayout, "PKR")}
                           </div>
-                          <div className="col-span-1 flex justify-end">
+                          <div className="col-span-2 flex justify-end pl-4">
                             <span
                               className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] shadow-[var(--lift-sm)] ${meta.badgeClass}`}
                             >

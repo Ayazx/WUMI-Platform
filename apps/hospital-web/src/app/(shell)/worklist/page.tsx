@@ -7,6 +7,7 @@ import {
   FileText,
   FlaskConical,
   Search,
+  Stethoscope,
   Users,
 } from "lucide-react";
 import { MotionEnter } from "@/components/motion/motion-enter";
@@ -14,6 +15,7 @@ import {
   ProviderBadgeModal,
   type ProviderBadgeInfo,
 } from "@/components/provider-badge-modal";
+import { QrCardScanner } from "@/components/qr-card-scanner";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -24,7 +26,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { cancelOrder } from "./actions";
+import { cancelOrder, updateReferralStatus } from "./actions";
 
 export const instant = false;
 
@@ -65,6 +67,27 @@ type DraftEncounterRow = {
   status: string | null;
 };
 
+type FacilityReferralRow = {
+  id: string;
+  patient_id: string;
+  encounter_id: string | null;
+  app_id: string | null;
+  full_name: string | null;
+  from_facility_id: string;
+  from_facility_name: string | null;
+  to_facility_id: string | null;
+  to_facility_name: string | null;
+  referring_clinician_name: string | null;
+  target_specialty: string;
+  priority: string;
+  status: string;
+  reason_text: string;
+  clinical_notes: string | null;
+  response_note: string | null;
+  created_at: string;
+  direction: string;
+};
+
 type WorklistPayload = {
   acting_facility_name?: string | null;
   today_patients?: TodayPatientRow[];
@@ -98,19 +121,20 @@ const formatTimestamp = (iso: string | null | undefined) => {
 
 function PriorityBadge({ priority }: { priority: string | null | undefined }) {
   const normalized = (priority ?? "routine").toLowerCase();
-  const isUrgent = normalized === "stat" || normalized === "urgent";
+  const isStat = normalized === "stat";
+  const isUrgent = normalized === "urgent";
   const isAsap = normalized === "asap";
-  const style = isUrgent
-    ? "border-danger/35 bg-danger-surface text-danger"
-    : isAsap
-      ? "border-warn/35 bg-warn-surface text-warn"
+  const style = isStat
+    ? "border-danger/40 bg-danger-surface text-danger"
+    : isUrgent || isAsap
+      ? "border-warn/40 bg-warn-surface text-warn"
       : "border-line-strong bg-surface text-ink-3";
 
   return (
     <span
       className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${style}`}
     >
-      {isUrgent ? (
+      {isStat || isUrgent ? (
         <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
       ) : (
         <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
@@ -144,18 +168,43 @@ export default async function WorklistPage({
 }) {
   const [sp, supabase] = await Promise.all([searchParams, createServerSupabase()]);
   const facility = await selectedFacility(supabase);
-  const [{ data, error }, badgeRes] = await Promise.all([
+  const [{ data, error }, badgeRes, referralsRes] = await Promise.all([
     facility
       ? supabase.rpc("api_get_clinician_worklist", {
           p_organization_id: facility.organization_id,
         })
       : Promise.resolve({ data: null, error: { message: "not_authorized" } }),
     supabase.rpc("api_get_my_provider_badge"),
+    facility
+      ? supabase
+          .rpc("api_list_facility_referrals", {
+            p_facility_id: facility.organization_id,
+            p_direction: "all",
+            p_status: null,
+          })
+          .then(
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
+          )
+      : Promise.resolve({ data: null }),
   ]);
 
   const providerBadge = !badgeRes.error
     ? parseProviderBadge(badgeRes.data)
     : null;
+
+  const referrals = (
+    Array.isArray(referralsRes.data) ? referralsRes.data : []
+  ).filter(
+    (item): item is FacilityReferralRow =>
+      Boolean(item) &&
+      typeof item === "object" &&
+      typeof (item as FacilityReferralRow).id === "string",
+  );
+  const activeReferralCount = referrals.filter(
+    (r) => r.status === "pending" || r.status === "accepted",
+  ).length;
+  const activeFacilityId = facility?.organization_id ?? null;
 
   const payload = (data ?? {}) as WorklistPayload;
   const draftEncounters = Array.isArray(payload.draft_encounters)
@@ -168,7 +217,10 @@ export default async function WorklistPage({
   const orderCount = payload.counts?.open_orders ?? openOrders.length;
   const patientCount = payload.counts?.today_patients ?? todayPatients.length;
   const hasAnyRows =
-    draftEncounters.length > 0 || openOrders.length > 0 || todayPatients.length > 0;
+    draftEncounters.length > 0 ||
+    openOrders.length > 0 ||
+    referrals.length > 0 ||
+    todayPatients.length > 0;
 
   return (
     <div>
@@ -183,6 +235,7 @@ export default async function WorklistPage({
           }
           actions={
             <>
+              <QrCardScanner />
               {providerBadge && <ProviderBadgeModal badge={providerBadge} />}
               <Link
                 href="/reception"
@@ -204,6 +257,18 @@ export default async function WorklistPage({
       </MotionEnter>
 
       {sp.ok === "cancelled" && <Banner tone="success">Order cancelled.</Banner>}
+      {sp.ok === "referral_accepted" && (
+        <Banner tone="success">Specialist referral accepted.</Banner>
+      )}
+      {sp.ok === "referral_completed" && (
+        <Banner tone="success">Specialist referral marked completed.</Banner>
+      )}
+      {sp.ok === "referral_declined" && (
+        <Banner tone="success">Specialist referral declined.</Banner>
+      )}
+      {sp.ok === "referral_cancelled" && (
+        <Banner tone="success">Specialist referral cancelled.</Banner>
+      )}
       {sp.err && <Banner tone="danger">{refusal(sp.err)}</Banner>}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
@@ -221,6 +286,12 @@ export default async function WorklistPage({
               value: orderCount,
               detail: "Active lab & diagnostic requests",
               tone: orderCount > 0 ? "accent" : "default",
+            },
+            {
+              label: "Specialist referrals",
+              value: activeReferralCount,
+              detail: "Active incoming & outgoing",
+              tone: activeReferralCount > 0 ? "accent" : "default",
             },
             {
               label: "Patients seen today",
@@ -386,6 +457,148 @@ export default async function WorklistPage({
                         </td>
                       </tr>
                     ))}
+                  </tbody>
+                </table>
+              </div>
+            </SectionCard>
+          )}
+
+          {referrals.length > 0 && (
+            <SectionCard
+              title={`Specialist Referrals · ${referrals.length}`}
+              titleId="worklist-referrals-heading"
+              description="Cross-facility and open specialty referrals requiring triage, acceptance, or completion."
+              action={
+                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-accent-ink">
+                  <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
+                  {activeReferralCount} active
+                </span>
+              }
+              noPadding
+            >
+              <div
+                tabIndex={0}
+                aria-label="Specialist referrals queue"
+                className="overflow-x-auto"
+              >
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr>
+                      {["Patient", "Specialty & indication", "Priority", "Status", "Created", "Actions"].map(
+                        (h) => (
+                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                            {h}
+                          </th>
+                        ),
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-line">
+                    {referrals.map((ref) => {
+                      const isTerminal =
+                        ref.status === "completed" ||
+                        ref.status === "declined" ||
+                        ref.status === "cancelled";
+                      const canRespond =
+                        Boolean(activeFacilityId) &&
+                        !isTerminal &&
+                        (ref.to_facility_id === activeFacilityId ||
+                          (ref.to_facility_id === null &&
+                            ref.from_facility_id === activeFacilityId));
+                      const canCancel =
+                        Boolean(activeFacilityId) &&
+                        !isTerminal &&
+                        ref.from_facility_id === activeFacilityId;
+
+                      return (
+                        <tr key={ref.id} className="align-top transition-colors hover:bg-hover/50">
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <Link
+                              href={`/patients/${ref.patient_id}`}
+                              className="font-medium text-ink underline-offset-2 hover:text-accent-ink hover:underline"
+                            >
+                              {ref.full_name ?? "Unnamed patient"}
+                            </Link>
+                            {ref.app_id && (
+                              <p className="font-mono text-[11px] text-ink-4">{ref.app_id}</p>
+                            )}
+                          </td>
+                          <td className="min-w-[220px] px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-semibold text-ink">
+                                {ref.target_specialty}
+                              </span>
+                              <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[10px] uppercase text-ink-3">
+                                {ref.direction}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs leading-relaxed text-ink-2">
+                              {ref.reason_text}
+                            </p>
+                            {ref.clinical_notes && (
+                              <p className="mt-0.5 text-[11px] text-ink-3">
+                                Notes: {ref.clinical_notes}
+                              </p>
+                            )}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <PriorityBadge priority={ref.priority} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <StatusBadge status={ref.status} />
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                            {formatTimestamp(ref.created_at)}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {canRespond && ref.status === "pending" && (
+                                <form action={updateReferralStatus}>
+                                  <input type="hidden" name="referralId" value={ref.id} />
+                                  <input type="hidden" name="status" value="accepted" />
+                                  <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
+                                    Accept
+                                  </SubmitButton>
+                                </form>
+                              )}
+                              {canRespond && (
+                                <form action={updateReferralStatus}>
+                                  <input type="hidden" name="referralId" value={ref.id} />
+                                  <input type="hidden" name="status" value="completed" />
+                                  <SubmitButton className="rounded-[var(--radius-sm)] border border-success/40 bg-success-surface px-2.5 py-1 text-xs font-medium text-success hover:bg-success/15">
+                                    Complete
+                                  </SubmitButton>
+                                </form>
+                              )}
+                              {canRespond && (
+                                <form action={updateReferralStatus}>
+                                  <input type="hidden" name="referralId" value={ref.id} />
+                                  <input type="hidden" name="status" value="declined" />
+                                  <SubmitButton className="rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-2.5 py-1 text-xs font-medium text-warn hover:bg-warn/15">
+                                    Decline
+                                  </SubmitButton>
+                                </form>
+                              )}
+                              {canCancel && (
+                                <form action={updateReferralStatus}>
+                                  <input type="hidden" name="referralId" value={ref.id} />
+                                  <input type="hidden" name="status" value="cancelled" />
+                                  <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/15">
+                                    Cancel
+                                  </SubmitButton>
+                                </form>
+                              )}
+                              <Link
+                                href={`/patients/${ref.patient_id}`}
+                                className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
+                              >
+                                Chart →
+                              </Link>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

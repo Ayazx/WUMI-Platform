@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import {
   CalendarPlus,
   Check,
@@ -15,6 +15,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { QrCardScanner } from "@/components/qr-card-scanner";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
@@ -50,6 +51,18 @@ export function ReceptionLookup({
 }) {
   const [state, formAction] = useActionState(lookupReceptionPatient, initialState);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  function handleScannedToken(token: string) {
+    if (inputRef.current) {
+      inputRef.current.value = token;
+    }
+    const fd = new FormData();
+    fd.set("q", token);
+    startTransition(() => {
+      formAction(fd);
+    });
+  }
 
   async function copyAppId(appId: string) {
     try {
@@ -69,7 +82,7 @@ export function ReceptionLookup({
         title="Search registry"
         description="Enter a 13-digit CNIC (with or without dashes) or scan a patient QR health card."
       >
-        <form action={formAction} className="flex max-w-2xl flex-wrap items-end gap-3">
+        <form action={formAction} className="flex max-w-3xl flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-60">
             <label
               htmlFor="q"
@@ -78,6 +91,7 @@ export function ReceptionLookup({
               CNIC or card
             </label>
             <input
+              ref={inputRef}
               id="q"
               name="q"
               autoFocus
@@ -91,6 +105,7 @@ export function ReceptionLookup({
             <Search className="h-4 w-4" aria-hidden="true" />
             <span>Search</span>
           </SubmitButton>
+          <QrCardScanner onTokenDetected={handleScannedToken} />
         </form>
       </SectionCard>
 

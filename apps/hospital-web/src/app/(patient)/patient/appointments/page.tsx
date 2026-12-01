@@ -9,6 +9,11 @@ import {
   formatTimestamp,
   readCachedPatientContext,
 } from "@/components/patient/patient-data";
+import {
+  PatientReferralsCard,
+  parsePatientReferrals,
+  type PatientReferralRow,
+} from "@/components/patient/patient-referrals-card";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -53,10 +58,11 @@ export default async function PatientAppointmentsPage({
   let labels: Record<string, AppointmentLabel> = {};
   let subjects: BookingSubject[] = [];
   let providers: BookableProvider[] = [];
+  let referrals: PatientReferralRow[] = [];
   let loadError: string | null = null;
 
   if (patient) {
-    const [apptsRes, subjectsRes, providersRes] = await Promise.all([
+    const [apptsRes, subjectsRes, providersRes, referralsRes] = await Promise.all([
       supabase
         .from("appointments")
         .select("id, status, start_time, end_time, description, created_at")
@@ -71,7 +77,13 @@ export default async function PatientAppointmentsPage({
         p_organization_id: null,
         p_specialty_code: null,
       }),
+      supabase.rpc("api_list_my_referrals").then(
+        (res) => (res.error ? { data: null } : res),
+        () => ({ data: null }),
+      ),
     ]);
+
+    referrals = parsePatientReferrals(referralsRes.data);
 
     if (apptsRes.error) loadError = apptsRes.error.message;
     appointments = (apptsRes.data ?? []) as AppointmentRow[];
@@ -267,6 +279,13 @@ export default async function PatientAppointmentsPage({
                   </ul>
                 )}
               </SectionCard>
+            </MotionEnter>
+            {/* Specialist Referrals */}
+            <MotionEnter delayMs={100}>
+              <PatientReferralsCard
+                referrals={referrals}
+                titleId="appointments-referrals-heading"
+              />
             </MotionEnter>
           </div>
 

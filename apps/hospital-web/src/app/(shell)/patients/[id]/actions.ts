@@ -366,3 +366,56 @@ export async function triggerBreakGlass(
   revalidatePath(`/patients/${patientId}`);
   return { ok: true };
 }
+
+export type ClinicalReferralResult = { ok: boolean; error?: string };
+
+const REFERRAL_PRIORITIES = new Set(["routine", "urgent", "stat"]);
+
+/** Creates a cross-facility or open-specialty clinical referral for this patient. */
+export async function createClinicalReferral(
+  formData: FormData,
+): Promise<ClinicalReferralResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const patientId = String(formData.get("patientId") ?? "").trim();
+  const targetSpecialty = String(formData.get("targetSpecialty") ?? "").trim();
+  const reasonText = String(formData.get("reasonText") ?? "").trim();
+  const rawPriority = String(formData.get("priority") ?? "routine").trim().toLowerCase();
+  const priority = REFERRAL_PRIORITIES.has(rawPriority) ? rawPriority : "routine";
+  const toFacilityId = String(formData.get("toFacilityId") ?? "").trim() || null;
+  const encounterId = String(formData.get("encounterId") ?? "").trim() || null;
+  const clinicalNotes = String(formData.get("clinicalNotes") ?? "").trim() || null;
+
+  if (!patientId || !targetSpecialty || reasonText.length < 10) {
+    return {
+      ok: false,
+      error:
+        "Select a target specialty and enter at least 10 characters of clinical indication.",
+    };
+  }
+
+  const { error } = await supabase.rpc("api_create_clinical_referral", {
+    p_patient_id: patientId,
+    p_from_facility_id: facility.organization_id,
+    p_target_specialty: targetSpecialty,
+    p_reason_text: reasonText,
+    p_priority: priority,
+    p_to_facility_id: toFacilityId,
+    p_encounter_id: encounterId,
+    p_clinical_notes: clinicalNotes,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  revalidatePath("/worklist");
+  revalidatePath("/patient/records");
+  revalidatePath("/patient/appointments");
+  return { ok: true };
+}

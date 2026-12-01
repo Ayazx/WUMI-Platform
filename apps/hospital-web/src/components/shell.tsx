@@ -110,7 +110,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
   ];
 
   return (
-    <div className="min-h-screen bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div className="min-h-screen w-full min-w-0 bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
       <Nav />
       <main className="min-w-0 min-h-screen bg-surface text-ink">
         <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 sm:px-8 print:hidden">

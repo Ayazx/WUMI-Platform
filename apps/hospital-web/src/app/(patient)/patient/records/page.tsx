@@ -2,6 +2,11 @@ import { Download, FileHeart } from "lucide-react";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import { readCachedPatientContext } from "@/components/patient/patient-data";
 import {
+  PatientReferralsCard,
+  parsePatientReferrals,
+  type PatientReferralRow,
+} from "@/components/patient/patient-referrals-card";
+import {
   PatientTimeline,
   type TimelineCategory,
   type TimelineEvent,
@@ -82,20 +87,26 @@ export default async function PatientRecordsPage() {
   const supabase = await createServerSupabase();
 
   let events: TimelineEvent[] = [];
+  let referrals: PatientReferralRow[] = [];
   let loadError: string | null = null;
   let totalCount = 0;
 
   if (patient) {
-    const longitudinalRes = await supabase.rpc(
-      "api_get_patient_longitudinal_timeline",
-      {
+    const [longitudinalRes, referralsRes] = await Promise.all([
+      supabase.rpc("api_get_patient_longitudinal_timeline", {
         p_patient_id: patient.id,
         p_organization_id: null,
         p_categories: null,
         p_limit: 100,
         p_offset: 0,
-      },
-    );
+      }),
+      supabase.rpc("api_list_my_referrals").then(
+        (res) => (res.error ? { data: null } : res),
+        () => ({ data: null }),
+      ),
+    ]);
+
+    referrals = parsePatientReferrals(referralsRes.data);
 
     if (!longitudinalRes.error && longitudinalRes.data) {
       const payload = longitudinalRes.data as {
@@ -178,15 +189,23 @@ export default async function PatientRecordsPage() {
           />
         </SectionCard>
       ) : (
-        <MotionEnter>
-          <SectionCard
-            title="Chronological record"
-            titleId="timeline-heading"
-            description={`Showing ${events.length} of ${totalCount} recorded items. Filter by clinical category below.`}
-          >
-            <PatientTimeline events={events} />
-          </SectionCard>
-        </MotionEnter>
+        <div className="space-y-6">
+          <MotionEnter>
+            <PatientReferralsCard
+              referrals={referrals}
+              titleId="records-referrals-heading"
+            />
+          </MotionEnter>
+          <MotionEnter delayMs={60}>
+            <SectionCard
+              title="Chronological record"
+              titleId="timeline-heading"
+              description={`Showing ${events.length} of ${totalCount} recorded items. Filter by clinical category below.`}
+            >
+              <PatientTimeline events={events} />
+            </SectionCard>
+          </MotionEnter>
+        </div>
       )}
     </div>
   );

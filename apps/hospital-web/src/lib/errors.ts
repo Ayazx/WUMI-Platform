@@ -109,6 +109,8 @@ const human: Record<string, string> = {
     "Select a valid facility type (clinic, dental, hospital, lab, or pharmacy).",
   invalid_role: "Select a valid staff role for this facility.",
   user_not_pending: "This staff account is no longer pending approval.",
+  invalid_state_transition:
+    "This referral has already been finalized and cannot be changed.",
   "Invalid login credentials": "Email or password is not valid.",
 };
 
@@ -177,6 +179,7 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   encounter_not_finalized: 422,
   empty_report: 422,
   invite_expired: 422,
+  invalid_state_transition: 409,
   invalid_decision: 400,
   rejection_reason_required: 400,
   invalid_facility_type: 400,

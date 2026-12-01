@@ -30,6 +30,11 @@ const statuses: Record<
   signed: { label: "Signed", tone: "done" },
   dispensed: { label: "Dispensed", tone: "done" },
   refused: { label: "Refused", tone: "closed" },
+  // clinical referrals
+  pending: { label: "Pending", tone: "open" },
+  accepted: { label: "Accepted", tone: "active" },
+  completed: { label: "Completed", tone: "done" },
+  declined: { label: "Declined", tone: "closed" },
 };
 
 const tones = {

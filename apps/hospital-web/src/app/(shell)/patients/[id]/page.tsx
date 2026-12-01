@@ -5,12 +5,15 @@ import { selectedFacility } from "@/lib/facility-context";
 import { refusal } from "@/lib/errors";
 import { CopyButton } from "@/components/ui/copy-button";
 import { SectionCard } from "@/components/ui/section-card";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ClinicalReferralModal } from "@/components/clinical-referral-modal";
 import { ConsentBreakGlassModal } from "@/components/consent-breakglass-modal";
 import {
   PatientTimeline,
   type TimelineEvent,
 } from "@/components/patient-timeline";
+import { PrescriptionSafetyPreview } from "@/components/prescription-safety-preview";
 import { PrintButton } from "@/components/print-button";
 import { SoapQuickFill } from "@/components/soap-quick-fill";
 import {
@@ -19,6 +22,7 @@ import {
 } from "@/components/vitals-trend-strip";
 import {
   addDiagnosis,
+  createClinicalReferral,
   createOrder,
   finalizeEncounter,
   prescribe,
@@ -94,6 +98,7 @@ const OK_MESSAGES: Record<string, string> = {
   diagnosis: "Diagnosis recorded.",
   consent_requested: "Consent request sent to patient.",
   break_glass: "Emergency break-glass access recorded and audited.",
+  referral_created: "Specialist referral created and queued.",
 };
 
 function formatPatientError(code: string): string {
@@ -590,6 +595,7 @@ export default async function PatientPage({
 
   const [
     { data: longitudinalTimelineRaw },
+    { data: facilityReferralsRaw },
     { data: thread },
     { data: formulary },
     { data: labFacilitiesRaw },
@@ -604,6 +610,18 @@ export default async function PatientPage({
         (res) => (res.error ? { data: null } : res),
         () => ({ data: null }),
       ),
+    activeFacility?.organization_id
+      ? supabase
+          .rpc("api_list_facility_referrals", {
+            p_facility_id: activeFacility.organization_id,
+            p_direction: "all",
+            p_status: null,
+          })
+          .then(
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
+          )
+      : Promise.resolve({ data: null }),
     ...(draft
       ? [
           supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
@@ -635,10 +653,37 @@ export default async function PatientPage({
   const labFacilities = normalizeFacilities(labFacilitiesRaw);
   const pharmacyFacilities = normalizeFacilities(pharmacyFacilitiesRaw);
   const longitudinalEvents = normalizeLongitudinalEvents(longitudinalTimelineRaw);
+  const patientReferrals = (
+    Array.isArray(facilityReferralsRaw) ? facilityReferralsRaw : []
+  ).filter(
+    (r): r is {
+      id: string;
+      patient_id: string;
+      target_specialty: string;
+      priority: string;
+      status: string;
+      reason_text: string;
+      created_at: string;
+    } =>
+      Boolean(r) &&
+      typeof r === "object" &&
+      (r as { patient_id?: string }).patient_id === id,
+  );
 
   const activeAllergies = (s.allergies ?? []).filter(
     (a) => a.status !== "entered-in-error",
   );
+  const allergyNames = activeAllergies
+    .map((a) => String(a.code_display ?? a.display ?? "").trim())
+    .filter(Boolean);
+  const activeMedicationNames = (s.current_medications ?? [])
+    .filter((m) => m.status !== "entered-in-error")
+    .map((m) =>
+      String(m.medication_code_display ?? m.code_display ?? m.display ?? "").trim(),
+    )
+    .filter(Boolean);
+  const patientFullName =
+    `${patient.given_name ?? ""} ${patient.family_name ?? ""}`.trim() || "Patient";
   const initials = getInitials(patient.given_name, patient.family_name);
 
   const rawObservations: RawObservation[] = [
@@ -725,6 +770,12 @@ export default async function PatientPage({
           {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
               same access check — will not refuse. The route still answers 403 if it does. */}
           <div className="print:hidden flex flex-wrap items-center gap-2">
+            <ClinicalReferralModal
+              patientId={id}
+              patientName={patientFullName}
+              encounterId={draft?.id ?? null}
+              createReferralAction={createClinicalReferral}
+            />
             <ConsentBreakGlassModal
               patientId={id}
               facilityName={facilityName}
@@ -1158,6 +1209,7 @@ export default async function PatientPage({
                 <input type="hidden" name="encounterId" value={draft.id} />
                 <div className="grid gap-3.5 p-5">
                   <select
+                    id="prescribe-medication"
                     name="medication"
                     aria-label="Medication"
                     className={INPUT_CLASS}
@@ -1168,6 +1220,12 @@ export default async function PatientPage({
                       </option>
                     ))}
                   </select>
+                  <PrescriptionSafetyPreview
+                    allergies={allergyNames}
+                    currentMedications={activeMedicationNames}
+                    selectId="prescribe-medication"
+                    overrideCheckboxId="prescribe-allergy-override"
+                  />
                   <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                     <select
                       name="frequency"
@@ -1248,6 +1306,7 @@ export default async function PatientPage({
                   <div className="rounded-[var(--radius-sm)] border border-warn/30 bg-warn-surface/35 p-3">
                     <label className="flex items-center gap-2 text-xs font-medium text-warn">
                       <input
+                        id="prescribe-allergy-override"
                         type="checkbox"
                         name="allergyOverride"
                         className="accent-accent"
@@ -1316,6 +1375,53 @@ export default async function PatientPage({
             rows={s.recent_results}
             nameKey="code_display"
           />
+
+          <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+            <div className="flex items-center justify-between border-b border-line bg-band/60 px-4 py-3">
+              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+                Specialist referrals · {patientReferrals.length}
+              </h2>
+              <Link
+                href="/worklist"
+                className="text-[11px] font-medium text-accent-ink underline-offset-2 hover:underline"
+              >
+                Worklist →
+              </Link>
+            </div>
+            <ul className="divide-y divide-line">
+              {patientReferrals.slice(0, 6).map((ref) => (
+                <li key={ref.id} className="space-y-1.5 px-4 py-3 text-sm">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-semibold text-ink">
+                      {ref.target_specialty}
+                    </span>
+                    <span
+                      className={`rounded-[var(--radius-sm)] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                        ref.priority === "stat"
+                          ? "border-danger/40 bg-danger-surface text-danger"
+                          : ref.priority === "urgent"
+                            ? "border-warn/40 bg-warn-surface text-warn"
+                            : "border-line-strong bg-sunken text-ink-3"
+                      }`}
+                    >
+                      {ref.priority}
+                    </span>
+                    <span className="ml-auto">
+                      <StatusBadge status={ref.status} />
+                    </span>
+                  </div>
+                  <p className="line-clamp-2 text-xs leading-relaxed text-ink-3">
+                    {ref.reason_text}
+                  </p>
+                </li>
+              ))}
+              {patientReferrals.length === 0 && (
+                <li className="px-4 py-3 text-xs text-ink-4">
+                  No specialist referrals recorded.
+                </li>
+              )}
+            </ul>
+          </section>
 
           <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
             <div className="border-b border-line bg-band/60 px-4 py-3">
