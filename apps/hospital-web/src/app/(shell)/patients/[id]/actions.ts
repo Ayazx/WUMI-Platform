@@ -699,3 +699,110 @@ export async function markCareMessagesRead(patientId: string): Promise<void> {
     revalidatePath("/patient/messages");
   }
 }
+
+export type CertificateActionResult = { ok: boolean; error?: string };
+
+const CERTIFICATE_TYPES = new Set([
+  "sick_leave",
+  "medical_fitness",
+  "discharge_summary",
+  "vaccination_certificate",
+  "referral_letter",
+]);
+
+/** Issues a tamper-evident digital medical certificate with a unique WMC-XXXXXXXX verification code. */
+export async function issueMedicalCertificate(
+  formData: FormData,
+): Promise<CertificateActionResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const patientId = String(formData.get("patientId") ?? "").trim();
+  const certificateType = String(formData.get("certificateType") ?? "").trim();
+  const title = String(formData.get("title") ?? "").trim();
+  const summaryText = String(formData.get("summaryText") ?? "").trim();
+  const validFrom = String(formData.get("validFrom") ?? "").trim();
+  const validUntil = String(formData.get("validUntil") ?? "").trim() || null;
+  const encounterId = String(formData.get("encounterId") ?? "").trim() || null;
+  const clinicalNotes = String(formData.get("clinicalNotes") ?? "").trim() || null;
+
+  if (
+    !patientId ||
+    !CERTIFICATE_TYPES.has(certificateType) ||
+    title.length < 4 ||
+    title.length > 160 ||
+    summaryText.length < 10 ||
+    summaryText.length > 2000 ||
+    !validFrom ||
+    (validUntil !== null && validUntil < validFrom)
+  ) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { error } = await supabase.rpc("api_issue_medical_certificate", {
+    p_patient_id: patientId,
+    p_facility_id: facility.organization_id,
+    p_certificate_type: certificateType,
+    p_title: title,
+    p_summary_text: summaryText,
+    p_valid_from: validFrom,
+    p_valid_until: validUntil,
+    p_encounter_id: encounterId,
+    p_clinical_notes: clinicalNotes,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  revalidatePath("/patient/records");
+  revalidatePath("/verify");
+  return { ok: true };
+}
+
+/** Revokes an issued medical certificate with an audited reason (min 10 characters). */
+export async function revokeMedicalCertificate(
+  formData: FormData,
+): Promise<CertificateActionResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const certificateId = String(formData.get("certificateId") ?? "").trim();
+  const patientIdHint = String(formData.get("patientId") ?? "").trim();
+  const revocationReason = String(formData.get("revocationReason") ?? "").trim();
+
+  if (!certificateId || revocationReason.length < 10) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { data, error } = await supabase.rpc("api_revoke_medical_certificate", {
+    p_certificate_id: certificateId,
+    p_facility_id: facility.organization_id,
+    p_revocation_reason: revocationReason,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  const updatedPatientId =
+    data &&
+    typeof data === "object" &&
+    typeof (data as { patient_id?: unknown }).patient_id === "string"
+      ? (data as { patient_id: string }).patient_id
+      : patientIdHint;
+
+  if (updatedPatientId) {
+    revalidatePath(`/patients/${updatedPatientId}`);
+  }
+  revalidatePath("/patient/records");
+  revalidatePath("/verify");
+  return { ok: true };
+}

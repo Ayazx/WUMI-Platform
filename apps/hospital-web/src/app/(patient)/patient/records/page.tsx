@@ -1,8 +1,13 @@
 import { Download, FileHeart } from "lucide-react";
 import { type CarePlanRecord } from "@/components/care-plans-panel";
+import { type CertificateRecord } from "@/components/certificates-panel";
 import { type ImmunizationRecord } from "@/components/immunizations-panel";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import { PatientCarePlansCard } from "@/components/patient/patient-care-plans-card";
+import {
+  PatientCertificatesCard,
+  type PatientCertificateItem,
+} from "@/components/patient/patient-certificates-card";
 import { readCachedPatientContext } from "@/components/patient/patient-data";
 import { PatientImmunizationsCard } from "@/components/patient/patient-immunizations-card";
 import {
@@ -94,11 +99,12 @@ export default async function PatientRecordsPage() {
   let referrals: PatientReferralRow[] = [];
   let carePlans: CarePlanRecord[] = [];
   let immunizations: ImmunizationRecord[] = [];
+  let certificates: PatientCertificateItem[] = [];
   let loadError: string | null = null;
   let totalCount = 0;
 
   if (patient) {
-    const [longitudinalRes, referralsRes, carePlansRes, immunizationsRes] =
+    const [longitudinalRes, referralsRes, carePlansRes, immunizationsRes, certificatesRes] =
       await Promise.all([
         supabase.rpc("api_get_patient_longitudinal_timeline", {
           p_patient_id: patient.id,
@@ -121,6 +127,15 @@ export default async function PatientRecordsPage() {
             (res) => (res.error ? { data: [] } : res),
             () => ({ data: [] }),
           ),
+        supabase
+          .rpc("api_list_patient_certificates", {
+            p_patient_id: null,
+            p_facility_id: null,
+          })
+          .then(
+            (res) => (res.error ? { data: [] } : res),
+            () => ({ data: [] }),
+          ),
       ]);
 
     referrals = parsePatientReferrals(referralsRes.data);
@@ -130,6 +145,28 @@ export default async function PatientRecordsPage() {
     immunizations = Array.isArray(immunizationsRes.data)
       ? (immunizationsRes.data as ImmunizationRecord[])
       : [];
+    const rawCertificates = Array.isArray(certificatesRes.data)
+      ? (certificatesRes.data as CertificateRecord[])
+      : [];
+    // Allowlist patient-visible fields only; private clinical_notes never reach patient UI.
+    certificates = rawCertificates.map((c) => ({
+      id: c.id,
+      verification_code: c.verification_code,
+      facility_id: c.facility_id,
+      facility_name: c.facility_name,
+      encounter_id: c.encounter_id,
+      issued_by_name: c.issued_by_name,
+      certificate_type: c.certificate_type,
+      title: c.title,
+      summary_text: c.summary_text,
+      valid_from: c.valid_from,
+      valid_until: c.valid_until,
+      status: c.status,
+      issued_at: c.issued_at,
+      revoked_at: c.revoked_at,
+      revocation_reason: c.revocation_reason,
+      is_expired: c.is_expired,
+    }));
 
     if (!longitudinalRes.error && longitudinalRes.data) {
       const payload = longitudinalRes.data as {
@@ -215,6 +252,7 @@ export default async function PatientRecordsPage() {
         <div className="space-y-6">
           <PatientCarePlansCard plans={carePlans} />
           <PatientImmunizationsCard immunizations={immunizations} />
+          <PatientCertificatesCard certificates={certificates} />
           <MotionEnter delayMs={40}>
             <PatientReferralsCard
               referrals={referrals}

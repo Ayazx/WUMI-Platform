@@ -29,6 +29,7 @@ const screens: Screen[] = [
   ["clinic.admin", "/merge", "Duplicate merge request"],
   ["clinic.admin", "/operations", "Operations"],
   ["clinic.admin", "/dashboard", "14-Day Patient Flow & Encounters", true],
+  ["clinic.admin", "/verify", "Verify certificate", true],
   ["clinic.admin", "/onboarding/register-organization", "Register organization"],
   ["superadmin", "/platform", /Pending verification/],
   ["patient", "/patient", /^Welcome back,/, true],

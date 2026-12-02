@@ -34,6 +34,7 @@ const routes = [
   // Seeded lab order already claimed by the lab facility.
   "/lab/5a000000-0000-0000-0000-0000000000a3",
   "/outbox",
+  "/verify",
   "/visits/ec000000-0000-0000-0000-0000000000f6",
 ];
 

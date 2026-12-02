@@ -10,6 +10,11 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { CareMessagesThread, type CareMessageRecord } from "@/components/care-messages-thread";
 import { CarePlanModal } from "@/components/care-plan-modal";
 import { CarePlansPanel, type CarePlanRecord } from "@/components/care-plans-panel";
+import { CertificateModal } from "@/components/certificate-modal";
+import {
+  CertificatesPanel,
+  type CertificateRecord,
+} from "@/components/certificates-panel";
 import { ClinicalReferralModal } from "@/components/clinical-referral-modal";
 import { ConsentBreakGlassModal } from "@/components/consent-breakglass-modal";
 import { ImmunizationModal } from "@/components/immunization-modal";
@@ -34,11 +39,13 @@ import {
   createClinicalReferral,
   createOrder,
   finalizeEncounter,
+  issueMedicalCertificate,
   markCareMessagesRead,
   prescribe,
   recordImmunization,
   recordVitals,
   requestPatientConsent,
+  revokeMedicalCertificate,
   saveEncounter,
   sendCareMessage,
   triggerBreakGlass,
@@ -611,6 +618,7 @@ export default async function PatientPage({
     { data: facilityReferralsRaw },
     { data: carePlansRaw },
     { data: immunizationsRaw },
+    { data: certificatesRaw },
     { data: careMessagesRaw },
     { data: thread },
     { data: formulary },
@@ -650,6 +658,15 @@ export default async function PatientPage({
     supabase
       .rpc("api_list_patient_immunizations", {
         p_patient_id: id,
+      })
+      .then(
+        (res) => (res.error ? { data: [] } : res),
+        () => ({ data: [] }),
+      ),
+    supabase
+      .rpc("api_list_patient_certificates", {
+        p_patient_id: id,
+        p_facility_id: activeFacility?.organization_id ?? null,
       })
       .then(
         (res) => (res.error ? { data: [] } : res),
@@ -698,6 +715,9 @@ export default async function PatientPage({
     : [];
   const immunizations: ImmunizationRecord[] = Array.isArray(immunizationsRaw)
     ? (immunizationsRaw as ImmunizationRecord[])
+    : [];
+  const certificates: CertificateRecord[] = Array.isArray(certificatesRaw)
+    ? (certificatesRaw as CertificateRecord[])
     : [];
   const careMessages: CareMessageRecord[] = Array.isArray(careMessagesRaw)
     ? (careMessagesRaw as CareMessageRecord[])
@@ -838,6 +858,13 @@ export default async function PatientPage({
                   patientName={patientFullName}
                   facilityId={activeFacility.organization_id}
                   recordImmunizationAction={recordImmunization}
+                />
+                <CertificateModal
+                  patientId={id}
+                  patientName={patientFullName}
+                  facilityId={activeFacility.organization_id}
+                  encounterId={draft?.id ?? null}
+                  issueCertificateAction={issueMedicalCertificate}
                 />
               </>
             )}
@@ -1551,6 +1578,14 @@ export default async function PatientPage({
             markReadAction={markCareMessagesRead.bind(null, id)}
           />
         )}
+      </div>
+
+      {/* Digital Medical Certificates */}
+      <div className="mt-6">
+        <CertificatesPanel
+          certificates={certificates}
+          revokeCertificateAction={revokeMedicalCertificate}
+        />
       </div>
 
       {/* Longitudinal Clinical Timeline */}

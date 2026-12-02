@@ -44,6 +44,12 @@ const EXTRA_COMMAND_ROUTES: readonly CommandRoute[] = [
     section: "Onboarding",
     keywords: "new clinic hospital branch",
   },
+  {
+    href: "/verify",
+    label: "Verify Certificate",
+    section: "Verification",
+    keywords: "medical certificate wmc qr authenticity zero phi",
+  },
 ];
 
 function parseNotifications(raw: unknown): NotificationItem[] {

@@ -111,6 +111,10 @@ const human: Record<string, string> = {
   user_not_pending: "This staff account is no longer pending approval.",
   invalid_state_transition:
     "This referral has already been finalized and cannot be changed.",
+  invalid_state:
+    "This certificate has already been revoked and cannot be changed.",
+  verification_code_unavailable:
+    "Could not allocate a unique verification code right now. Try again.",
   "Invalid login credentials": "Email or password is not valid.",
 };
 
@@ -180,6 +184,8 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   empty_report: 422,
   invite_expired: 422,
   invalid_state_transition: 409,
+  invalid_state: 409,
+  verification_code_unavailable: 503,
   invalid_decision: 400,
   rejection_reason_required: 400,
   invalid_facility_type: 400,
