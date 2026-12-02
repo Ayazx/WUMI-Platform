@@ -140,6 +140,7 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
               </Link>
               <Link
                 href="/patient/card"
+                aria-label="Health Card"
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2.5 py-1 text-xs font-medium text-ink-2 shadow-[var(--lift-sm)] transition-colors hover:bg-hover hover:text-ink"
               >
                 <QrCode className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />

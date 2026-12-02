@@ -115,6 +115,8 @@ const human: Record<string, string> = {
     "This item can no longer be changed in its current state.",
   already_exists:
     "This link or record already exists.",
+  already_requested:
+    "A refill request for this medication is already waiting for review.",
   limit_exceeded:
     "The maximum number of active links has been reached. Remove an existing one before adding another.",
   verification_code_unavailable:
@@ -190,6 +192,7 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   invalid_state_transition: 409,
   invalid_state: 409,
   already_exists: 409,
+  already_requested: 409,
   limit_exceeded: 422,
   verification_code_unavailable: 503,
   invalid_decision: 400,

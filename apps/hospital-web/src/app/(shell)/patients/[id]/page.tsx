@@ -27,7 +27,9 @@ import {
   type TimelineEvent,
 } from "@/components/patient-timeline";
 import { PrescriptionSafetyPreview } from "@/components/prescription-safety-preview";
+import type { PrescriptionRefillItem } from "@/components/patient/patient-refills-and-adherence";
 import { PrintButton } from "@/components/print-button";
+import { RefillRequestsPanel } from "@/components/refill-requests-panel";
 import { SoapQuickFill } from "@/components/soap-quick-fill";
 import {
   VitalsTrendStrip,
@@ -45,6 +47,7 @@ import {
   recordImmunization,
   recordVitals,
   requestPatientConsent,
+  reviewPrescriptionRefill,
   revokeMedicalCertificate,
   saveEncounter,
   sendCareMessage,
@@ -620,6 +623,7 @@ export default async function PatientPage({
     { data: immunizationsRaw },
     { data: certificatesRaw },
     { data: careMessagesRaw },
+    { data: patientRefillsRaw },
     { data: thread },
     { data: formulary },
     { data: labFacilitiesRaw },
@@ -684,6 +688,18 @@ export default async function PatientPage({
             () => ({ data: [] }),
           )
       : Promise.resolve({ data: [] }),
+    activeFacility?.organization_id
+      ? supabase
+          .rpc("api_list_prescription_refills", {
+            p_patient_id: id,
+            p_facility_id: activeFacility.organization_id,
+            p_status: null,
+          })
+          .then(
+            (res) => (res.error ? { data: [] } : res),
+            () => ({ data: [] }),
+          )
+      : Promise.resolve({ data: [] }),
     ...(draft
       ? [
           supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
@@ -722,6 +738,11 @@ export default async function PatientPage({
   const careMessages: CareMessageRecord[] = Array.isArray(careMessagesRaw)
     ? (careMessagesRaw as CareMessageRecord[])
     : [];
+  const patientRefills: PrescriptionRefillItem[] = Array.isArray(patientRefillsRaw)
+    ? (patientRefillsRaw as PrescriptionRefillItem[])
+    : [];
+  const canReviewRefills =
+    activeFacility?.role === "doctor" || activeFacility?.role === "pharmacist";
 
   const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
@@ -1560,6 +1581,18 @@ export default async function PatientPage({
           </section>
         </aside>
       </div>
+
+      {/* Prescription Refill Requests */}
+      {activeFacility?.organization_id && (
+        <div className="mt-6">
+          <RefillRequestsPanel
+            facilityId={activeFacility.organization_id}
+            refills={patientRefills}
+            canReview={canReviewRefills}
+            onReviewAction={reviewPrescriptionRefill}
+          />
+        </div>
+      )}
 
       {/* Chronic Care Plans */}
       <div className="mt-6">

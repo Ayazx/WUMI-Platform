@@ -12,6 +12,12 @@ import {
   formatTimestamp,
   readCachedPatientContext,
 } from "@/components/patient/patient-data";
+import {
+  PatientRefillsAndAdherence,
+  type ActiveMedication,
+  type MedicationAdherenceSummary,
+  type PrescriptionRefillItem,
+} from "@/components/patient/patient-refills-and-adherence";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -101,10 +107,12 @@ export default async function PatientMedicationsPage({
   let dispenses: MedicationDispenseRow[] = [];
   let providerFacts: MedicalFactItem[] = [];
   let selfFacts: MedicalFactItem[] = [];
+  let refills: PrescriptionRefillItem[] = [];
+  let adherence: MedicationAdherenceSummary | null = null;
   let loadError: string | null = null;
 
   if (patient) {
-    const [rxRes, dispRes, medInfoRes] = await Promise.all([
+    const [rxRes, dispRes, medInfoRes, refillsRes, adherenceRes] = await Promise.all([
       supabase
         .from("medication_requests")
         .select(
@@ -125,6 +133,25 @@ export default async function PatientMedicationsPage({
         .order("created_at", { ascending: false })
         .limit(50),
       supabase.rpc("api_get_my_medical_info"),
+      supabase
+        .rpc("api_list_prescription_refills", {
+          p_patient_id: null,
+          p_facility_id: null,
+          p_status: null,
+        })
+        .then(
+          (res) => (res.error ? { data: [] } : res),
+          () => ({ data: [] }),
+        ),
+      supabase
+        .rpc("api_get_medication_adherence_summary", {
+          p_patient_id: null,
+          p_days: 30,
+        })
+        .then(
+          (res) => (res.error ? { data: null } : res),
+          () => ({ data: null }),
+        ),
     ]);
 
     if (rxRes.error) loadError = rxRes.error.message;
@@ -138,9 +165,23 @@ export default async function PatientMedicationsPage({
     selfFacts = Array.isArray(medInfo.added_by_you)
       ? medInfo.added_by_you
       : [];
+
+    refills = Array.isArray(refillsRes.data)
+      ? (refillsRes.data as PrescriptionRefillItem[])
+      : [];
+    adherence =
+      adherenceRes.data && typeof adherenceRes.data === "object"
+        ? (adherenceRes.data as MedicationAdherenceSummary)
+        : null;
   }
 
   const activeRx = prescriptions.filter((r) => r.status === "active");
+  const activeMedications: ActiveMedication[] = activeRx.map((rx) => ({
+    id: rx.id,
+    name: rx.medication_code_display || rx.medication_code_code || "Medication",
+    doseSummary: formatDosage(rx),
+    refillsAllowed: rx.refills_allowed,
+  }));
   const pastRx = prescriptions.filter((r) => r.status !== "active");
   const rxNameById = new Map<string, string>();
   for (const r of prescriptions) {
@@ -184,6 +225,13 @@ export default async function PatientMedicationsPage({
         </SectionCard>
       ) : (
         <>
+          {/* Medication Adherence & Prescription Refill Requests */}
+          <PatientRefillsAndAdherence
+            activeMedications={activeMedications}
+            refills={refills}
+            adherence={adherence}
+          />
+
           {/* Active & Past Clinician Prescriptions */}
           <MotionEnter>
             <SectionCard

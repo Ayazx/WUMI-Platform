@@ -9,8 +9,11 @@ import {
   XCircle,
 } from "lucide-react";
 import { refusal } from "@/lib/errors";
+import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { InboxRefresh } from "@/components/inbox-refresh";
+import type { PrescriptionRefillItem } from "@/components/patient/patient-refills-and-adherence";
+import { RefillRequestsPanel } from "@/components/refill-requests-panel";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -23,6 +26,7 @@ import {
   declinePrescription,
   dispensePrescription,
   holdPrescription,
+  reviewPrescriptionRefill,
 } from "./actions";
 import { DispenseForm } from "./dispense-form";
 import { reasonOptions } from "@/lib/pharmacy-ack.mjs";
@@ -92,7 +96,7 @@ export default async function PharmacyPage({
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
-  const [{ data, error }, { data: mine }, { data: pollSeconds }] =
+  const [{ data, error }, { data: mine }, { data: pollSeconds }, activeFacility] =
     await Promise.all([
       supabase.rpc("api_get_pharmacy_inbox", {}),
       // The inbox withholds the drug name until a script is claimed (D6-28/D6-39), and a pharmacist
@@ -100,7 +104,26 @@ export default async function PharmacyPage({
       // exactly the surface that may show it.
       supabase.rpc("api_get_pharmacy_prescriptions", {}),
       supabase.rpc("inbox_poll_interval_seconds"),
+      selectedFacility(supabase),
     ]);
+
+  const refillRes = activeFacility?.organization_id
+    ? await supabase
+        .rpc("api_list_prescription_refills", {
+          p_patient_id: null,
+          p_facility_id: activeFacility.organization_id,
+          p_status: null,
+        })
+        .then(
+          (res) => (res.error ? { data: [] } : res),
+          () => ({ data: [] }),
+        )
+    : { data: [] };
+  const refillRequests: PrescriptionRefillItem[] = Array.isArray(refillRes.data)
+    ? (refillRes.data as PrescriptionRefillItem[])
+    : [];
+  const canReviewRefills =
+    activeFacility?.role === "doctor" || activeFacility?.role === "pharmacist";
 
   const pollInterval = Number(pollSeconds ?? 30);
   const names = new Map(
@@ -748,6 +771,17 @@ export default async function PharmacyPage({
           </div>
         )}
       </SectionCard>
+
+      {activeFacility?.organization_id && (
+        <div className="mt-6">
+          <RefillRequestsPanel
+            facilityId={activeFacility.organization_id}
+            refills={refillRequests}
+            canReview={canReviewRefills}
+            onReviewAction={reviewPrescriptionRefill}
+          />
+        </div>
+      )}
     </div>
   );
 }

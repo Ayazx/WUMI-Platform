@@ -30,6 +30,9 @@ const statuses: Record<
   signed: { label: "Signed", tone: "done" },
   dispensed: { label: "Dispensed", tone: "done" },
   refused: { label: "Refused", tone: "closed" },
+  // prescription refills
+  requested: { label: "Requested", tone: "open" },
+  approved: { label: "Approved", tone: "done" },
   // clinical referrals
   pending: { label: "Pending", tone: "open" },
   accepted: { label: "Accepted", tone: "active" },

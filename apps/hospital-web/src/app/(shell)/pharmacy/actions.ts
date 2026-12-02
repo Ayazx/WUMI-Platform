@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireActiveFacility } from "@/lib/facility-context";
+import type { RefillReviewResult } from "@/components/refill-requests-panel";
+import { refusal } from "@/lib/errors";
+import { requireActiveFacility, selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { buildAcknowledgements, contraindicatedFindings } from "@/lib/pharmacy-ack.mjs";
 
@@ -117,4 +119,63 @@ export async function declinePrescription(formData: FormData) {
 
   revalidatePath("/pharmacy");
   redirect("/pharmacy?ok=declined");
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Approves (+1 refill allowed) or declines a patient prescription refill request. */
+export async function reviewPrescriptionRefill(
+  _prevState: RefillReviewResult | null,
+  formData: FormData,
+): Promise<RefillReviewResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const refillRequestId = String(formData.get("refillRequestId") ?? "").trim();
+  const decision = String(formData.get("decision") ?? "").trim();
+  const decisionNote = String(formData.get("decisionNote") ?? "").trim();
+
+  if (!UUID_RE.test(refillRequestId)) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+  if (decision !== "approved" && decision !== "declined") {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+  if (decisionNote.length > 500 || (decision === "declined" && decisionNote.length < 5)) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { data, error } = await supabase.rpc("api_review_prescription_refill", {
+    p_refill_request_id: refillRequestId,
+    p_facility_id: facility.organization_id,
+    p_decision: decision,
+    p_decision_note: decisionNote.length > 0 ? decisionNote : null,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  const patientId =
+    data &&
+    typeof data === "object" &&
+    typeof (data as { patient_id?: unknown }).patient_id === "string"
+      ? (data as { patient_id: string }).patient_id
+      : null;
+
+  revalidatePath("/pharmacy");
+  if (patientId) revalidatePath(`/patients/${patientId}`);
+  revalidatePath("/patient/medications");
+  revalidatePath("/patient");
+
+  return {
+    ok: true,
+    message:
+      decision === "approved"
+        ? "Refill approved (+1 refill allowed)."
+        : "Refill request declined.",
+  };
 }
