@@ -17,6 +17,7 @@ import {
   Receipt,
   ShieldCheck,
   User,
+  Users,
   X,
 } from "lucide-react";
 
@@ -28,6 +29,7 @@ export type PatientNavKey =
   | "medications"
   | "appointments"
   | "messages"
+  | "family"
   | "consents"
   | "access-history"
   | "billing"
@@ -59,6 +61,7 @@ export const PATIENT_NAV_GROUPS: readonly PatientNavGroup[] = [
     items: [
       { key: "appointments", href: "/patient/appointments", label: "Appointments" },
       { key: "messages", href: "/patient/messages", label: "Messages" },
+      { key: "family", href: "/patient/family", label: "Family & Dependents" },
       { key: "billing", href: "/patient/billing", label: "Invoices & Receipts" },
     ],
   },
@@ -85,6 +88,7 @@ const ICONS: Record<PatientNavKey, React.ComponentType<{ className?: string }>> 
   medications: Pill,
   appointments: Calendar,
   messages: MessageSquare,
+  family: Users,
   consents: ShieldCheck,
   "access-history": Eye,
   billing: Receipt,

@@ -36,6 +36,7 @@ const routes = [
   "/outbox",
   "/verify",
   "/visits/ec000000-0000-0000-0000-0000000000f6",
+  "/patient/family",
 ];
 
 for (const route of routes) {

@@ -112,7 +112,11 @@ const human: Record<string, string> = {
   invalid_state_transition:
     "This referral has already been finalized and cannot be changed.",
   invalid_state:
-    "This certificate has already been revoked and cannot be changed.",
+    "This item can no longer be changed in its current state.",
+  already_exists:
+    "This link or record already exists.",
+  limit_exceeded:
+    "The maximum number of active links has been reached. Remove an existing one before adding another.",
   verification_code_unavailable:
     "Could not allocate a unique verification code right now. Try again.",
   "Invalid login credentials": "Email or password is not valid.",
@@ -185,6 +189,8 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   invite_expired: 422,
   invalid_state_transition: 409,
   invalid_state: 409,
+  already_exists: 409,
+  limit_exceeded: 422,
   verification_code_unavailable: 503,
   invalid_decision: 400,
   rejection_reason_required: 400,
