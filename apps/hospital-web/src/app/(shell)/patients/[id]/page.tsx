@@ -7,10 +7,16 @@ import { CopyButton } from "@/components/ui/copy-button";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { CareMessagesThread, type CareMessageRecord } from "@/components/care-messages-thread";
 import { CarePlanModal } from "@/components/care-plan-modal";
 import { CarePlansPanel, type CarePlanRecord } from "@/components/care-plans-panel";
 import { ClinicalReferralModal } from "@/components/clinical-referral-modal";
 import { ConsentBreakGlassModal } from "@/components/consent-breakglass-modal";
+import { ImmunizationModal } from "@/components/immunization-modal";
+import {
+  ImmunizationsPanel,
+  type ImmunizationRecord,
+} from "@/components/immunizations-panel";
 import {
   PatientTimeline,
   type TimelineEvent,
@@ -28,10 +34,13 @@ import {
   createClinicalReferral,
   createOrder,
   finalizeEncounter,
+  markCareMessagesRead,
   prescribe,
+  recordImmunization,
   recordVitals,
   requestPatientConsent,
   saveEncounter,
+  sendCareMessage,
   triggerBreakGlass,
   updateCarePlan,
 } from "./actions";
@@ -601,6 +610,8 @@ export default async function PatientPage({
     { data: longitudinalTimelineRaw },
     { data: facilityReferralsRaw },
     { data: carePlansRaw },
+    { data: immunizationsRaw },
+    { data: careMessagesRaw },
     { data: thread },
     { data: formulary },
     { data: labFacilitiesRaw },
@@ -636,6 +647,26 @@ export default async function PatientPage({
         (res) => (res.error ? { data: [] } : res),
         () => ({ data: [] }),
       ),
+    supabase
+      .rpc("api_list_patient_immunizations", {
+        p_patient_id: id,
+      })
+      .then(
+        (res) => (res.error ? { data: [] } : res),
+        () => ({ data: [] }),
+      ),
+    activeFacility?.organization_id
+      ? supabase
+          .rpc("api_list_care_messages", {
+            p_patient_id: id,
+            p_facility_id: activeFacility.organization_id,
+            p_limit: 50,
+          })
+          .then(
+            (res) => (res.error ? { data: [] } : res),
+            () => ({ data: [] }),
+          )
+      : Promise.resolve({ data: [] }),
     ...(draft
       ? [
           supabase.rpc("api_get_care_thread", { p_encounter_id: draft.id }),
@@ -664,6 +695,12 @@ export default async function PatientPage({
 
   const carePlans: CarePlanRecord[] = Array.isArray(carePlansRaw)
     ? (carePlansRaw as CarePlanRecord[])
+    : [];
+  const immunizations: ImmunizationRecord[] = Array.isArray(immunizationsRaw)
+    ? (immunizationsRaw as ImmunizationRecord[])
+    : [];
+  const careMessages: CareMessageRecord[] = Array.isArray(careMessagesRaw)
+    ? (careMessagesRaw as CareMessageRecord[])
     : [];
 
   const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
@@ -789,12 +826,20 @@ export default async function PatientPage({
               same access check — will not refuse. The route still answers 403 if it does. */}
           <div className="print:hidden flex flex-wrap items-center gap-2">
             {activeFacility?.organization_id && (
-              <CarePlanModal
-                patientId={id}
-                patientName={patientFullName}
-                facilityId={activeFacility.organization_id}
-                createCarePlanAction={createCarePlan}
-              />
+              <>
+                <CarePlanModal
+                  patientId={id}
+                  patientName={patientFullName}
+                  facilityId={activeFacility.organization_id}
+                  createCarePlanAction={createCarePlan}
+                />
+                <ImmunizationModal
+                  patientId={id}
+                  patientName={patientFullName}
+                  facilityId={activeFacility.organization_id}
+                  recordImmunizationAction={recordImmunization}
+                />
+              </>
             )}
             <ClinicalReferralModal
               patientId={id}
@@ -1492,6 +1537,20 @@ export default async function PatientPage({
       {/* Chronic Care Plans */}
       <div className="mt-6">
         <CarePlansPanel plans={carePlans} updateCarePlanAction={updateCarePlan} />
+      </div>
+
+      {/* Immunizations & Patient Care Messaging */}
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
+        <ImmunizationsPanel immunizations={immunizations} />
+        {activeFacility?.organization_id && (
+          <CareMessagesThread
+            messages={careMessages}
+            viewerKind="staff"
+            facilityName={facilityName}
+            sendMessageAction={sendCareMessage.bind(null, id)}
+            markReadAction={markCareMessagesRead.bind(null, id)}
+          />
+        )}
       </div>
 
       {/* Longitudinal Clinical Timeline */}

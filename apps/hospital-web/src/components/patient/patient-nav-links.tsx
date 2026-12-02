@@ -11,6 +11,7 @@ import {
   FlaskConical,
   KeyRound,
   Menu,
+  MessageSquare,
   Pill,
   QrCode,
   Receipt,
@@ -26,6 +27,7 @@ export type PatientNavKey =
   | "reports"
   | "medications"
   | "appointments"
+  | "messages"
   | "consents"
   | "access-history"
   | "billing"
@@ -56,6 +58,7 @@ export const PATIENT_NAV_GROUPS: readonly PatientNavGroup[] = [
     heading: "Care & Billing",
     items: [
       { key: "appointments", href: "/patient/appointments", label: "Appointments" },
+      { key: "messages", href: "/patient/messages", label: "Messages" },
       { key: "billing", href: "/patient/billing", label: "Invoices & Receipts" },
     ],
   },
@@ -81,6 +84,7 @@ const ICONS: Record<PatientNavKey, React.ComponentType<{ className?: string }>> 
   reports: FlaskConical,
   medications: Pill,
   appointments: Calendar,
+  messages: MessageSquare,
   consents: ShieldCheck,
   "access-history": Eye,
   billing: Receipt,

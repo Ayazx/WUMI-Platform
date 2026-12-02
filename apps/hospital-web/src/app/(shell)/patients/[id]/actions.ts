@@ -560,3 +560,142 @@ export async function updateCarePlan(
   revalidatePath("/patient/records");
   return { ok: true };
 }
+
+export type ImmunizationActionResult = { ok: boolean; error?: string };
+
+const IMMUNIZATION_SITES = new Set([
+  "left_deltoid",
+  "right_deltoid",
+  "left_thigh",
+  "right_thigh",
+  "oral",
+  "other",
+]);
+
+/** Records a WHO/EPI (CVX-coded) immunization dose for this patient at the active facility. */
+export async function recordImmunization(
+  formData: FormData,
+): Promise<ImmunizationActionResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const patientId = String(formData.get("patientId") ?? "").trim();
+  const vaccineCode = String(formData.get("vaccineCode") ?? "").trim();
+  const vaccineName = String(formData.get("vaccineName") ?? "").trim();
+  const doseNumber = Number(formData.get("doseNumber") ?? 1);
+  const administeredOn = String(formData.get("administeredOn") ?? "").trim();
+  const lotNumber = String(formData.get("lotNumber") ?? "").trim() || null;
+  const rawSite = String(formData.get("site") ?? "").trim();
+  const site = rawSite ? rawSite : null;
+  const nextDueDate = String(formData.get("nextDueDate") ?? "").trim() || null;
+  const notes = String(formData.get("notes") ?? "").trim() || null;
+
+  if (
+    !patientId ||
+    !vaccineCode ||
+    !vaccineName ||
+    !Number.isInteger(doseNumber) ||
+    doseNumber < 1 ||
+    doseNumber > 10 ||
+    !administeredOn ||
+    (site !== null && !IMMUNIZATION_SITES.has(site))
+  ) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { error } = await supabase.rpc("api_record_immunization", {
+    p_patient_id: patientId,
+    p_facility_id: facility.organization_id,
+    p_vaccine_code: vaccineCode,
+    p_vaccine_name: vaccineName,
+    p_dose_number: doseNumber,
+    p_administered_on: administeredOn,
+    p_lot_number: lotNumber,
+    p_site: site,
+    p_next_due_date: nextDueDate,
+    p_notes: notes,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  revalidatePath(`/patients/${patientId}`);
+  revalidatePath("/patient/records");
+  return { ok: true };
+}
+
+export type CareMessageActionResult = { ok: boolean; error?: string };
+
+const CARE_MESSAGE_CATEGORIES = new Set([
+  "general",
+  "follow_up",
+  "lab_question",
+  "medication",
+  "appointment",
+]);
+
+/** Sends a care message from clinic staff at the active facility to this patient. */
+export async function sendCareMessage(
+  patientId: string,
+  formData: FormData,
+): Promise<CareMessageActionResult> {
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) {
+    return { ok: false, error: refusal("facility_not_available") };
+  }
+
+  const targetPatientId = patientId.trim();
+  const body = String(formData.get("body") ?? "").trim();
+  const rawCategory = String(formData.get("category") ?? "general")
+    .trim()
+    .toLowerCase();
+  const category = CARE_MESSAGE_CATEGORIES.has(rawCategory)
+    ? rawCategory
+    : "general";
+  const replyToId = String(formData.get("replyToId") ?? "").trim() || null;
+
+  if (!targetPatientId || body.length < 2 || body.length > 2000) {
+    return { ok: false, error: refusal("invalid_argument") };
+  }
+
+  const { error } = await supabase.rpc("api_send_care_message", {
+    p_patient_id: targetPatientId,
+    p_facility_id: facility.organization_id,
+    p_body: body,
+    p_category: category,
+    p_reply_to_id: replyToId,
+  });
+
+  if (error) {
+    return { ok: false, error: refusal(error.message) };
+  }
+
+  revalidatePath(`/patients/${targetPatientId}`);
+  revalidatePath("/patient/messages");
+  return { ok: true };
+}
+
+/** Marks incoming patient care messages as read by clinic staff at the active facility. */
+export async function markCareMessagesRead(patientId: string): Promise<void> {
+  const targetPatientId = patientId.trim();
+  if (!targetPatientId) return;
+
+  const supabase = await createServerSupabase();
+  const facility = await selectedFacility(supabase);
+  if (!facility?.organization_id) return;
+
+  const { error } = await supabase.rpc("api_mark_care_messages_read", {
+    p_patient_id: targetPatientId,
+    p_facility_id: facility.organization_id,
+  });
+
+  if (!error) {
+    revalidatePath(`/patients/${targetPatientId}`);
+    revalidatePath("/patient/messages");
+  }
+}

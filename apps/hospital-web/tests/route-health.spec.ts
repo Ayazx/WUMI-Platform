@@ -37,6 +37,7 @@ const screens: Screen[] = [
   ["patient", "/patient/reports", "Lab Reports", true],
   ["patient", "/patient/medications", "Medications & Info", true],
   ["patient", "/patient/appointments", "Appointments", true],
+  ["patient", "/patient/messages", "Messages", true],
   ["patient", "/patient/consents", "Consents & Vault", true],
   ["patient", "/patient/access-history", "Who Viewed My Record", true],
   ["patient", "/patient/billing", "Invoices & Receipts", true],

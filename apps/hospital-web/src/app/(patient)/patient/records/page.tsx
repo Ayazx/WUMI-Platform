@@ -1,8 +1,10 @@
 import { Download, FileHeart } from "lucide-react";
 import { type CarePlanRecord } from "@/components/care-plans-panel";
+import { type ImmunizationRecord } from "@/components/immunizations-panel";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import { PatientCarePlansCard } from "@/components/patient/patient-care-plans-card";
 import { readCachedPatientContext } from "@/components/patient/patient-data";
+import { PatientImmunizationsCard } from "@/components/patient/patient-immunizations-card";
 import {
   PatientReferralsCard,
   parsePatientReferrals,
@@ -91,31 +93,42 @@ export default async function PatientRecordsPage() {
   let events: TimelineEvent[] = [];
   let referrals: PatientReferralRow[] = [];
   let carePlans: CarePlanRecord[] = [];
+  let immunizations: ImmunizationRecord[] = [];
   let loadError: string | null = null;
   let totalCount = 0;
 
   if (patient) {
-    const [longitudinalRes, referralsRes, carePlansRes] = await Promise.all([
-      supabase.rpc("api_get_patient_longitudinal_timeline", {
-        p_patient_id: patient.id,
-        p_organization_id: null,
-        p_categories: null,
-        p_limit: 100,
-        p_offset: 0,
-      }),
-      supabase.rpc("api_list_my_referrals").then(
-        (res) => (res.error ? { data: null } : res),
-        () => ({ data: null }),
-      ),
-      supabase.rpc("api_list_my_care_plans").then(
-        (res) => (res.error ? { data: [] } : res),
-        () => ({ data: [] }),
-      ),
-    ]);
+    const [longitudinalRes, referralsRes, carePlansRes, immunizationsRes] =
+      await Promise.all([
+        supabase.rpc("api_get_patient_longitudinal_timeline", {
+          p_patient_id: patient.id,
+          p_organization_id: null,
+          p_categories: null,
+          p_limit: 100,
+          p_offset: 0,
+        }),
+        supabase.rpc("api_list_my_referrals").then(
+          (res) => (res.error ? { data: null } : res),
+          () => ({ data: null }),
+        ),
+        supabase.rpc("api_list_my_care_plans").then(
+          (res) => (res.error ? { data: [] } : res),
+          () => ({ data: [] }),
+        ),
+        supabase
+          .rpc("api_list_patient_immunizations", { p_patient_id: null })
+          .then(
+            (res) => (res.error ? { data: [] } : res),
+            () => ({ data: [] }),
+          ),
+      ]);
 
     referrals = parsePatientReferrals(referralsRes.data);
     carePlans = Array.isArray(carePlansRes.data)
       ? (carePlansRes.data as CarePlanRecord[])
+      : [];
+    immunizations = Array.isArray(immunizationsRes.data)
+      ? (immunizationsRes.data as ImmunizationRecord[])
       : [];
 
     if (!longitudinalRes.error && longitudinalRes.data) {
@@ -201,6 +214,7 @@ export default async function PatientRecordsPage() {
       ) : (
         <div className="space-y-6">
           <PatientCarePlansCard plans={carePlans} />
+          <PatientImmunizationsCard immunizations={immunizations} />
           <MotionEnter delayMs={40}>
             <PatientReferralsCard
               referrals={referrals}
