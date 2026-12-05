@@ -24,7 +24,9 @@ async function StaffShellGate({ children }: { children: React.ReactNode }) {
     redirect("/patient");
   }
 
-  return <Shell>{children}</Shell>;
+  const profile = user ? await supabase.from("patients").select("id").eq("user_id", user.id)
+    .is("merged_into", null).limit(1).maybeSingle() : null;
+  return <Shell hasPatientAccount={Boolean(profile?.data?.id)}>{children}</Shell>;
 }
 
 /** ADR-0016 S-1 — the shell mounts once for every protected staff route. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Activity, Heart, Scale, Wind } from "lucide-react";
 import {
   AreaLineChart,
@@ -73,6 +73,8 @@ export function VitalsSwitcher({
   vitals: PatientVitalsMap;
   days: number;
 }) {
+  const ids = useId();
+  const tabs = useRef<Array<HTMLButtonElement | null>>([]);
   const [selected, setSelected] = useState<VitalTabKey>("systolic_bp");
 
   const activeTab = VITAL_TABS.find((t) => t.key === selected) ?? VITAL_TABS[0];
@@ -132,7 +134,7 @@ export function VitalsSwitcher({
         aria-label="Vital sign series"
         className="grid grid-cols-2 gap-2 sm:grid-cols-4"
       >
-        {VITAL_TABS.map((tab) => {
+        {VITAL_TABS.map((tab, index) => {
           const item = vitals[tab.key];
           const isActive = tab.key === selected;
           const Icon = tab.Icon;
@@ -141,6 +143,23 @@ export function VitalsSwitcher({
               key={tab.key}
               type="button"
               role="tab"
+              id={`${ids}-${tab.key}`}
+              aria-controls={`${ids}-panel`}
+              ref={(node) => { tabs.current[index] = node; }}
+              tabIndex={isActive ? 0 : -1}
+              onKeyDown={(event) => {
+                const last = VITAL_TABS.length - 1;
+                const target: Record<string, number> = {
+                  ArrowRight: (index + 1) % VITAL_TABS.length,
+                  ArrowLeft: (index + last) % VITAL_TABS.length,
+                  Home: 0, End: last,
+                };
+                const next = target[event.key];
+                if (next == null) return;
+                event.preventDefault();
+                setSelected(VITAL_TABS[next].key);
+                tabs.current[next]?.focus();
+              }}
               aria-selected={isActive}
               onClick={() => setSelected(tab.key)}
               className={`rounded-[var(--radius-sm)] border px-3 py-2.5 text-left transition-all duration-150 ${
@@ -159,47 +178,31 @@ export function VitalsSwitcher({
                 />
               </div>
               <p className="mt-1.5 font-mono text-base font-semibold tabular-nums text-ink">
-                {fmtNum(item?.latest)}
-                <span
-                  className={`ml-1 text-[11px] font-normal ${
-                    isActive ? "text-ink-2" : "text-ink-3"
-                  }`}
-                >
-                  {item?.unit || tab.defaultUnit}
-                </span>
+                {typeof item?.latest === "number" && Number.isFinite(item.latest) ? <>
+                  {fmtNum(item.latest)} <span className="text-[11px] font-normal text-ink-2">{item.unit || tab.defaultUnit}</span>
+                </> : <span className="text-xs font-medium text-ink-3">No reading</span>}
               </p>
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-sunken/40 px-4 py-2.5 text-xs">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
-          <span className="text-ink-3">
-            Latest:{" "}
-            <strong className="font-mono font-semibold tabular-nums text-ink">
-              {fmtNum(bucket?.latest)} {unit}
-            </strong>
-          </span>
-          <span className="text-ink-3">
-            Average ({days}d):{" "}
-            <strong className="font-mono font-semibold tabular-nums text-ink">
-              {fmtNum(bucket?.avg)} {unit}
-            </strong>
-          </span>
-          <span className="text-ink-3">
-            Range:{" "}
-            <strong className="font-mono font-semibold tabular-nums text-ink">
-              {fmtNum(bucket?.min)}–{fmtNum(bucket?.max)} {unit}
-            </strong>
-          </span>
+      <div role="tabpanel" id={`${ids}-panel`} aria-labelledby={`${ids}-${selected}`} tabIndex={0} className="space-y-3 rounded-[var(--radius-sm)]">
+      {bucket && <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {pts.length > 0 && <span className="text-ink-3">Last measurement {shortLabel(pts[pts.length - 1].ts)}</span>}
+          {typeof bucket.avg === "number" && Number.isFinite(bucket.avg) && <span className="text-ink-3">
+            Average over {days} days <strong className="font-semibold text-ink">{fmtNum(bucket.avg)} {unit}</strong>
+          </span>}
+          {typeof bucket.min === "number" && Number.isFinite(bucket.min) && typeof bucket.max === "number" && Number.isFinite(bucket.max) &&
+            <span className="text-ink-3">Recorded range <strong className="font-semibold text-ink">{fmtNum(bucket.min)}–{fmtNum(bucket.max)} {unit}</strong></span>}
         </div>
         {typeof delta === "number" && Number.isFinite(delta) && (
           <span className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-ink-2">
             {delta > 0 ? `+${fmtNum(delta)}` : fmtNum(delta)} {unit} vs prior
           </span>
         )}
-      </div>
+      </div>}
 
       <AreaLineChart
         ariaLabel={`${activeTab.label} trend over the last ${days} days`}
@@ -209,6 +212,7 @@ export function VitalsSwitcher({
         height={230}
         emptyLabel={`No ${activeTab.label.toLowerCase()} readings recorded in the last ${days} days.`}
       />
+      </div>
     </div>
   );
 }

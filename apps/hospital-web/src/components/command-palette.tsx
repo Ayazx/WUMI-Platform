@@ -1,9 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { applyTheme, THEMES, type Theme } from "./theme-toggle";
+import { ModalSurface } from "./ui/modal-surface";
 
 export type CommandRoute = {
   href: string;
@@ -12,272 +13,115 @@ export type CommandRoute = {
   keywords?: string;
 };
 
-type CommandEntry =
-  | {
-      id: string;
-      kind: "route";
-      label: string;
-      subtitle: string;
-      section: string;
-      href: string;
-      searchText: string;
-    }
-  | {
-      id: string;
-      kind: "theme";
-      theme: Theme;
-      swatchClass: string;
-      label: string;
-      subtitle: string;
-      section: string;
-      searchText: string;
-    };
+type Command = { id: string; label: string; section: string; searchText: string } & (
+  | { kind: "route"; href: string }
+  | { kind: "theme"; theme: Theme; swatch: string }
+);
 
-export function CommandPalette({
-  routes,
-}: {
-  routes: readonly CommandRoute[];
-}) {
+const subscribePlatform = () => () => {};
+const platformShortcut = () => /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl+K";
+const defaultShortcut = () => "Ctrl+K";
+
+export function CommandPalette({ routes }: { routes: readonly CommandRoute[] }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  const entries = useMemo<CommandEntry[]>(() => {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const listId = useId();
+  const shortcut = useSyncExternalStore(subscribePlatform, platformShortcut, defaultShortcut);
+  const entries = useMemo(() => {
+    const result: Command[] = [];
     const seen = new Set<string>();
-    const routeEntries: CommandEntry[] = [];
-
     for (const route of routes) {
       if (!route.href || seen.has(route.href)) continue;
       seen.add(route.href);
-      routeEntries.push({
-        id: `route:${route.href}`,
-        kind: "route",
-        label: route.label,
-        subtitle: route.href,
-        section: route.section ?? "Navigate",
-        href: route.href,
-        searchText: `${route.label} ${route.href} ${route.section ?? ""} ${route.keywords ?? ""}`.toLowerCase(),
+      result.push({
+        id: route.href, kind: "route", href: route.href, label: route.label,
+        section: route.section ?? "Pages",
+        searchText: [route.label, route.href, route.section, route.keywords].join(" ").toLowerCase(),
       });
     }
-
     for (const option of THEMES) {
-      routeEntries.push({
-        id: `action:theme:${option.id}`,
-        kind: "theme",
-        theme: option.id,
-        swatchClass: option.swatchClass,
-        label: `Theme: ${option.label}`,
-        subtitle: `${option.subtitle} workstation palette`,
-        section: "Appearance",
-        searchText: `theme ${option.label} ${option.subtitle} ${option.keywords} appearance palette mode`.toLowerCase(),
+      result.push({
+        id: `theme-${option.id}`, kind: "theme", theme: option.id, swatch: option.swatchClass,
+        label: `Use ${option.label} theme`, section: "Appearance",
+        searchText: `theme ${option.label} ${option.subtitle} ${option.keywords} appearance`.toLowerCase(),
       });
     }
-
-    return routeEntries;
+    return result;
   }, [routes]);
-
-  const filtered = useMemo(() => {
-    const trimmed = query.trim().toLowerCase();
-    if (!trimmed) return entries;
-    return entries.filter((entry) => entry.searchText.includes(trimmed));
-  }, [entries, query]);
-
-  const closePalette = useCallback(() => {
-    setOpen(false);
-    setQuery("");
-    setActiveIndex(0);
-  }, []);
-
-  const executeEntry = useCallback(
-    (entry: CommandEntry) => {
-      if (entry.kind === "route") {
-        closePalette();
-        router.push(entry.href);
-      } else {
-        applyTheme(entry.theme);
-        closePalette();
-      }
-    },
-    [closePalette, router],
-  );
-
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const matches = entries.filter((entry) => words.every((word) => entry.searchText.includes(word)));
+  const index = Math.min(activeIndex, matches.length - 1);
+  const activeId = index >= 0 ? `${listId}-${index}` : undefined;
   useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((prev) => {
-          if (prev) {
-            setQuery("");
-            setActiveIndex(0);
-            return false;
-          }
-          return true;
-        });
-      } else if (event.key === "Escape" && open) {
-        event.preventDefault();
-        closePalette();
-      }
-    };
+    if (open && activeId) document.getElementById(activeId)?.scrollIntoView({ block: "nearest" });
+  }, [open, activeId]);
 
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, closePalette]);
-
+  const close = useCallback(() => { setOpen(false); setQuery(""); setActiveIndex(0); }, []);
   useEffect(() => {
-    if (!open) return;
-    const timer = window.setTimeout(() => {
-      inputRef.current?.focus();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [open]);
-
-  const clampedIndex =
-    filtered.length === 0 ? 0 : Math.min(activeIndex, filtered.length - 1);
-
-  const onInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "ArrowDown") {
+    function keydown(event: KeyboardEvent) {
+      if (event.defaultPrevented || event.repeat || !(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      if (!open && document.querySelector('dialog[open], [role="dialog"][aria-modal="true"]')) return;
       event.preventDefault();
-      if (filtered.length > 0) {
-        setActiveIndex((prev) => (prev + 1) % filtered.length);
-      }
-    } else if (event.key === "ArrowUp") {
-      event.preventDefault();
-      if (filtered.length > 0) {
-        setActiveIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
-      }
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      const target = filtered[clampedIndex];
-      if (target) {
-        executeEntry(target);
-      }
+      if (open) close();
+      else setOpen(true);
     }
-  };
+    window.addEventListener("keydown", keydown);
+    return () => window.removeEventListener("keydown", keydown);
+  }, [open, close]);
 
-  return (
-    <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="inline-flex h-8 max-w-full items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 text-xs text-ink-3 shadow-[var(--lift-sm)] transition-colors duration-150 hover:bg-hover hover:text-ink"
-      >
-        <Search className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-        <span className="truncate">Quick jump</span>
-        <kbd
-          aria-hidden="true"
-          className="rounded-[var(--radius-sm)] border border-line bg-raised px-1.5 py-0.5 font-mono text-[10px] font-medium text-ink-2"
-        >
-          ⌘K
-        </kbd>
-      </button>
+  function choose(entry: Command) {
+    close();
+    if (entry.kind === "theme") applyTheme(entry.theme);
+    else router.push(entry.href);
+  }
 
-      {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center bg-sunken/75 px-4 pt-[12vh] backdrop-blur-xs"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closePalette();
+  return <>
+    <button ref={trigger} type="button" aria-keyshortcuts="Control+k Meta+k" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => setOpen(true)} className="inline-flex min-h-9 items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 text-sm font-medium text-ink hover:bg-hover">
+      <Search className="h-4 w-4" aria-hidden="true" /> Search
+      <kbd aria-hidden="true" className="hidden font-mono text-xs text-ink-3 sm:inline">{shortcut}</kbd>
+    </button>
+    {open && <ModalSurface label="Find a page or action" triggerRef={trigger} initialFocusRef={input} onClose={close} className="max-w-lg">
+      <div className="flex items-center gap-2 border-b border-line p-3">
+        <Search className="h-4 w-4 shrink-0 text-accent-ink" aria-hidden="true" />
+        <input ref={input} type="text" role="combobox" aria-label="Search pages and actions" aria-autocomplete="list"
+          aria-expanded="true" aria-controls={listId} aria-activedescendant={activeId}
+          className="min-w-0 flex-1 rounded-[var(--radius-sm)] bg-raised px-2 py-2 text-sm text-ink placeholder:text-ink-3"
+          placeholder="Find a page or action" value={query}
+          onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || !matches.length) return;
+            if (event.key === "Enter") { event.preventDefault(); choose(matches[index]); }
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+              event.preventDefault();
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              setActiveIndex((index + step + matches.length) % matches.length);
             }
           }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Command palette"
-            className="w-full max-w-lg overflow-hidden rounded-[var(--radius-lg)] border border-line-strong bg-raised shadow-[var(--lift-md)]"
-          >
-            <div className="flex items-center gap-2.5 border-b border-line bg-band/60 px-4 py-3">
-              <Search
-                className="h-4 w-4 shrink-0 text-accent-ink"
-                aria-hidden="true"
-              />
-              <input
-                ref={inputRef}
-                type="text"
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setActiveIndex(0);
-                }}
-                onKeyDown={onInputKeyDown}
-                placeholder="Jump to a desk, dashboard, or action…"
-                aria-label="Filter routes and actions"
-                className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-ink-4 focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={closePalette}
-                aria-label="Close command palette"
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-ink-3 transition-colors hover:bg-hover hover:text-ink"
-              >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="max-h-80 overflow-y-auto p-2">
-              {filtered.length === 0 ? (
-                <p className="px-3 py-8 text-center text-xs text-ink-3">
-                  No matching routes or actions for &ldquo;{query}&rdquo;.
-                </p>
-              ) : (
-                <ul role="listbox" aria-label="Matching commands" className="space-y-1">
-                  {filtered.map((entry, index) => {
-                    const isSelected = index === clampedIndex;
-                    return (
-                      <li key={entry.id} role="option" aria-selected={isSelected}>
-                        <button
-                          type="button"
-                          onMouseEnter={() => setActiveIndex(index)}
-                          onClick={() => executeEntry(entry)}
-                          className={`flex w-full items-center justify-between gap-3 rounded-[var(--radius-sm)] px-3 py-2.5 text-left transition-colors ${
-                            isSelected
-                              ? "bg-accent-surface text-ink"
-                              : "text-ink-2 hover:bg-hover hover:text-ink"
-                          }`}
-                        >
-                          <div className="flex min-w-0 items-center gap-2.5">
-                            {entry.kind === "theme" ? (
-                              <span
-                                aria-hidden="true"
-                                className={`h-4 w-4 shrink-0 rounded-full border border-line-strong ${entry.swatchClass}`}
-                              />
-                            ) : (
-                              <ArrowRight
-                                className={`h-3.5 w-3.5 shrink-0 ${
-                                  isSelected ? "text-accent-ink" : "text-ink-4"
-                                }`}
-                                aria-hidden="true"
-                              />
-                            )}
-                            <div className="min-w-0">
-                              <p className="truncate text-sm font-medium text-ink">
-                                {entry.label}
-                              </p>
-                              <p className="truncate font-mono text-[11px] text-ink-3">
-                                {entry.subtitle}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="shrink-0 rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.08em] text-ink-3">
-                            {entry.section}
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between gap-2 border-t border-line bg-sunken/70 px-4 py-2 font-mono text-[10px] text-ink-4">
-              <span>↑↓ navigate · ↵ select</span>
-              <span>ESC close</span>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
-  );
+        />
+        <button type="button" aria-label="Close search" onClick={close} className="rounded-[var(--radius-sm)] p-2 text-ink-2 hover:bg-hover">
+          <X className="h-4 w-4" aria-hidden="true"/>
+        </button>
+      </div>
+      <ul id={listId} role="listbox" aria-label="Matching pages and actions" className="max-h-[min(55dvh,24rem)] overflow-y-auto p-2">
+        {matches.map((entry, position) =>
+          <li key={entry.id} id={`${listId}-${position}`} role="option" aria-selected={position === index}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => choose(entry)}
+            className={`flex cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-sm)] px-3 py-2.5 text-sm text-ink hover:bg-hover ${position === index ? "bg-accent-surface font-semibold" : ""}`}>
+            <span className="flex min-w-0 items-center gap-2">
+              {entry.kind === "theme" && <span aria-hidden="true" className={`h-4 w-4 shrink-0 rounded-full border border-line-strong ${entry.swatch}`} />}
+              {entry.label}
+            </span>
+            <span className="text-xs text-ink-2">{entry.section}</span>
+          </li>,
+        )}
+      </ul>
+      {matches.length === 0 && <p role="status" className="px-5 pb-5 text-sm text-ink-2">No matches. Try another search.</p>}
+    </ModalSurface>}
+  </>;
 }

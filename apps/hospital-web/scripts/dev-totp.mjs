@@ -11,14 +11,21 @@ const secret = execFileSync(
   "docker",
   [
     "exec",
+    "-i",
     "supabase_db_wumi-health",
     "psql",
     "-U",
     "postgres",
-    "-tAc",
-    `select secret from auth.mfa_factors where status = 'verified' and user_id = (select id from auth.users where email = '${email}') limit 1;`,
+    "-XAtq",
+    "-v",
+    "ON_ERROR_STOP=1",
+    "-v",
+    `seed_email=${email}`,
   ],
-  { encoding: "utf8" },
+  {
+    encoding: "utf8",
+    input: "select secret from auth.mfa_factors where status = 'verified' and user_id = (select id from auth.users where email = :'seed_email') limit 1;\n",
+  },
 ).trim();
 
 if (!secret) throw new Error(`no verified TOTP factor for ${email}`);

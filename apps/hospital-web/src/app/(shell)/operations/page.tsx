@@ -78,9 +78,7 @@ const stamp = (value: string | null | undefined) =>
 
 const humanizeCode = (value: string | null | undefined) => {
   if (!value) return "Emergency access";
-  return value
-    .replace(/_/g, " ")
-    .replace(/\b\w/g, (c) => c.toUpperCase());
+  return value.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 };
 
 const SEVERITY_TONES: Record<string, string> = {
@@ -150,9 +148,9 @@ export default async function OperationsPage({
       })
     : { data: [] as unknown[], error: null };
 
-  const canManage = (
-    (permissionData ?? []) as { permission: string; granted: boolean }[]
-  ).some((p) => p.permission === "staff.manage" && p.granted);
+  const canManage = ((permissionData ?? []) as { permission: string; granted: boolean }[]).some(
+    (p) => p.permission === "staff.manage" && p.granted,
+  );
 
   const { data: bgData, error: bgError } =
     facility && canManage
@@ -177,17 +175,20 @@ export default async function OperationsPage({
   const stats: StatItem[] = [
     {
       label: "Write status",
-      value: frozen ? "Stopped" : "Open",
-      detail: frozen
-        ? `since ${stamp(state.since)}`
-        : "all clinical writes allowed",
-      tone: frozen ? "danger" : "accent",
+      value: stateError ? "Unavailable" : frozen ? "Stopped" : "Open",
+      detail: stateError
+        ? "Facility status could not be loaded"
+        : frozen
+          ? `since ${stamp(state.since)}`
+          : "all clinical writes allowed",
+      tone: stateError ? "warn" : frozen ? "danger" : "accent",
     },
     {
       label: "Open incidents",
-      value: incidents.length,
-      detail:
-        unacknowledged > 0
+      value: incidentError ? "Unavailable" : incidents.length,
+      detail: incidentError
+        ? "Incident list could not be loaded"
+        : unacknowledged > 0
           ? `${unacknowledged} awaiting acknowledgement`
           : "all open incidents acknowledged",
       tone: incidents.length > 0 ? "warn" : "default",
@@ -196,12 +197,13 @@ export default async function OperationsPage({
       ? [
           {
             label: "Break-glass reviews",
-            value: bgPending,
-            detail:
-              bgEvents.length > 0
+            value: bgError ? "Unavailable" : bgPending,
+            detail: bgError
+              ? "Reviews could not be loaded"
+              : bgEvents.length > 0
                 ? `${bgEvents.length} emergency grant${bgEvents.length === 1 ? "" : "s"} in last 30d`
                 : "0 emergency grants in last 30d",
-            href: "#break-glass-queue",
+            href: bgError ? undefined : "#break-glass-queue",
             tone: bgPending > 0 ? ("warn" as const) : ("default" as const),
           },
         ]
@@ -209,13 +211,15 @@ export default async function OperationsPage({
           {
             label: "Freeze control",
             value: "View only",
-            detail: "requires staff.manage",
+            detail: "Facility administrators control updates",
           },
         ]),
     {
       label: "Last state change",
-      value: frozen ? stamp(state.since) : stamp(state.unfrozen_at),
-      detail: state.reason ?? "no recent freeze recorded",
+      value: stateError ? "Unavailable" : frozen ? stamp(state.since) : stamp(state.unfrozen_at),
+      detail: stateError
+        ? "Facility status could not be loaded"
+        : (state.reason ?? "No recent pause recorded"),
     },
   ];
 
@@ -225,203 +229,44 @@ export default async function OperationsPage({
         <PageHeader
           kicker="Facility Governance"
           title="Operations"
-          subtitle={`${facility ? `${facility.name}.` : "No facility is visible to your account."} Freezing stops every write at this facility — whichever screen makes it. Reads keep working, and nobody loses a role.`}
+          subtitle={`${facility ? `${facility.name}.` : "No facility is visible to your account."} Review emergency access, incidents and facility-wide controls.`}
         />
       </MotionEnter>
 
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {sp.ok === "frozen" && (
         <Banner tone="warn">
-          Writes are now refused at this facility. The reason is recorded.
-          Charts can still be opened.
+          Writes are now refused at this facility. The reason is recorded. Charts can still be
+          opened.
         </Banner>
       )}
-      {sp.ok === "unfrozen" && (
-        <Banner>Writes are allowed again. The reason is recorded.</Banner>
-      )}
+      {sp.ok === "unfrozen" && <Banner>Writes are allowed again. The reason is recorded.</Banner>}
       {sp.ok === "logged" && (
-        <Banner>
-          Incident recorded. Someone should acknowledge it next.
-        </Banner>
+        <Banner>Incident recorded. Someone should acknowledge it next.</Banner>
       )}
       {sp.ok === "acknowledged" && <Banner>Incident acknowledged.</Banner>}
-      {sp.ok === "resolved" && (
-        <Banner>Incident resolved, with the summary you wrote.</Banner>
-      )}
+      {sp.ok === "resolved" && <Banner>Incident resolved, with the summary you wrote.</Banner>}
       {sp.ok === "bg_reviewed" && (
         <Banner tone="success">
-          Emergency break-glass review recorded. The clinician has been notified
-          and the audit trail is sealed.
+          Emergency break-glass review recorded. The clinician has been notified and the audit trail
+          is sealed.
         </Banner>
       )}
 
       {stateError && <Banner tone="warn">{refusal(stateError.message)}</Banner>}
-      {incidentError && (
-        <Banner tone="warn">{refusal(incidentError.message)}</Banner>
-      )}
+      {incidentError && <Banner tone="warn">{refusal(incidentError.message)}</Banner>}
       {permError && <Banner tone="warn">{refusal(permError.message)}</Banner>}
       {bgError && <Banner tone="warn">{refusal(bgError.message)}</Banner>}
 
       {!facility ? null : (
         <div className="space-y-8">
-          <MotionEnter delayMs={40}>
-            <StatGrid items={stats} />
-          </MotionEnter>
-
-          <MotionEnter delayMs={80}>
-            <div className="grid gap-6 lg:grid-cols-2">
-              <SectionCard
-                title={frozen ? "Writes are stopped" : "Writes are open"}
-                titleId="freeze-heading"
-                description="Facility-wide write circuit breaker. Reads remain available at all times."
-                action={
-                  frozen ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
-                      <Lock className="h-3 w-3" aria-hidden="true" />
-                      <span>Frozen</span>
-                    </span>
-                  ) : (
-                    <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-success/35 bg-success-surface px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-success">
-                      <Unlock className="h-3 w-3" aria-hidden="true" />
-                      <span>Active</span>
-                    </span>
-                  )
-                }
-              >
-                {frozen ? (
-                  <div className="space-y-4">
-                    <div className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3.5 py-3 text-sm text-danger">
-                      <p className="font-medium">
-                        Frozen since {stamp(state.since)}. Reason:{" "}
-                        {state.reason ?? "—"}
-                      </p>
-                    </div>
-                    <p className="text-xs leading-relaxed text-ink-3">
-                      Reads are unaffected. A super_admin can also lift this; a
-                      freeze applied by a super_admin is still liftable here,
-                      which is why an incident caused by this facility&apos;s
-                      own administrator needs a super_admin to hold it.
-                    </p>
-                    {canManage ? (
-                      <form action={setFreeze} className="grid gap-3 pt-1">
-                        <input
-                          type="hidden"
-                          name="organizationId"
-                          value={facility.id}
-                        />
-                        <input type="hidden" name="frozen" value="false" />
-                        <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
-                          What was found and resolved
-                          <input
-                            name="reason"
-                            required
-                            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
-                          />
-                        </label>
-                        <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
-                          <Unlock className="h-4 w-4" aria-hidden="true" />
-                          <span>Allow writes again</span>
-                        </SubmitButton>
-                      </form>
-                    ) : (
-                      <p className="text-sm text-ink-3">
-                        Only an administrator at this facility can allow writes
-                        again.
-                      </p>
-                    )}
-                  </div>
-                ) : (
-                  <div className="space-y-4">
-                    {state.unfrozen_at && (
-                      <p className="rounded-[var(--radius-sm)] border border-line bg-sunken px-3.5 py-2.5 text-xs text-ink-3">
-                        Last lifted {stamp(state.unfrozen_at)}. Reason then:{" "}
-                        {state.reason ?? "—"}
-                      </p>
-                    )}
-                    {canManage ? (
-                      <form action={setFreeze} className="grid gap-3">
-                        <input
-                          type="hidden"
-                          name="organizationId"
-                          value={facility.id}
-                        />
-                        <input type="hidden" name="frozen" value="true" />
-                        <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
-                          What you observed and why writes must stop
-                          <input
-                            name="reason"
-                            required
-                            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
-                          />
-                        </label>
-                        <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20">
-                          <Lock className="h-4 w-4" aria-hidden="true" />
-                          <span>Stop all writes</span>
-                        </SubmitButton>
-                      </form>
-                    ) : (
-                      <p className="text-sm text-ink-3">
-                        Your role cannot stop writes. Ask an administrator at
-                        this facility.
-                      </p>
-                    )}
-                  </div>
-                )}
-              </SectionCard>
-
-              <SectionCard
-                title="Record an incident"
-                titleId="log-heading"
-                description="The row is the memory; a chat message is not. No patient identifiers here — reference the chart in the ticket system instead."
-              >
-                <form action={logIncident} className="grid gap-4">
-                  <input
-                    type="hidden"
-                    name="organizationId"
-                    value={facility.id}
-                  />
-                  <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
-                    Severity
-                    <select
-                      name="severity"
-                      defaultValue="sev2"
-                      className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
-                    >
-                      <option value="sev1">
-                        sev1 — data at risk or crossed between patients
-                      </option>
-                      <option value="sev2">
-                        sev2 — a capability is wrong for real work
-                      </option>
-                      <option value="sev3">
-                        sev3 — cosmetic or a single user
-                      </option>
-                    </select>
-                  </label>
-                  <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
-                    One line: what is wrong
-                    <input
-                      name="title"
-                      required
-                      className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
-                    />
-                  </label>
-                  <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
-                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                    <span>Record incident</span>
-                  </SubmitButton>
-                </form>
-              </SectionCard>
-            </div>
-          </MotionEnter>
-
-          {canManage && (
-            <MotionEnter delayMs={120}>
+          {canManage && !bgError && (
+            <MotionEnter delayMs={0}>
               <div id="break-glass-queue" className="scroll-mt-20">
                 <SectionCard
-                  title="Emergency Break-Glass Review Queue"
+                  title="Review emergency access"
                   titleId="break-glass-heading"
-                  description="Audited emergency chart overrides over the last 30 days. Patients are identified by App ID only; self-review is blocked by policy."
+                  description="Emergency chart access in the last 30 days. Another administrator must review each grant."
                   action={
                     bgPending > 0 ? (
                       <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
@@ -439,164 +284,145 @@ export default async function OperationsPage({
                 >
                   {bgEvents.length === 0 ? (
                     <EmptyState
-                      icon={
-                        <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-                      }
+                      icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
                       title="No emergency break-glass grants in the last 30 days"
                       description="When a clinician invokes emergency break-glass access on a chart without active consent, the grant appears here for independent administrative review."
                     />
                   ) : (
                     <ul className="space-y-4">
-                      {bgEvents.map((ev) => {
-                        const isSelf = Boolean(
-                          user?.id && ev.actor_user_id === user.id,
-                        );
-                        const outcomeMeta = ev.review
-                          ? OUTCOME_TONES[ev.review.outcome] ?? {
-                              badge:
-                                "border-line-strong bg-sunken text-ink-2",
-                              label: humanizeCode(ev.review.outcome),
-                            }
-                          : null;
+                      {[...bgEvents]
+                        .sort((a, b) => Number(Boolean(a.review)) - Number(Boolean(b.review)))
+                        .map((ev) => {
+                          const isSelf = Boolean(user?.id && ev.actor_user_id === user.id);
+                          const outcomeMeta = ev.review
+                            ? (OUTCOME_TONES[ev.review.outcome] ?? {
+                                badge: "border-line-strong bg-sunken text-ink-2",
+                                label: humanizeCode(ev.review.outcome),
+                              })
+                            : null;
 
-                        return (
-                          <li
-                            key={ev.grant_id}
-                            className="rounded-[var(--radius-md)] border border-line bg-sunken/50 p-4"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
-                                  <ShieldAlert
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  <span>{humanizeCode(ev.reason_code)}</span>
-                                </span>
-                                <span className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-0.5 font-mono text-xs font-medium text-ink">
-                                  {ev.patient_app_id}
-                                </span>
-                                {ev.is_live ? (
-                                  <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
-                                    <Clock
-                                      className="h-3 w-3"
-                                      aria-hidden="true"
-                                    />
-                                    <span>Active grant</span>
+                          return (
+                            <li
+                              key={ev.grant_id}
+                              className="rounded-[var(--radius-md)] border border-line bg-sunken/50 p-4"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                    <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                                    <span>{humanizeCode(ev.reason_code)}</span>
+                                  </span>
+                                  <span className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-0.5 font-mono text-xs font-medium text-ink">
+                                    {ev.patient_app_id}
+                                  </span>
+                                  {ev.is_live ? (
+                                    <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                                      <Clock className="h-3 w-3" aria-hidden="true" />
+                                      <span>Active grant</span>
+                                    </span>
+                                  ) : (
+                                    <span className="font-mono text-[11px] text-ink-3">
+                                      Expired
+                                    </span>
+                                  )}
+                                </div>
+
+                                {outcomeMeta ? (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${outcomeMeta.badge}`}
+                                  >
+                                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                                    <span>{outcomeMeta.label}</span>
                                   </span>
                                 ) : (
-                                  <span className="font-mono text-[11px] text-ink-3">
-                                    Expired
+                                  <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                                    Awaiting review
                                   </span>
                                 )}
                               </div>
 
-                              {outcomeMeta ? (
-                                <span
-                                  className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${outcomeMeta.badge}`}
-                                >
-                                  <CheckCircle2
-                                    className="h-3 w-3"
-                                    aria-hidden="true"
-                                  />
-                                  <span>{outcomeMeta.label}</span>
+                              <p className="mt-2 text-sm text-ink">
+                                <span className="font-semibold">
+                                  {ev.actor_name ?? "Clinician"}
                                 </span>
-                              ) : (
-                                <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
-                                  Awaiting review
+                                <span className="text-ink-3">
+                                  {" "}
+                                  · Granted {stamp(ev.started_at)} · Expires {stamp(ev.expires_at)}
                                 </span>
-                              )}
-                            </div>
-
-                            <p className="mt-2 text-sm text-ink">
-                              <span className="font-semibold">
-                                {ev.actor_name ?? "Clinician"}
-                              </span>
-                              <span className="text-ink-3">
-                                {" "}
-                                · Granted {stamp(ev.started_at)} · Expires{" "}
-                                {stamp(ev.expires_at)}
-                              </span>
-                            </p>
-
-                            {ev.reason && (
-                              <p className="mt-1.5 rounded-[var(--radius-sm)] border border-line bg-surface/70 px-3 py-2 text-xs leading-relaxed text-ink-2">
-                                <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
-                                  Justification:{" "}
-                                </span>
-                                {ev.reason}
                               </p>
-                            )}
 
-                            {ev.review ? (
-                              <div className="mt-3 border-t border-line pt-3 text-xs text-ink-2">
-                                <p className="font-mono text-[11px] text-ink-3">
-                                  Reviewed by{" "}
-                                  <span className="font-medium text-ink">
-                                    {ev.review.reviewer_name ?? "Administrator"}
-                                  </span>{" "}
-                                  on {stamp(ev.review.reviewed_at)}
+                              {ev.reason && (
+                                <p className="mt-1.5 rounded-[var(--radius-sm)] border border-line bg-surface/70 px-3 py-2 text-xs leading-relaxed text-ink-2">
+                                  <span className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+                                    Justification:{" "}
+                                  </span>
+                                  {ev.reason}
                                 </p>
-                                {ev.review.note && (
-                                  <p className="mt-1 text-ink-2">
-                                    {ev.review.note}
+                              )}
+
+                              {ev.review ? (
+                                <div className="mt-3 border-t border-line pt-3 text-xs text-ink-2">
+                                  <p className="font-mono text-[11px] text-ink-3">
+                                    Reviewed by{" "}
+                                    <span className="font-medium text-ink">
+                                      {ev.review.reviewer_name ?? "Administrator"}
+                                    </span>{" "}
+                                    on {stamp(ev.review.reviewed_at)}
                                   </p>
-                                )}
-                              </div>
-                            ) : isSelf ? (
-                              <p className="mt-3 border-t border-line pt-3 text-xs text-ink-3">
-                                Self-review is blocked by policy — another
-                                facility administrator must sign off on this
-                                emergency grant.
-                              </p>
-                            ) : (
-                              <form
-                                action={reviewBreakGlass}
-                                className="mt-3 grid gap-3 border-t border-line pt-3 sm:grid-cols-[180px_1fr_auto] sm:items-end"
-                              >
-                                <input
-                                  type="hidden"
-                                  name="grantId"
-                                  value={ev.grant_id}
-                                />
-                                <label className="grid gap-1 text-xs font-medium uppercase tracking-wide text-ink-3">
-                                  Outcome
-                                  <select
-                                    name="outcome"
-                                    defaultValue="justified"
-                                    className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                                  {ev.review.note && (
+                                    <p className="mt-1 text-ink-2">{ev.review.note}</p>
+                                  )}
+                                </div>
+                              ) : isSelf ? (
+                                <p className="mt-3 border-t border-line pt-3 text-xs text-ink-3">
+                                  Another facility administrator must review your emergency access.
+                                </p>
+                              ) : (
+                                <details className="mt-3 border-t border-line pt-3">
+                                  <summary className="cursor-pointer text-sm font-semibold text-accent-ink">
+                                    Review this event
+                                  </summary>
+                                  <form
+                                    action={reviewBreakGlass}
+                                    className="mt-3 grid gap-3 pt-3 sm:grid-cols-[180px_1fr_auto] sm:items-end"
                                   >
-                                    <option value="justified">Justified</option>
-                                    <option value="needs_follow_up">
-                                      Needs follow-up
-                                    </option>
-                                    <option value="unjustified">
-                                      Unjustified
-                                    </option>
-                                  </select>
-                                </label>
-                                <label className="grid gap-1 text-xs font-medium uppercase tracking-wide text-ink-3">
-                                  Audit review note (min 10 chars)
-                                  <input
-                                    name="note"
-                                    required
-                                    minLength={10}
-                                    placeholder="Document audit determination (no patient names)..."
-                                    className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
-                                  />
-                                </label>
-                                <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
-                                  <ClipboardCheck
-                                    className="h-4 w-4"
-                                    aria-hidden="true"
-                                  />
-                                  <span>Record review</span>
-                                </SubmitButton>
-                              </form>
-                            )}
-                          </li>
-                        );
-                      })}
+                                    <input type="hidden" name="grantId" value={ev.grant_id} />
+                                    <label className="grid gap-1 text-xs font-medium uppercase tracking-wide text-ink-3">
+                                      Outcome
+                                      <select
+                                        name="outcome"
+                                        required
+                                        defaultValue=""
+                                        className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                                      >
+                                        <option value="" disabled>
+                                          Choose an outcome
+                                        </option>
+                                        <option value="justified">Justified</option>
+                                        <option value="needs_follow_up">Needs follow-up</option>
+                                        <option value="unjustified">Unjustified</option>
+                                      </select>
+                                    </label>
+                                    <label className="grid gap-1 text-xs font-medium uppercase tracking-wide text-ink-3">
+                                      Why you chose this outcome (at least 10 characters)
+                                      <input
+                                        name="note"
+                                        required
+                                        minLength={10}
+                                        placeholder="Leave out patient names and identifiers"
+                                        className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                                      />
+                                    </label>
+                                    <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                                      <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                                      <span>Record review</span>
+                                    </SubmitButton>
+                                  </form>
+                                </details>
+                              )}
+                            </li>
+                          );
+                        })}
                     </ul>
                   )}
                 </SectionCard>
@@ -604,14 +430,153 @@ export default async function OperationsPage({
             </MotionEnter>
           )}
 
+          <MotionEnter delayMs={40}>
+            <StatGrid items={stats} />
+          </MotionEnter>
+
+          <MotionEnter delayMs={80}>
+            <div className="grid gap-6 lg:grid-cols-2">
+              <SectionCard
+                title={
+                  stateError
+                    ? "Facility update status unavailable"
+                    : frozen
+                      ? "Writes are stopped"
+                      : "Writes are open"
+                }
+                titleId="freeze-heading"
+                description="Pausing updates affects every staff member at this facility. Existing records stay available to read."
+                action={
+                  stateError ? undefined : frozen ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
+                      <Lock className="h-3 w-3" aria-hidden="true" />
+                      <span>Frozen</span>
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-success/35 bg-success-surface px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-success">
+                      <Unlock className="h-3 w-3" aria-hidden="true" />
+                      <span>Active</span>
+                    </span>
+                  )
+                }
+              >
+                {stateError ? (
+                  <p className="text-sm text-ink-2">
+                    Reload the page to check whether updates are paused.
+                  </p>
+                ) : frozen ? (
+                  <div className="space-y-4">
+                    <div className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3.5 py-3 text-sm text-danger">
+                      <p className="font-medium">
+                        Frozen since {stamp(state.since)}. Reason: {state.reason ?? "—"}
+                      </p>
+                    </div>
+                    <p className="text-xs leading-relaxed text-ink-3">
+                      Staff can still read records. Contact a platform administrator if the incident
+                      involves a facility administrator.
+                    </p>
+                    {canManage ? (
+                      <form action={setFreeze} className="grid gap-3 pt-1">
+                        <input type="hidden" name="organizationId" value={facility.id} />
+                        <input type="hidden" name="frozen" value="false" />
+                        <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
+                          What was found and resolved
+                          <input
+                            name="reason"
+                            required
+                            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                          />
+                        </label>
+                        <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                          <Unlock className="h-4 w-4" aria-hidden="true" />
+                          <span>Allow writes again</span>
+                        </SubmitButton>
+                      </form>
+                    ) : (
+                      <p className="text-sm text-ink-3">
+                        Only an administrator at this facility can allow writes again.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {state.unfrozen_at && (
+                      <p className="rounded-[var(--radius-sm)] border border-line bg-sunken px-3.5 py-2.5 text-xs text-ink-3">
+                        Last lifted {stamp(state.unfrozen_at)}. Reason then: {state.reason ?? "—"}
+                      </p>
+                    )}
+                    {canManage ? (
+                      <form action={setFreeze} className="grid gap-3">
+                        <input type="hidden" name="organizationId" value={facility.id} />
+                        <input type="hidden" name="frozen" value="true" />
+                        <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
+                          What you observed and why writes must stop
+                          <input
+                            name="reason"
+                            required
+                            className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                          />
+                        </label>
+                        <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20">
+                          <Lock className="h-4 w-4" aria-hidden="true" />
+                          <span>Stop all writes</span>
+                        </SubmitButton>
+                      </form>
+                    ) : (
+                      <p className="text-sm text-ink-3">
+                        Your role cannot stop writes. Ask an administrator at this facility.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </SectionCard>
+
+              <SectionCard
+                title="Record an incident"
+                titleId="log-heading"
+                description="Describe what happened. Keep patient names and identifiers in the clinical record."
+              >
+                <form action={logIncident} className="grid gap-4">
+                  <input type="hidden" name="organizationId" value={facility.id} />
+                  <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
+                    Severity
+                    <select
+                      name="severity"
+                      defaultValue="sev2"
+                      className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                    >
+                      <option value="sev1">sev1 — data at risk or crossed between patients</option>
+                      <option value="sev2">sev2 — a capability is wrong for real work</option>
+                      <option value="sev3">sev3 — cosmetic or a single user</option>
+                    </select>
+                  </label>
+                  <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
+                    Describe the issue in one line
+                    <input
+                      name="title"
+                      required
+                      className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                    />
+                  </label>
+                  <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                    <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                    <span>Record incident</span>
+                  </SubmitButton>
+                </form>
+              </SectionCard>
+            </div>
+          </MotionEnter>
+
           <MotionEnter delayMs={160}>
             <SectionCard
               title="Open incidents"
               titleId="incidents-heading"
-              description="Acknowledge active incidents as you pick them up, and record a non-PHI summary when resolving."
+              description="Acknowledge active incidents as you pick them up, and record a summary without patient details when resolving."
               noPadding={incidents.length === 0}
             >
-              {incidents.length === 0 ? (
+              {incidentError ? (
+                <p className="p-4 text-sm text-ink-2">The incident list could not be loaded.</p>
+              ) : incidents.length === 0 ? (
                 <EmptyState
                   icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
                   title="Nothing open at this facility."
@@ -621,8 +586,7 @@ export default async function OperationsPage({
                 <ul className="space-y-4">
                   {incidents.map((i) => {
                     const sevClass =
-                      SEVERITY_TONES[i.severity.toLowerCase()] ??
-                      SEVERITY_TONES.sev3;
+                      SEVERITY_TONES[i.severity.toLowerCase()] ?? SEVERITY_TONES.sev3;
                     return (
                       <li
                         key={i.id}
@@ -632,35 +596,21 @@ export default async function OperationsPage({
                           <span
                             className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${sevClass}`}
                           >
-                            <ShieldAlert
-                              className="h-3 w-3"
-                              aria-hidden="true"
-                            />
+                            <ShieldAlert className="h-3 w-3" aria-hidden="true" />
                             <span>{i.severity}</span>
                           </span>
-                          <p className="text-sm font-semibold text-ink">
-                            {i.title}
-                          </p>
+                          <p className="text-sm font-semibold text-ink">{i.title}</p>
                         </div>
                         <p className="mt-1.5 font-mono text-xs text-ink-3">
                           Detected {stamp(i.detected_at)} · acknowledged{" "}
-                          {i.acknowledged_at
-                            ? stamp(i.acknowledged_at)
-                            : "not yet"}
+                          {i.acknowledged_at ? stamp(i.acknowledged_at) : "not yet"}
                         </p>
 
                         {!i.acknowledged_at && (
                           <form action={acknowledgeIncident} className="mt-3">
-                            <input
-                              type="hidden"
-                              name="incidentId"
-                              value={i.id}
-                            />
+                            <input type="hidden" name="incidentId" value={i.id} />
                             <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-hover hover:text-ink">
-                              <ClipboardCheck
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
+                              <ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>Acknowledge — I am picking this up</span>
                             </SubmitButton>
                           </form>
@@ -679,10 +629,7 @@ export default async function OperationsPage({
                             />
                           </label>
                           <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
-                            <CheckCircle2
-                              className="h-4 w-4"
-                              aria-hidden="true"
-                            />
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                             <span>Resolve</span>
                           </SubmitButton>
                         </form>

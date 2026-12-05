@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
-import { refusal, refusalHttpStatus } from "@/lib/errors";
-import { selectedFacility } from "@/lib/facility-context";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { refusal, refusalHttpStatus, publicErrorCode } from "@/lib/errors";
+import { isFhirBundle, staffExportFormat } from "@/lib/record-export";
+import { readFacilities, selectedFacility } from "@/lib/facility-context";
+import { apiSession } from "@/lib/auth/api-session";
 
 export const instant = false;
 
@@ -17,44 +18,37 @@ export async function GET(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id } = await params;
-  const supabase = await createServerSupabase();
+  const { supabase, denial } = await apiSession();
+  if (denial) return denial;
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json(
-      { data: null, error: { code: "not_authenticated", message: refusal("not_authenticated") } },
-      { status: 401 },
-    );
-  }
-
-  const facility = await selectedFacility(supabase);
-  if (!facility) {
+  const [facility, memberships] = await Promise.all([selectedFacility(supabase), readFacilities(supabase)]);
+  const format = staffExportFormat(facility?.organization_id, memberships);
+  if (!facility || !format) {
     return NextResponse.json(
       { data: null, error: { code: "not_authorized", message: refusal("not_authorized") } },
       { status: 403 },
     );
   }
 
-  const { data, error } = await supabase.rpc("api_export_patient_record", {
-    p_patient_id: id,
-  });
+  const { data, error } = format === "fhir"
+    ? await supabase.rpc("api_export_fhir_bundle", { p_patient_id: id, p_organization_id: facility.organization_id })
+    : await supabase.rpc("api_export_patient_record", { p_patient_id: id });
 
   if (error) {
     return NextResponse.json(
-      { data: null, error: { code: error.message, message: refusal(error.message) } },
+      { data: null, error: { code: publicErrorCode(error.message), message: refusal(error.message) } },
       { status: refusalHttpStatus(error.message) },
     );
   }
 
-  const bundle = (data ?? {}) as { patient?: { app_id?: string } };
-  const appId = (bundle.patient?.app_id ?? id).replace(/[^A-Za-z0-9._-]/g, "-");
-  const name = `wumi-record-${appId}-${new Date().toISOString().slice(0, 10)}.json`;
+  if (format === "fhir" ? !isFhirBundle(data) : !data || typeof data !== "object" || !data.patient) {
+    return NextResponse.json({ data: null, error: { code: "record_export_unavailable", message: "The record export could not be verified." } }, { status: 502 });
+  }
+  const name = `wumi-${format}-${new Date().toISOString().slice(0, 10)}.json`;
 
-  return new Response(JSON.stringify(bundle, null, 2), {
+  return new Response(JSON.stringify(data, null, 2), {
     headers: {
-      "content-type": "application/json; charset=utf-8",
+      "content-type": format === "fhir" ? "application/fhir+json; charset=utf-8" : "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="${name}"`,
       "cache-control": "no-store",
     },

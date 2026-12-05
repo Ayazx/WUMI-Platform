@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { certificateToday } from "../src/lib/certificate-validity";
 import { signInPatient, signInStaff } from "./support/staff";
 
 const DEV_PATIENT_PATH = "/patients/e0000000-0000-0000-0000-0000000000d1";
@@ -47,41 +48,51 @@ async function expectNoAxeViolationsAcrossThemes(page: Page, label: string): Pro
   }
 }
 
+async function issueCertificate(doctor: Page, title: string, validFrom: string, summaryText: string, privateNote: string) {
+  await doctor.getByRole("button", { name: "Issue certificate" }).click();
+  const dialog = doctor.getByRole("dialog", { name: "Issue certificate" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel("Certificate type").selectOption("medical_fitness");
+  await dialog.getByLabel("Title").fill(title);
+  await dialog.getByLabel(/Summary \/ attestation/).fill(summaryText);
+  await dialog.getByLabel("Valid from").fill(validFrom);
+  await dialog.getByLabel(/Private clinical notes/).fill(privateNote);
+  await dialog.getByRole("button", { name: "Issue certificate" }).click();
+  await expect(dialog).toBeHidden({ timeout: 30_000 });
+
+  const panel = doctor.getByRole("region", { name: "Medical certificates" });
+  const issuedCard = panel.getByRole("article", { name: title, exact: true });
+  await expect(issuedCard).toBeVisible({ timeout: 30_000 });
+
+  const codeLocator = issuedCard.locator("code");
+  await expect(codeLocator).toBeVisible();
+  const code = ((await codeLocator.textContent()) ?? "").trim();
+  expect(code).toMatch(/^WMC-[0-9A-HJKMNP-TV-Z]{8}$/);
+  return code;
+}
+
 test.describe("Medical certificates", () => {
   test("doctor issues certificate; zero-PHI /verify confirms authenticity; patient sees QR on /patient/records", async ({
     page: doctor,
     browser,
     baseURL,
   }) => {
-    test.setTimeout(120_000);
+    // Three role sessions each scan the complete page under all four themes.
+    test.setTimeout(300_000);
     const stamp = Date.now();
     const title = `E2E Medical fitness for work ${stamp}`;
     const summaryText = `Patient examined and found medically fit for work duties (${stamp}).`;
     const privateNote = `INTERNAL-CLINICAL-NOTE-${stamp}`;
-    const today = new Date().toISOString().slice(0, 10);
+    const today = certificateToday(new Date(stamp));
+    const futureDate = certificateToday(new Date(stamp + 3 * 24 * 60 * 60 * 1000));
 
     // 1. Staff (doctor from auth setup): issue the certificate from the patient detail page.
     await doctor.goto(DEV_PATIENT_PATH);
 
-    await doctor.getByRole("button", { name: "Issue certificate" }).click();
-    const dialog = doctor.getByRole("dialog", { name: "Issue certificate" });
-    await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Certificate type").selectOption("medical_fitness");
-    await dialog.getByLabel("Title").fill(title);
-    await dialog.getByLabel(/Summary \/ attestation/).fill(summaryText);
-    await dialog.getByLabel("Valid from").fill(today);
-    await dialog.getByLabel(/Private clinical notes/).fill(privateNote);
-    await dialog.getByRole("button", { name: "Issue certificate" }).click();
-    await expect(dialog).toBeHidden();
-
-    const panel = doctor.getByRole("region", { name: "Medical certificates" });
-    const issuedCard = panel.locator("article", { hasText: title }).first();
-    await expect(issuedCard).toBeVisible();
-
-    const codeLocator = issuedCard.locator("code").first();
-    await expect(codeLocator).toBeVisible();
-    const code = ((await codeLocator.textContent()) ?? "").trim();
-    expect(code).toMatch(/^WMC-[0-9A-HJKMNP-TV-Z]{8}$/);
+    await doctor.getByRole("tab", { name: "Documents" }).click();
+    const code = await issueCertificate(doctor, title, today, summaryText, privateNote);
+    const upcomingTitle = `E2E Upcoming medical fitness ${stamp}`;
+    const upcomingCode = await issueCertificate(doctor, upcomingTitle, futureDate, summaryText, privateNote);
 
     await expectNoAxeViolationsAcrossThemes(doctor, "clinic patient detail (certificates)");
 
@@ -95,7 +106,7 @@ test.describe("Medical certificates", () => {
 
     await verifier.goto(`/verify?code=${encodeURIComponent(code)}`);
     await expect(
-      verifier.getByRole("heading", { name: "Verified active certificate" }),
+      verifier.getByRole("heading", { name: "Certificate valid" }),
     ).toBeVisible();
     await expect(verifier.getByText(code)).toBeVisible();
     await expect(verifier.getByText("Medical fitness")).toBeVisible();
@@ -107,6 +118,12 @@ test.describe("Medical certificates", () => {
     expect(verifyText).not.toContain(privateNote);
 
     await expectNoAxeViolationsAcrossThemes(verifier, "zero-PHI certificate verifier");
+
+    await verifier.goto(`/verify?code=${encodeURIComponent(upcomingCode)}`);
+    await expect(verifier.getByRole("heading", { name: "Certificate not yet valid" })).toBeVisible();
+    await expect(verifier.getByText(`Its validity begins on ${futureDate}.`, { exact: false })).toBeVisible();
+    await expect(verifier.locator("main")).not.toContainText(privateNote);
+    await expect(verifier.locator("main")).not.toContainText(upcomingTitle);
 
     // Verify unknown code reports Not found cleanly.
     await verifier.goto("/verify?code=WMC-00000000");
@@ -125,9 +142,13 @@ test.describe("Medical certificates", () => {
     await signInPatient(patient, "patient@wumihealth.dev");
     await patient.goto(PATIENT_RECORDS_PATH);
 
+    await patient.getByRole("tab", { name: "Certificates" }).click();
+
     const wallet = patient.getByRole("region", { name: "Digital certificates" });
     await expect(wallet.getByRole("heading", { name: title })).toBeVisible();
-    await expect(wallet.getByText(code)).toBeVisible();
+    await expect(wallet.getByText(code, { exact: true })).toBeVisible();
+    const upcomingCard = wallet.getByRole("listitem").filter({ has: patient.getByRole("heading", { name: upcomingTitle, exact: true }) });
+    await expect(upcomingCard.getByText("Not yet valid", { exact: true })).toBeVisible();
     const qrImg = wallet.getByRole("img", { name: `Verification QR code for ${code}` });
     await expect(qrImg).toBeVisible();
     await expect(qrImg.locator("path")).toHaveCount(1);

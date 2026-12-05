@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -23,7 +25,7 @@ async function revoke(sessionIds: string[] | null) {
   let targets = sessionIds;
   if (targets === null) {
     const { data, error } = await supabase.rpc("api_list_my_sessions");
-    if (error) redirect(`/sessions?err=${encodeURIComponent(error.message)}`);
+    if (error) redirect(`/sessions?err=${encodeURIComponent(publicErrorCode(error.message))}`);
     targets = ((data ?? []) as { session_id: string; is_current: boolean }[])
       .filter((s) => !s.is_current)
       .map((s) => s.session_id);
@@ -35,7 +37,7 @@ async function revoke(sessionIds: string[] | null) {
       p_user_id: user.id,
       p_session_id: id,
     });
-    if (error) redirect(`/sessions?err=${encodeURIComponent(error.message)}`);
+    if (error) redirect(`/sessions?err=${encodeURIComponent(publicErrorCode(error.message))}`);
     revoked += Number((data as Revoked | null)?.revoked ?? 0);
   }
 

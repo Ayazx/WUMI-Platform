@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
@@ -23,12 +25,12 @@ async function transition(
   const { data, error } = await supabase.rpc(rpc, args);
   const result = (data ?? {}) as Record<string, unknown>;
 
-  if (error) redirect(`/queue?err=${encodeURIComponent(error.message)}${daySuffix}`);
+  if (error) redirect(`/queue?err=${encodeURIComponent(publicErrorCode(error.message))}${daySuffix}`);
 
   // Each RPC reports success under its own verb; anything else is a refusal with a reason.
   const ok = Object.values(result).some((v) => v === true);
   if (!ok) {
-    const reason = String(result.reason ?? "refused");
+    const reason = publicErrorCode(typeof result.reason === "string" ? result.reason : null);
     redirect(`/queue?err=${encodeURIComponent(reason)}${daySuffix}`);
   }
 

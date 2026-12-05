@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -16,7 +18,7 @@ export async function addAddendum(formData: FormData) {
     p_text: String(formData.get("text") ?? ""),
   });
 
-  if (error) redirect(`/visits/${id}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/visits/${id}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
 
   revalidatePath(`/visits/${id}`);
   redirect(`/visits/${id}?ok=1`);

@@ -1,3 +1,4 @@
+import { testOrigin } from "./support/local-server";
 import { expect, test, type Browser } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
@@ -17,7 +18,7 @@ import { randomUUID } from "node:crypto";
  * Fixtures are created and removed by each test; nothing depends on another test's rows.
  */
 
-const BASE = "http://127.0.0.1:3100";
+const BASE = testOrigin;
 const CLINIC = "00000000-0000-0000-0000-0000000000c1";
 const PATIENT = "e0000000-0000-0000-0000-0000000000d1";
 const PASSWORD = "Wumi@DevTest2026";
@@ -37,13 +38,13 @@ async function signIn(browser: Browser, email: string) {
   });
   const page = await context.newPage();
   await page.goto(`${BASE}/login`);
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
   const code = execFileSync("node", ["scripts/dev-totp.mjs", email], { encoding: "utf8" });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
   return page;
 }
@@ -69,9 +70,11 @@ test("a taken slot offers an alternative, and picking it books", async ({ page }
   const params = new URLSearchParams({ date, practitioner });
   await page.goto(`${BASE}/schedule?${params.toString()}`);
   await page.getByLabel("Patient CNIC or card").fill(card);
-  await page.getByRole("button", { name: "Find" }).click();
+  await page.getByRole("button", { name: "Find available times" }).click();
 
-  const openSlot = page.locator('form:has(input[name="patientId"])').first();
+  const firstSlot = page.locator('details:has(input[name="patientId"])').first();
+  await firstSlot.locator("summary").click();
+  const openSlot = firstSlot.locator("form");
   await expect(openSlot).toBeVisible({ timeout: 15_000 });
   const start = await openSlot.locator('input[name="start"]').inputValue();
   const end = await openSlot.locator('input[name="end"]').inputValue();
@@ -95,7 +98,9 @@ test("a taken slot offers an alternative, and picking it books", async ({ page }
     const choices = alternatives.locator('form:has(input[name="patientId"])');
     expect(await choices.count(), "a taken slot must offer at least one alternative").toBeGreaterThan(0);
 
-    const chosen = choices.first();
+    const alternative = alternatives.locator('details:has(input[name="patientId"])').first();
+    await alternative.locator("summary").click();
+    const chosen = alternative.locator("form");
     altStart = await chosen.locator('input[name="start"]').inputValue();
     await chosen.getByRole("button").click();
     await expect(page).toHaveURL(/\/queue\?ok=booked/);
@@ -129,28 +134,30 @@ test("a claimed inbox item appears in an open tab without a reload", async ({ br
   const watcher = await signIn(browser, "lab.tech@wumihealth.dev");
   const claimer = await signIn(browser, "lab.tech@wumihealth.dev");
   try {
-    await watcher.goto(`${BASE}/lab`);
-    await claimer.goto(`${BASE}/lab`);
+    await watcher.goto(`${BASE}/lab?view=claim`);
+    await claimer.goto(`${BASE}/lab?view=claim`);
 
-    const watched = watcher.locator("tr", { hasText: label });
-    const claimRow = claimer.locator("tr", { hasText: label });
+    const watched = watcher.locator("li", { hasText: label });
+    const claimRow = claimer.locator("li", { hasText: label });
     await expect(watched).toBeVisible({ timeout: 15_000 });
-    await expect(claimRow.getByRole("button", { name: "Accept" })).toBeVisible();
+    await expect(claimRow.getByRole("button", { name: "Claim order" })).toBeVisible();
 
     // A value in window scope survives router.refresh() but not a document reload.
     await watcher.evaluate(() => {
       (window as unknown as { __g58Marker?: string }).__g58Marker = "alive";
     });
 
-    await claimRow.getByRole("button", { name: "Accept" }).click();
+    await claimRow.getByRole("button", { name: "Claim order" }).click();
     await expect(claimer.getByRole("status")).toContainText(/claimed/i);
 
     // The poll is 30s ([UNVERIFIED] default), so allow a full tick plus render time.
-    await expect(watched).toContainText(/claimed/i, { timeout: 45_000 });
+    await expect(watched).toHaveCount(0, { timeout: 45_000 });
     expect(
       await watcher.evaluate(() => (window as unknown as { __g58Marker?: string }).__g58Marker),
       "the refresh must not be a full page reload",
     ).toBe("alive");
+    await watcher.getByRole("link", { name: /in progress/i }).click();
+    await expect(watched.getByRole("link", { name: "Enter results" })).toBeVisible();
   } finally {
     await watcher.context().close();
     await claimer.context().close();

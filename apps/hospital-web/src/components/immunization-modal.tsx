@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
+import { useCallback, useRef, useState, useTransition } from "react";
+import { ModalSurface } from "@/components/ui/modal-surface";
 import { useRouter } from "next/navigation";
 import { Save, ShieldCheck, X } from "lucide-react";
 import {
@@ -19,8 +19,18 @@ export const WHO_EPI_PRESETS = [
   { key: "hepb", label: "Hepatitis B", code: "CVX-08", name: "Hepatitis B" },
   { key: "bcg", label: "BCG", code: "CVX-19", name: "BCG" },
   { key: "mmr", label: "MMR", code: "CVX-03", name: "MMR" },
-  { key: "tcv", label: "Typhoid TCV", code: "CVX-190", name: "Typhoid conjugate (TCV)" },
-  { key: "flu", label: "Seasonal Influenza", code: "CVX-141", name: "Seasonal Influenza" },
+  {
+    key: "tcv",
+    label: "Typhoid TCV",
+    code: "CVX-190",
+    name: "Typhoid conjugate (TCV)",
+  },
+  {
+    key: "flu",
+    label: "Seasonal Influenza",
+    code: "CVX-141",
+    name: "Seasonal Influenza",
+  },
   { key: "tdap", label: "Tdap", code: "CVX-115", name: "Tdap" },
   { key: "covid", label: "COVID-19", code: "CVX-208", name: "COVID-19" },
   { key: "custom", label: "Custom", code: "", name: "" },
@@ -28,7 +38,9 @@ export const WHO_EPI_PRESETS = [
 
 type PresetKey = (typeof WHO_EPI_PRESETS)[number]["key"];
 
-const SITE_OPTIONS = Object.keys(IMMUNIZATION_SITE_LABELS) as ImmunizationSite[];
+const SITE_OPTIONS = Object.keys(
+  IMMUNIZATION_SITE_LABELS,
+) as ImmunizationSite[];
 
 const CVX_PATTERN = /^CVX-\d{1,3}$/;
 
@@ -50,7 +62,9 @@ type ImmunizationModalProps = {
   patientId: string;
   patientName: string;
   facilityId: string;
-  recordImmunizationAction: (formData: FormData) => Promise<ImmunizationActionResult>;
+  recordImmunizationAction: (
+    formData: FormData,
+  ) => Promise<ImmunizationActionResult>;
 };
 
 const INPUT_CLASS =
@@ -96,28 +110,7 @@ export function ImmunizationModal({
   const closeModal = useCallback(() => {
     setOpen(false);
     setErrorMessage(null);
-    requestAnimationFrame(() => {
-      triggerRef.current?.focus();
-    });
   }, []);
-
-  useEffect(() => {
-    if (!open) return;
-    const raf = requestAnimationFrame(() => {
-      presetRef.current?.focus();
-    });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeModal();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, closeModal]);
 
   function handlePresetChange(key: PresetKey) {
     setPresetKey(key);
@@ -171,16 +164,15 @@ export function ImmunizationModal({
     startTransition(async () => {
       const result = await recordImmunizationAction(fd);
       if (!result.ok) {
-        setErrorMessage(result.error ?? "Unable to record this immunization. Try again.");
+        setErrorMessage(
+          result.error ?? "Unable to record this immunization. Try again.",
+        );
         return;
       }
       setOpen(false);
       resetForm();
       setErrorMessage(null);
       router.refresh();
-      requestAnimationFrame(() => {
-        triggerRef.current?.focus();
-      });
     });
   }
 
@@ -202,226 +194,223 @@ export function ImmunizationModal({
         <span>Record immunization</span>
       </button>
 
-      {open &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-sunken/80 p-4 backdrop-blur-sm"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                closeModal();
-              }
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="immunization-modal-title"
-              className="wumi-popover-in max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[var(--radius-lg)] border border-line-strong bg-raised shadow-[var(--lift-md)]"
-            >
-              <div className="flex items-center justify-between gap-3 border-b border-line bg-band/70 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface text-accent-ink">
-                    <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2 id="immunization-modal-title" className="text-sm font-semibold text-ink">
-                      Record immunization
-                    </h2>
-                    <p className="text-xs text-ink-3">{patientName} · WHO/EPI registry entry</p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  aria-label="Close immunization dialog"
-                  className="rounded-[var(--radius-sm)] border border-line bg-surface p-1.5 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+      {open && (
+        <ModalSurface
+          label="Record immunization"
+          onClose={closeModal}
+          triggerRef={triggerRef}
+          initialFocusRef={presetRef}
+          className="max-w-lg"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-line bg-band/70 px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface text-accent-ink">
+                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
               </div>
-
-              <form onSubmit={handleSubmit} noValidate className="space-y-4 p-5">
-                {errorMessage && (
-                  <p
-                    role="alert"
-                    className="rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-3.5 py-2.5 text-xs font-medium text-danger"
-                  >
-                    {errorMessage}
-                  </p>
-                )}
-
-                <div>
-                  <label htmlFor="imm-preset" className={LABEL_CLASS}>
-                    Vaccine preset
-                  </label>
-                  <select
-                    ref={presetRef}
-                    id="imm-preset"
-                    name="preset"
-                    value={presetKey}
-                    onChange={(e) => handlePresetChange(e.target.value as PresetKey)}
-                    className={INPUT_CLASS}
-                  >
-                    {WHO_EPI_PRESETS.map((p) => (
-                      <option key={p.key} value={p.key}>
-                        {p.label}
-                        {p.code ? ` (${p.code})` : ""}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="imm-code" className={LABEL_CLASS}>
-                      Vaccine code (CVX)
-                    </label>
-                    <input
-                      id="imm-code"
-                      name="vaccineCode"
-                      type="text"
-                      value={vaccineCode}
-                      onChange={(e) => setVaccineCode(e.target.value.toUpperCase())}
-                      placeholder="CVX-141"
-                      autoComplete="off"
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="imm-name" className={LABEL_CLASS}>
-                      Vaccine name
-                    </label>
-                    <input
-                      id="imm-name"
-                      name="vaccineName"
-                      type="text"
-                      value={vaccineName}
-                      onChange={(e) => setVaccineName(e.target.value)}
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="imm-dose" className={LABEL_CLASS}>
-                      Dose number
-                    </label>
-                    <input
-                      id="imm-dose"
-                      name="doseNumber"
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      max={10}
-                      value={doseNumber}
-                      onChange={(e) => setDoseNumber(e.target.value)}
-                      className={`${INPUT_CLASS} tabular-nums`}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="imm-administered" className={LABEL_CLASS}>
-                      Administered on
-                    </label>
-                    <input
-                      id="imm-administered"
-                      name="administeredOn"
-                      type="date"
-                      value={administeredOn}
-                      onChange={(e) => setAdministeredOn(e.target.value)}
-                      className={`${INPUT_CLASS} font-mono tabular-nums`}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="imm-lot" className={LABEL_CLASS}>
-                      Lot number (optional)
-                    </label>
-                    <input
-                      id="imm-lot"
-                      name="lotNumber"
-                      type="text"
-                      value={lotNumber}
-                      onChange={(e) => setLotNumber(e.target.value)}
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="imm-site" className={LABEL_CLASS}>
-                      Site (optional)
-                    </label>
-                    <select
-                      id="imm-site"
-                      name="site"
-                      value={site}
-                      onChange={(e) => setSite(e.target.value as "" | ImmunizationSite)}
-                      className={INPUT_CLASS}
-                    >
-                      <option value="">Not recorded</option>
-                      {SITE_OPTIONS.map((s) => (
-                        <option key={s} value={s}>
-                          {IMMUNIZATION_SITE_LABELS[s]}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label htmlFor="imm-next-due" className={LABEL_CLASS}>
-                    Next due date (optional)
-                  </label>
-                  <input
-                    id="imm-next-due"
-                    name="nextDueDate"
-                    type="date"
-                    value={nextDueDate}
-                    onChange={(e) => setNextDueDate(e.target.value)}
-                    className={`${INPUT_CLASS} font-mono tabular-nums`}
-                  />
-                </div>
-
-                <div>
-                  <label htmlFor="imm-notes" className={LABEL_CLASS}>
-                    Notes (optional)
-                  </label>
-                  <textarea
-                    id="imm-notes"
-                    name="notes"
-                    rows={2}
-                    value={notes}
-                    onChange={(e) => setNotes(e.target.value)}
-                    placeholder="Reactions observed, booster schedule, or handover notes…"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isPending}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] transition-colors hover:bg-accent-hover disabled:opacity-60"
-                  >
-                    <Save className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isPending ? "Saving…" : "Save immunization"}</span>
-                  </button>
-                </div>
-              </form>
+              <div>
+                <h2
+                  id="immunization-modal-title"
+                  className="text-sm font-semibold text-ink"
+                >
+                  Record immunization
+                </h2>
+                <p className="text-xs text-ink-3">
+                  {patientName} · WHO/EPI registry entry
+                </p>
+              </div>
             </div>
-          </div>,
-          document.body,
-        )}
+            <button
+              type="button"
+              onClick={closeModal}
+              aria-label="Close immunization dialog"
+              className="rounded-[var(--radius-sm)] border border-line bg-surface p-1.5 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} noValidate className="space-y-4 p-5">
+            {errorMessage && (
+              <p
+                role="alert"
+                className="rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-3.5 py-2.5 text-xs font-medium text-danger"
+              >
+                {errorMessage}
+              </p>
+            )}
+
+            <div>
+              <label htmlFor="imm-preset" className={LABEL_CLASS}>
+                Vaccine preset
+              </label>
+              <select
+                ref={presetRef}
+                id="imm-preset"
+                name="preset"
+                value={presetKey}
+                onChange={(e) =>
+                  handlePresetChange(e.target.value as PresetKey)
+                }
+                className={INPUT_CLASS}
+              >
+                {WHO_EPI_PRESETS.map((p) => (
+                  <option key={p.key} value={p.key}>
+                    {p.label}
+                    {p.code ? ` (${p.code})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="imm-code" className={LABEL_CLASS}>
+                  Vaccine code (CVX)
+                </label>
+                <input
+                  id="imm-code"
+                  name="vaccineCode"
+                  type="text"
+                  value={vaccineCode}
+                  onChange={(e) => setVaccineCode(e.target.value.toUpperCase())}
+                  placeholder="CVX-141"
+                  autoComplete="off"
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+              <div>
+                <label htmlFor="imm-name" className={LABEL_CLASS}>
+                  Vaccine name
+                </label>
+                <input
+                  id="imm-name"
+                  name="vaccineName"
+                  type="text"
+                  value={vaccineName}
+                  onChange={(e) => setVaccineName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="imm-dose" className={LABEL_CLASS}>
+                  Dose number
+                </label>
+                <input
+                  id="imm-dose"
+                  name="doseNumber"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={10}
+                  value={doseNumber}
+                  onChange={(e) => setDoseNumber(e.target.value)}
+                  className={`${INPUT_CLASS} tabular-nums`}
+                />
+              </div>
+              <div>
+                <label htmlFor="imm-administered" className={LABEL_CLASS}>
+                  Administered on
+                </label>
+                <input
+                  id="imm-administered"
+                  name="administeredOn"
+                  type="date"
+                  value={administeredOn}
+                  onChange={(e) => setAdministeredOn(e.target.value)}
+                  className={`${INPUT_CLASS} font-mono tabular-nums`}
+                />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="imm-lot" className={LABEL_CLASS}>
+                  Lot number (optional)
+                </label>
+                <input
+                  id="imm-lot"
+                  name="lotNumber"
+                  type="text"
+                  value={lotNumber}
+                  onChange={(e) => setLotNumber(e.target.value)}
+                  className={`${INPUT_CLASS} font-mono`}
+                />
+              </div>
+              <div>
+                <label htmlFor="imm-site" className={LABEL_CLASS}>
+                  Site (optional)
+                </label>
+                <select
+                  id="imm-site"
+                  name="site"
+                  value={site}
+                  onChange={(e) =>
+                    setSite(e.target.value as "" | ImmunizationSite)
+                  }
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Not recorded</option>
+                  {SITE_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {IMMUNIZATION_SITE_LABELS[s]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="imm-next-due" className={LABEL_CLASS}>
+                Next due date (optional)
+              </label>
+              <input
+                id="imm-next-due"
+                name="nextDueDate"
+                type="date"
+                value={nextDueDate}
+                onChange={(e) => setNextDueDate(e.target.value)}
+                className={`${INPUT_CLASS} font-mono tabular-nums`}
+              />
+            </div>
+
+            <div>
+              <label htmlFor="imm-notes" className={LABEL_CLASS}>
+                Notes (optional)
+              </label>
+              <textarea
+                id="imm-notes"
+                name="notes"
+                rows={2}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Reactions observed, booster schedule, or handover notes…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] transition-colors hover:bg-accent-hover disabled:opacity-60"
+              >
+                <Save className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isPending ? "Saving…" : "Save immunization"}</span>
+              </button>
+            </div>
+          </form>
+        </ModalSurface>
+      )}
     </>
   );
 }
-

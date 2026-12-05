@@ -1,0 +1,68 @@
+/* The same controls serve desktop, narrow screens and print. Keep the header
+   available to assistive technology when rows take on a card layout. */
+@media screen and (max-width: 47.99rem) {
+  .table,
+  .table tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 0.75rem 1rem;
+    padding: 1rem;
+  }
+
+  .table tbody td {
+    display: block;
+    max-width: none;
+    min-width: 0;
+    padding: 0;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: start;
+  }
+
+  .table td[data-label]::before {
+    display: block;
+    margin-block-end: 0.25rem;
+    color: var(--text-muted);
+    font-family: var(--font-geist-sans), sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    content: attr(data-label);
+    content: attr(data-label) / "";
+  }
+
+  .table td[data-wide],
+  .table td[colspan] {
+    grid-column: 1 / -1;
+  }
+}
+
+@media print {
+  .table {
+    width: 100%;
+    font-size: 0.75rem;
+  }
+
+  .table th,
+  .table td {
+    padding: 0.25rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

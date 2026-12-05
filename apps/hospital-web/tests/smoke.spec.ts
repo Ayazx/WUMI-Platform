@@ -18,13 +18,13 @@ const NEXT_WEEKDAY = (() => {
 
 test("queue renders the day board", async ({ page }) => {
   await page.goto("/queue");
-  await expect(page.getByRole("heading", { name: "Front desk queue" })).toBeVisible();
-  await expect(page.getByText(/on the board/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Waiting room" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Appointments for/ })).toBeVisible();
 });
 
 test("schedule shows either bookable slots or why there are none", async ({ page }) => {
   await page.goto(`/schedule?date=${NEXT_WEEKDAY}`);
-  await expect(page.getByRole("heading", { name: "Schedule" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Book an appointment" })).toBeVisible();
   // Both outcomes are correct; a day whose windows are already booked must say so, not render blank.
   await expect(
     page.getByRole("heading", { name: /Open slots/ }).or(page.getByText(/No published availability/)),
@@ -34,8 +34,10 @@ test("schedule shows either bookable slots or why there are none", async ({ page
 test("schedule resolves a patient by CNIC", async ({ page }) => {
   await page.goto(`/schedule?date=${NEXT_WEEKDAY}`);
   await page.getByLabel("CNIC or card").fill(CNIC);
-  await page.getByRole("button", { name: "Find" }).click();
-  await expect(page.getByText("Dev Patient")).toBeVisible();
+  await page.getByRole("button", { name: "Find available times" }).click();
+  const patientRecord = page.getByRole("link", { name: /Patient record/ });
+  await expect(patientRecord).toHaveAttribute("href", `/patients/${PATIENT_ID}`);
+  await expect(page.getByText("Dev Patient", { exact: true })).toBeVisible();
 });
 
 // Needs the seeded in-progress encounter: access to a chart comes from an open treatment
@@ -43,14 +45,16 @@ test("schedule resolves a patient by CNIC", async ({ page }) => {
 test("patient workspace shows the encounter form", async ({ page }) => {
   await page.goto(`/patients/${PATIENT_ID}`);
   await expect(page.getByRole("heading", { name: "Dev Patient" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Save encounter" })).toBeVisible();
-  await expect(page.getByText(/Encounter history/)).toBeVisible();
+  await expect(page.getByRole("button", { name: /^(Save visit note|Start visit and save note)$/ })).toBeVisible();
+  await page.getByRole("tab", { name: "History" }).click();
+  const history = page.getByRole("tabpanel", { name: "History" });
+  await expect(history.getByRole("heading", { name: /Encounter history/ })).toBeVisible();
 });
 
 test("reception looks a patient up by CNIC", async ({ page }) => {
   await page.goto("/reception");
-  await page.getByLabel("CNIC or card").fill(CNIC);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByLabel("National ID (CNIC) or Wumi App ID").fill(CNIC);
+  await page.getByRole("button", { name: "Find patient" }).click();
   // P-02 (…155): the desk gets identity, not the chart. The CNIC comes back masked and the birth date
   // is a year, and there is deliberately no link into the record.
   const row = page.getByRole("row", { name: /Dev Patient/ });
@@ -61,8 +65,8 @@ test("reception looks a patient up by CNIC", async ({ page }) => {
 });
 
 test("unknown identifier reports no record", async ({ page }) => {
-  await page.goto("/schedule?date=2026-11-09");
+  await page.goto(`/schedule?date=${NEXT_WEEKDAY}`);
   await page.getByLabel("CNIC or card").fill("99999-9999999-9");
-  await page.getByRole("button", { name: "Find" }).click();
+  await page.getByRole("button", { name: "Find available times" }).click();
   await expect(page.getByText("No record found for that identifier.")).toBeVisible();
 });

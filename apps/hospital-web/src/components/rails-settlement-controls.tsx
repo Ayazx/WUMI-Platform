@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check, Download } from "lucide-react";
+import { csvRow } from "@/lib/csv-cell";
 import { PrintButton } from "@/components/print-button";
 import { useHydrated } from "@/lib/use-hydrated";
 
@@ -33,18 +34,6 @@ type RailsSettlementControlsProps = {
   batches?: SettlementBatch[];
   entries: LedgerEntryRow[];
 };
-
-function csvCell(value: string | number): string {
-  const str = String(value);
-  if (/[",\r\n]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
-
-function csvRow(cells: readonly (string | number)[]): string {
-  return cells.map(csvCell).join(",");
-}
 
 function formatPkrNumber(value: number): string {
   const n = Number(value);
@@ -129,7 +118,7 @@ export function RailsSettlementControls({
         ) : (
           <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
         )}
-        <span>{exported ? "Exported" : "Export CSV"}</span>
+        <span aria-live="polite">{exported ? "Download started" : "Export CSV"}</span>
       </button>
       <PrintButton
         label="Print statement"

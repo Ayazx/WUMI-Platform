@@ -1,11 +1,16 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
+import { normalizeCardInput } from "@/lib/card-input";
 import { createServerSupabase } from "@/lib/supabase/server";
 
-const SCHEDULE_PATIENT_COOKIE = "wumi_schedule_patient";
+import { SCHEDULE_PATIENT_COOKIE, findSchedulePatient, readSchedulePatient } from "@/lib/schedule-selection";
+import { sealSelection } from "@/lib/selection-cookie";
+import { authCookieOptions } from "@/lib/auth/session";
 
 /**
  * POST Server Action for schedule patient lookup so raw CNICs and card tokens
@@ -13,9 +18,9 @@ const SCHEDULE_PATIENT_COOKIE = "wumi_schedule_patient";
  */
 export async function lookupSchedulePatient(formData: FormData) {
   const supabase = await createServerSupabase();
-  await requireFacilityOrRedirect(supabase, "/schedule");
+  const facility = await requireFacilityOrRedirect(supabase, "/schedule");
 
-  const q = String(formData.get("q") ?? "").trim();
+  const q = normalizeCardInput(String(formData.get("q") ?? ""));
   const date = String(formData.get("date") ?? "").trim();
   const practitioner = String(formData.get("practitioner") ?? "").trim();
 
@@ -31,15 +36,11 @@ export async function lookupSchedulePatient(formData: FormData) {
     redirect(qs ? `/schedule?${qs}` : "/schedule");
   }
 
-  const digits = q.replace(/\D/g, "");
-  const { data: found, error } = await supabase.rpc("api_lookup_patient", {
-    p_cnic: digits.length === 13 ? digits : null,
-    p_card_token: digits.length === 13 ? null : q,
-  });
+  const { data: found, error } = await findSchedulePatient(supabase, q);
 
   if (error) {
     store.delete(SCHEDULE_PATIENT_COOKIE);
-    params.set("err", error.message);
+    params.set("err", publicErrorCode(error.message));
     redirect(`/schedule?${params.toString()}`);
   }
 
@@ -59,23 +60,11 @@ export async function lookupSchedulePatient(formData: FormData) {
     redirect(`/schedule?${params.toString()}`);
   }
 
-  store.set(
-    SCHEDULE_PATIENT_COOKIE,
-    JSON.stringify({
-      patient_id: p.patient_id,
-      app_id: p.app_id ?? "",
-      given_name: p.given_name ?? "",
-      family_name: p.family_name ?? "",
-      gender: p.gender ?? "",
-      birth_date: p.birth_date ?? "",
-    }),
-    {
-      httpOnly: true,
-      sameSite: "lax",
-      path: "/",
-      maxAge: 60 * 30,
-    },
-  );
+  const { data: identity } = await supabase.auth.getUser();
+  if (!identity.user) redirect("/login");
+  store.set(SCHEDULE_PATIENT_COOKIE, sealSelection(q, p.patient_id, identity.user.id, facility.organization_id), {
+    ...authCookieOptions(), maxAge: 60 * 30,
+  });
 
   const qs = params.toString();
   redirect(qs ? `/schedule?${qs}` : "/schedule");
@@ -85,6 +74,9 @@ export async function lookupSchedulePatient(formData: FormData) {
 export async function bookAppointment(formData: FormData) {
   const supabase = await createServerSupabase();
   const facility = await requireFacilityOrRedirect(supabase, "/schedule");
+  const selection = await readSchedulePatient(supabase, facility.organization_id);
+  if (!selection || selection.patient_id !== String(formData.get("patientId") ?? "")) redirect("/schedule?err=patient_selection_expired");
+
   const day = String(formData.get("date") ?? "");
 
   const { data, error } = await supabase.rpc("api_book_appointment", {
@@ -100,13 +92,12 @@ export async function bookAppointment(formData: FormData) {
   const result = (data ?? {}) as {
     booked?: boolean;
     reason?: string;
-    detail?: string;
     alternatives?: Alternative[];
   };
   if (error || !result.booked) {
-    const reason = error?.message ?? [result.reason, result.detail].filter(Boolean).join(": ");
+    const reason = publicErrorCode(error?.message ?? result.reason);
     const practitionerId = String(formData.get("practitionerId") ?? "");
-    const params = new URLSearchParams({ date: day, err: reason || "booking_failed" });
+    const params = new URLSearchParams({ date: day, err: reason });
     if (practitionerId) params.set("practitioner", practitionerId);
     if (result.reason === "slot_taken") {
       const alternatives = (result.alternatives ?? []).map(

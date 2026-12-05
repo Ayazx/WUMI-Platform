@@ -1,8 +1,11 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { canEditSavedResult, isLabObservationList, resolveOrderReport, type LabOrder } from "@/lib/lab-report";
 import { buildObservations, parseResultField } from "@/lib/lab-observations.mjs";
 
 /**
@@ -14,56 +17,92 @@ import { buildObservations, parseResultField } from "@/lib/lab-observations.mjs"
  */
 export async function saveResults(formData: FormData) {
   const orderId = String(formData.get("orderId") ?? "");
-  let reportId = String(formData.get("reportId") ?? "");
+  const requestedId = String(formData.get("reportId") ?? "");
   const supabase = await createServerSupabase();
-
   const detail = await supabase.rpc("api_get_lab_order_detail", { p_order_id: orderId });
   if (detail.error || !detail.data) {
-    redirect(`/lab/${orderId}?err=${encodeURIComponent(detail.error?.message ?? "Order not visible")}`);
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(detail.error?.message ? publicErrorCode(detail.error?.message) : "order_not_found")}`);
   }
-  const sex = (detail.data as { patient_sex?: string | null }).patient_sex ?? null;
-
-  if (!reportId) {
-    const report = await supabase.rpc("api_get_or_create_lab_diagnostic_report", {
-      p_service_request_id: orderId,
-    });
-    if (report.error || !report.data) {
-      redirect(`/lab/${orderId}?err=${encodeURIComponent(report.error?.message ?? "Report could not be created")}`);
-    }
-    reportId = String(report.data);
+  const order = detail.data as LabOrder;
+  const report = await resolveOrderReport(supabase, order, orderId);
+  if (report.error || report.final || order.status !== "active" || report.id !== requestedId) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(report.error ? publicErrorCode(report.error) : "report_changed")}`);
   }
-
   const entries = [...formData.entries()];
-  const codes = [...new Set(parseResultField(entries).map((f) => f.code))];
-  const [{ data: catalog }, { data: codeRows }] = await Promise.all([
+  const fields = parseResultField(entries);
+  if (!fields.length) redirect(`/lab/${orderId}?err=lab_value_required`);
+  const codes = [...new Set(fields.map((f) => f.code))];
+  const [{ data: catalog, error: rangeError }, { data: codeRows, error: nameError }] = await Promise.all([
     codes.length
       ? supabase.from("analyte_reference_catalog")
           .select("loinc_code, unit, sex, normal_low, normal_high").in("loinc_code", codes)
-      : Promise.resolve({ data: [] as unknown[] }),
+      : Promise.resolve({ data: [] as unknown[], error: null }),
     codes.length
       ? supabase.from("codes").select("code, display").eq("system", "http://loinc.org").in("code", codes)
-      : Promise.resolve({ data: [] as unknown[] }),
+      : Promise.resolve({ data: [] as unknown[], error: null }),
   ]);
+  const catalogError = rangeError ?? nameError;
+  if (catalogError) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(publicErrorCode(catalogError.message))}`);
+  }
   const displays = Object.fromEntries(
     ((codeRows ?? []) as { code: string; display: string }[]).map((c) => [c.code, c.display]),
   );
 
   const { rows, errors } = buildObservations(entries, {
-    orderId, reportId, sex, catalog: catalog ?? [], displays,
+    orderId, reportId: report.id, sex: order.patient_sex, catalog: catalog ?? [], displays,
   });
   if (errors.length) {
-    redirect(`/lab/${orderId}?err=${encodeURIComponent(errors.join(" · "))}`);
+    const code = errors.some(message => message.startsWith("Unit mismatch")) ? "unit_mismatch" : "invalid_lab_value";
+    redirect(`/lab/${orderId}?err=${code}`);
   }
 
-  for (const row of rows) {
+  let reportId = report.id;
+  if (!reportId) {
+    const created = await supabase.rpc("api_get_or_create_lab_diagnostic_report", {
+      p_service_request_id: orderId,
+    });
+    if (created.error || typeof created.data !== "string" || !created.data.trim()) {
+      redirect(`/lab/${orderId}?err=${encodeURIComponent(created.error?.message ? publicErrorCode(created.error?.message) : "report_lookup_unavailable")}`);
+    }
+    reportId = created.data;
+  }
+  const draft = await supabase.rpc("api_get_lab_result_draft", { p_diagnostic_report_id: reportId });
+  if (draft.error || !isLabObservationList(draft.data)) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(draft.error?.message ? publicErrorCode(draft.error?.message) : "report_data_unavailable")}`);
+  }
+  const changes: Record<string, unknown>[] = [];
+  for (const built of rows) {
+    const row = { ...built, p_diagnostic_report_id: reportId } as Record<string, unknown>;
+    const matches = draft.data.filter(prior => prior.code === row.p_code && (!prior.code_system || prior.code_system === row.p_code_system));
+    const prior = matches[0];
+    if (prior) {
+      const kind = row.p_value_type === "codeable" ? "coded" : "quantity";
+      if (!requestedId || matches.length !== 1 || !canEditSavedResult(prior, kind)) {
+        redirect(`/lab/${orderId}?err=report_changed`);
+      }
+      if (kind === "quantity") {
+        if (prior.unit !== row.p_unit) redirect(`/lab/${orderId}?err=report_changed`);
+        if (Number(prior.value_quantity) === row.p_value_quantity) continue;
+        row.p_range_low = prior.range_low ?? null;
+        row.p_range_high = prior.range_high ?? null;
+        row.p_range_unit = prior.range_unit ?? null;
+      } else if (prior.value_codeable_system === row.p_value_codeable_system && prior.value_codeable_code === row.p_value_codeable_code) {
+        continue;
+      }
+      row.p_code_display = prior.code_display ?? row.p_code_display;
+    }
+    changes.push(row);
+  }
+  for (const row of changes) {
     const { error } = await supabase.rpc("api_upsert_result_observation", row);
     if (error) {
-      redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
+      redirect(`/lab/${orderId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
     }
   }
 
   revalidatePath(`/lab/${orderId}`);
-  redirect(`/lab/${orderId}?ok=${rows.length}`);
+  redirect(`/lab/${orderId}?ok=${changes.length}`);
 }
 
 /** Signs and releases the report. Human authorisation stays explicit. */
@@ -72,14 +111,34 @@ export async function releaseReport(formData: FormData) {
   const reportId = String(formData.get("reportId") ?? "");
   const supabase = await createServerSupabase();
 
-  const { error } = await supabase.rpc("publish_report", {
+  const detail = await supabase.rpc("api_get_lab_order_detail", { p_order_id: orderId });
+  if (detail.error || !detail.data) {
+    redirect(`/lab/${orderId}?view=review&err=${encodeURIComponent(detail.error?.message ? publicErrorCode(detail.error?.message) : "order_not_found")}`);
+  }
+  const order = detail.data as LabOrder;
+  const report = await resolveOrderReport(supabase, order, orderId);
+  if (report.error || !report.id || report.id !== reportId) {
+    redirect(`/lab/${orderId}?view=review&err=${encodeURIComponent(report.error ? publicErrorCode(report.error) : "report_changed")}`);
+  }
+  if (report.final) redirect(`/lab/${orderId}?notice=already_final`);
+  if (order.status !== "active") redirect(`/lab/${orderId}?err=report_changed`);
+
+  const { data, error } = await supabase.rpc("publish_report", {
     p_diagnostic_report_id: reportId,
     p_stepup_password: String(formData.get("stepupPassword") ?? ""),
   });
   if (error) {
-    redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
+    redirect(`/lab/${orderId}?view=review&err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
+  revalidatePath(`/lab/${orderId}`);
+  if (data?.published === false && data?.reason === "already_final") {
+    revalidatePath("/lab");
+    redirect(`/lab/${orderId}?notice=already_final`);
+  }
+  if (data?.published !== true || data.report_id !== reportId || data.service_request_id !== orderId) {
+    redirect(`/lab/${orderId}?view=review&err=release_unconfirmed`);
+  }
   revalidatePath("/lab");
   redirect(`/lab?ok=released`);
 }
@@ -93,7 +152,7 @@ export async function holdLabOrder(formData: FormData) {
     p_service_request_id: orderId,
   });
   if (error) {
-    redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/lab");
@@ -115,7 +174,7 @@ export async function rejectLabOrder(formData: FormData) {
     p_reason: reason,
   });
   if (error) {
-    redirect(`/lab/${orderId}?err=${encodeURIComponent(error.message)}`);
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/lab");

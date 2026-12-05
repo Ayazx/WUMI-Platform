@@ -6,9 +6,11 @@ import { LabWorkspace } from "@/components/workspaces/lab-workspace";
 import { NurseWorkspace } from "@/components/workspaces/nurse-workspace";
 import { PharmacistWorkspace } from "@/components/workspaces/pharmacist-workspace";
 import { SuperAdminWorkspace } from "@/components/workspaces/super-admin-workspace";
+import { parsePlatformAnalytics } from "@/lib/platform-analytics";
 import { serverClaims } from "@/lib/auth/claims";
 import {
-  readFacilities,
+  readFacilitiesResult,
+  readCachedDashboardCapabilities,
   selectedFacility,
   selectedFacilityDetail,
 } from "@/lib/facility-context";
@@ -36,13 +38,13 @@ export default async function Home({
     {
       data: { user },
     },
-    facilities,
+    { facilities, error: facilitiesError },
     current,
     detail,
   ] = await Promise.all([
     serverClaims(supabase),
     supabase.auth.getUser(),
-    readFacilities(supabase),
+    readFacilitiesResult(),
     selectedFacility(supabase),
     selectedFacilityDetail(supabase),
   ]);
@@ -68,13 +70,19 @@ export default async function Home({
       </Banner>
     ) : null;
 
+  if (facilitiesError && !isSuperAdmin) {
+    return <section><h1 className="text-2xl font-semibold">Workspace unavailable</h1><Banner tone="warn">Your facilities could not be loaded. Refresh this page to try again.</Banner></section>;
+  }
   if (isSuperAdmin) {
+    const result = await supabase.rpc("api_get_platform_analytics", { p_days: 90 });
     return (
       <div>
         {banner}
         <SuperAdminWorkspace
           facility={facilityInfo}
           facilities={facilities}
+          facilitiesUnavailable={Boolean(facilitiesError)}
+          analytics={result.error ? null : parsePlatformAnalytics(result.data)}
           email={email}
           aal={aal}
         />
@@ -110,11 +118,13 @@ export default async function Home({
         </div>
       );
 
-    case "doctor":
+    case "doctor": {
+      const capabilities = await readCachedDashboardCapabilities(facilityInfo.id);
       return (
         <div>
           {banner}
           <DoctorWorkspace
+            canViewQueue={capabilities?.queue === true}
             supabase={supabase}
             facility={facilityInfo}
             email={email}
@@ -122,6 +132,8 @@ export default async function Home({
           />
         </div>
       );
+
+    }
 
     case "lab_technician":
     case "lab_admin":

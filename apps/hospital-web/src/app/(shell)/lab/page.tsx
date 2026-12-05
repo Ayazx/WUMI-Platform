@@ -1,8 +1,6 @@
 import Link from "next/link";
 import {
-  AlertTriangle,
   CheckCircle2,
-  Clock,
   FileText,
   FlaskConical,
 } from "lucide-react";
@@ -12,7 +10,7 @@ import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
-import { StatGrid, type StatItem } from "@/components/ui/stat-card";
+import { QueueViewLinks } from "@/components/queue-view-links";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -103,13 +101,9 @@ function tatBadgeClass(tone: TatTone): string {
   return "border-line-strong bg-raised text-ink-2";
 }
 
-function isCriticalPriority(priority: string | null | undefined): boolean {
+function isUrgentPriority(priority: string | null | undefined): boolean {
   const normalized = (priority ?? "").toLowerCase();
   return normalized === "stat" || normalized === "urgent";
-}
-
-function isAsapPriority(priority: string | null | undefined): boolean {
-  return (priority ?? "").toLowerCase() === "asap";
 }
 
 function reportStatusMeta(status: string): {
@@ -140,8 +134,11 @@ function formatReportTimestamp(iso: string | null): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "—";
   return new Intl.DateTimeFormat("en-GB", {
-    dateStyle: "medium",
-    timeStyle: "short",
+    day: "2-digit", month: "short", year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "UTC",
+    timeZoneName: "short",
   }).format(date);
 }
 
@@ -159,9 +156,12 @@ function priorityBadgeClass(priority: string): string {
 export default async function LabPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; view?: string; page?: string }>;
 }) {
   const sp = await searchParams;
+  const requestedPage = Number(sp.page ?? 1);
+  const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 && requestedPage <= 100000 ? requestedPage : 1;
+  const pageSize = 20;
   const supabase = await createServerSupabase();
   const [
     { data, error },
@@ -171,8 +171,8 @@ export default async function LabPage({
     supabase.rpc("api_get_lab_inbox", {}),
     supabase.rpc("api_get_lab_results", {
       p_status_filter: null,
-      p_limit: 20,
-      p_offset: 0,
+      p_limit: pageSize,
+      p_offset: (page - 1) * pageSize,
     }),
     supabase.rpc("inbox_poll_interval_seconds"),
   ]);
@@ -183,350 +183,102 @@ export default async function LabPage({
   const reports = Array.isArray(resultsData) ? (resultsData as LabReport[]) : [];
   const waiting = orders.filter((o) => !o.accepted).length;
   const inProgress = orders.filter((o) => o.accepted).length;
-  const urgentCount = orders.filter((o) => {
-    const p = o.priority.toLowerCase();
-    return p === "stat" || p === "urgent" || p === "asap";
-  }).length;
-
-  const stats: StatItem[] = [
-    {
-      label: "Unclaimed orders",
-      value: waiting,
-      detail: "Waiting to be accepted",
-      tone: waiting > 0 ? "warn" : "default",
-    },
-    {
-      label: "In progress",
-      value: inProgress,
-      detail: "Claimed for result entry",
-      tone: inProgress > 0 ? "accent" : "default",
-    },
-    {
-      label: "Priority / stat",
-      value: urgentCount,
-      detail: "Urgent or ASAP requests",
-      tone: urgentCount > 0 ? "danger" : "default",
-    },
-    {
-      label: "Total in inbox",
-      value: orders.length,
-      detail: "Active routed orders",
-      tone: "default",
-    },
-  ];
+  const view = sp.view === "history" || sp.view === "progress" || sp.view === "claim"
+    ? sp.view
+    : sp.ok === "accepted" || (waiting === 0 && inProgress > 0) ? "progress" : "claim";
+  const visibleOrders = orders.filter((order) => view === "claim" ? !order.accepted : order.accepted);
+  const orderState = sp.ok === "released" ? "Report released."
+    : sp.ok === "held" ? "Order placed on hold."
+    : sp.ok === "rejected" ? "Order rejected."
+    : sp.ok === "accepted" || sp.ok === "claimed" ? "Order claimed." : "Lab order updated.";
 
   return (
     <div>
       <InboxRefresh intervalSeconds={pollInterval} />
+      <PageHeader title="Lab orders" subtitle="Claim a test, enter results, or open a report." />
+      <QueueViewLinks label="Lab work queues" views={[
+        { label: "To claim", count: error ? undefined : waiting, href: "/lab?view=claim", selected: view === "claim" },
+        { label: "In progress", count: error ? undefined : inProgress, href: "/lab?view=progress", selected: view === "progress" },
+        { label: "Report history", href: "/lab?view=history", selected: view === "history" },
+      ]} />
+      {sp.err ? <Banner tone="danger">{refusal(sp.err)}</Banner> : sp.ok && <Banner>{orderState}</Banner>}
 
-      <PageHeader
-        kicker="Diagnostics · Lab Workbench"
-        title="Lab inbox"
-        subtitle={`${waiting} waiting to be claimed · ${orders.length} in the inbox`}
-        actions={
-          <span className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-1.5 font-mono text-[11px] text-ink-3">
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full bg-tide"
-            />
-            <span>Live · {pollInterval}s</span>
-          </span>
-        }
-      />
-
-      <StatGrid items={stats} />
-
-      {(sp.ok || sp.err || error) && (
-        <Banner tone={sp.err || error ? "danger" : "success"}>
-          {sp.err
-            ? refusal(sp.err)
-            : error
-              ? refusal(error.message)
-              : sp.ok === "released"
-                ? "Report released."
-                : sp.ok === "held"
-                  ? "Order placed on hold."
-                  : sp.ok === "rejected"
-                    ? "Order rejected."
-                    : "Order claimed."}
-        </Banner>
-      )}
-
-      <SectionCard
-        title="Routed diagnostic orders"
-        titleId="lab-orders-heading"
-        description="Accept an order to unlock result entry, enter analyte values, and sign with your password to release."
-        noPadding
-      >
-        {orders.length === 0 ? (
-          <EmptyState
-            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
-            title="No orders routed to this lab"
-            description="Diagnostic orders sent by ordering clinicians will appear here automatically."
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
-                <tr>
-                  <th className="px-4 py-3 font-semibold">Patient</th>
-                  <th className="px-4 py-3 font-semibold">Test &amp; LOINC</th>
-                  <th className="px-4 py-3 font-semibold">Priority</th>
-                  <th className="px-4 py-3 font-semibold">TAT</th>
-                  <th className="px-4 py-3 font-semibold">Status</th>
-                  <th className="px-4 py-3 text-right font-semibold">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {orders.map((o) => {
-                  const tat = formatTat(o.authored_on, null, o.priority);
-                  const criticalPriority = isCriticalPriority(o.priority);
-                  const asapPriority = isAsapPriority(o.priority);
+      {view === "history" ? (
+        <SectionCard title="Report history" titleId="lab-reports-heading" noPadding>
+          {resultsError ? <div className="p-4"><Banner tone="danger">{refusal(resultsError.message)}</Banner></div>
+            : reports.length === 0 ? <EmptyState icon={<FileText aria-hidden="true" />} title="No reports on this page"
+                description="Saved and released reports from this lab appear here." />
+            : <ul className="divide-y divide-line">
+                {reports.map((report) => {
+                  const status = reportStatusMeta(report.status);
+                  const order = orderById.get(report.service_request_id);
+                  const reportTime = report.issued_at ?? report.updated_at;
+                  const duration = order?.authored_on && reportTime
+                    ? formatTat(order.authored_on, reportTime, report.priority) : null;
                   return (
-                    <tr
-                      key={o.id}
-                      className={`transition-colors ${
-                        criticalPriority
-                          ? "bg-danger-surface/10 hover:bg-danger-surface/20"
-                          : "hover:bg-hover/60"
-                      }`}
-                    >
-                      <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
-                        {o.patient_app_id}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <FlaskConical
-                            className={`h-3.5 w-3.5 shrink-0 ${
-                              criticalPriority ? "text-danger" : "text-ink-4"
-                            }`}
-                            aria-hidden="true"
-                          />
-                          <span className="font-medium text-ink">
-                            {o.code_display}
-                          </span>
-                          <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
-                            {o.code_code}
-                          </span>
+                    <li key={report.id} className="grid items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="min-w-0 space-y-1">
+                        <p className="break-words font-semibold text-ink">{report.code_display ?? report.code_code ?? "Lab report"}</p>
+                        <p className="text-sm text-ink-2">Patient <span className="font-mono">{report.patient_app_id}</span></p>
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
+                          <span className={`rounded border px-2 py-0.5 ${status.badgeClass}`}>{status.label}</span>
+                          {isUrgentPriority(report.priority) && <span className="text-warn">{report.priority?.toLowerCase() === "stat" ? "STAT order" : "Urgent order"}</span>}
+                          {reportTime && <span className="text-ink-3">{report.issued_at ? "Issued" : "Updated"} {formatReportTimestamp(reportTime)}</span>}
+                          {duration && <span className="text-ink-3">Time from order {duration.label}</span>}
                         </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span
-                            className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${priorityBadgeClass(o.priority)}`}
-                          >
-                            {(criticalPriority || asapPriority) && (
-                              <AlertTriangle
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                            )}
-                            <span>{o.priority}</span>
-                          </span>
-                          {criticalPriority && (
-                            <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-danger/35 bg-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-danger">
-                              Critical escalation
-                            </span>
-                          )}
-                          {asapPriority && (
-                            <span className="inline-flex items-center rounded-[var(--radius-sm)] border border-warn/35 bg-raised px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.05em] text-warn">
-                              Priority
-                            </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3">
-                        {tat ? (
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${tatBadgeClass(tat.tone)}`}
-                          >
-                            <Clock
-                              className="h-3 w-3 shrink-0"
-                              aria-hidden="true"
-                            />
-                            <span>{tat.label}</span>
-                          </span>
-                        ) : (
-                          <span className="font-mono text-xs text-ink-4">—</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <StatusBadge
-                          status={o.accepted ? "claimed" : o.status}
-                        />
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        {o.accepted ? (
-                          <Link
-                            href={`/lab/${o.id}`}
-                            className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-accent-ink/50 hover:bg-hover"
-                          >
-                            <FileText
-                              className="h-3.5 w-3.5 text-accent-ink"
-                              aria-hidden="true"
-                            />
-                            <span>Enter results</span>
-                          </Link>
-                        ) : (
-                          <form action={acceptOrder} className="inline-block">
-                            <input type="hidden" name="orderId" value={o.id} />
-                            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3 py-1.5 text-xs font-semibold hover:bg-accent-hover">
-                              <CheckCircle2
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Accept</span>
-                            </SubmitButton>
-                          </form>
-                        )}
-                      </td>
-                    </tr>
+                      </div>
+                      {report.service_request_id && <Link href={`/lab/${report.service_request_id}`}
+                        className="w-fit rounded-[var(--radius-sm)] border border-line-strong px-3 py-2 text-sm font-semibold text-ink hover:bg-hover">
+                        View report<span className="sr-only"> for {report.patient_app_id}</span>
+                      </Link>}
+                    </li>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </SectionCard>
-
-      <div className="mt-6">
-        <SectionCard
-          title="Recent & Released Lab Reports"
-          titleId="lab-reports-heading"
-          description="Diagnostic reports created or released by this lab, ordered by most recently updated."
-          noPadding
-        >
-          {resultsError ? (
-            <div className="p-4">
-              <Banner tone="danger">{refusal(resultsError.message)}</Banner>
-            </div>
-          ) : reports.length === 0 ? (
-            <EmptyState
-              icon={<FileText className="h-5 w-5" aria-hidden="true" />}
-              title="No recent lab reports"
-              description="Draft, preliminary, and released reports for this laboratory will appear here."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Patient</th>
-                    <th className="px-4 py-3 font-semibold">Test</th>
-                    <th className="px-4 py-3 font-semibold">Status</th>
-                    <th className="px-4 py-3 font-semibold">Turnaround</th>
-                    <th className="px-4 py-3 text-right font-semibold">
-                      Timestamp
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {reports.map((report) => {
-                    const statusMeta = reportStatusMeta(report.status);
-                    const criticalReport = isCriticalPriority(report.priority);
-                    const matchingOrder = orderById.get(
-                      report.service_request_id,
-                    );
-                    const reportTimestamp =
-                      report.issued_at ?? report.updated_at;
-                    const reportTat = matchingOrder?.authored_on
-                      ? formatTat(
-                          matchingOrder.authored_on,
-                          reportTimestamp,
-                          report.priority,
-                        )
-                      : reportTimestamp
-                        ? formatTat(reportTimestamp, null, "routine")
-                        : null;
-                    const isElapsedAge = !matchingOrder?.authored_on;
-
-                    return (
-                      <tr
-                        key={report.id}
-                        className={`transition-colors ${
-                          criticalReport
-                            ? "bg-danger-surface/10 hover:bg-danger-surface/20"
-                            : "hover:bg-hover/60"
-                        }`}
-                      >
-                        <td className="px-4 py-3 font-mono text-xs font-medium text-ink tabular-nums">
-                          {report.patient_app_id}
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <FileText
-                              className="h-3.5 w-3.5 shrink-0 text-ink-4"
-                              aria-hidden="true"
-                            />
-                            <span className="font-medium text-ink">
-                              {report.code_display ?? report.code_code ?? "—"}
-                            </span>
-                            {report.code_code && (
-                              <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-1.5 py-0.5 font-mono text-[11px] text-ink-3">
-                                {report.code_code}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {criticalReport && (
-                              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-danger">
-                                <AlertTriangle
-                                  className="h-3 w-3 shrink-0"
-                                  aria-hidden="true"
-                                />
-                                <span>Critical</span>
-                              </span>
-                            )}
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${statusMeta.badgeClass}`}
-                            >
-                              <span
-                                aria-hidden="true"
-                                className="h-1.5 w-1.5 shrink-0 rounded-full bg-current"
-                              />
-                              <span>{statusMeta.label}</span>
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-3">
-                          {reportTat ? (
-                            <span
-                              className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${
-                                isElapsedAge
-                                  ? tatBadgeClass("default")
-                                  : tatBadgeClass(reportTat.tone)
-                              }`}
-                            >
-                              <Clock
-                                className="h-3 w-3 shrink-0"
-                                aria-hidden="true"
-                              />
-                              <span>
-                                {isElapsedAge
-                                  ? `${reportTat.label} ago`
-                                  : reportTat.label}
-                              </span>
-                            </span>
-                          ) : (
-                            <span className="font-mono text-xs text-ink-4">
-                              —
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right font-mono text-xs text-ink-3 tabular-nums">
-                          {formatReportTimestamp(reportTimestamp)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+              </ul>}
+          {!resultsError && (page > 1 || reports.length === pageSize) &&
+            <nav aria-label="Report history pages" className="flex gap-4 border-t border-line p-4 text-sm text-accent-ink">
+              {page > 1 && <Link href={`/lab?view=history&page=${page-1}`}>Newer reports</Link>}
+              {reports.length === pageSize && <Link href={`/lab?view=history&page=${page+1}`}>Older reports</Link>}
+            </nav>}
         </SectionCard>
-      </div>
+      ) : (
+        <SectionCard title={view === "claim" ? "Orders to claim" : "Claimed orders"} titleId="lab-orders-heading" noPadding>
+          {error ? <div className="p-4"><Banner tone="danger">{refusal(error.message)}</Banner></div>
+            : visibleOrders.length === 0 ? <EmptyState icon={<FlaskConical aria-hidden="true" />}
+                title={view === "claim" ? "No orders waiting to be claimed" : "No orders in progress"}
+                description={view === "claim" ? "New orders routed to your laboratory will appear here." : "Claim an order to begin entering results."} />
+            : <ul className="divide-y divide-line">
+                {visibleOrders.map((o) => {
+                  const elapsed = formatTat(o.authored_on, null, o.priority);
+                  return (
+                    <li key={o.id} className="grid items-center gap-3 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+                      <div className="min-w-0">
+                        <p className="break-words font-semibold text-ink">{o.code_display} <span className="font-mono text-xs font-normal text-ink-3">{o.code_code}</span></p>
+                        <p className="mt-1 text-sm text-ink-2">Patient <span className="font-mono">{o.patient_app_id}</span></p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                          <span className={`rounded border px-2 py-0.5 ${priorityBadgeClass(o.priority)}`}>{o.priority.toUpperCase()} order</span>
+                          {elapsed && <span className={`rounded border px-2 py-0.5 tabular-nums ${tatBadgeClass(elapsed.tone)}`}>Time since order {elapsed.label}</span>}
+                          {o.status !== "active" && <StatusBadge status={o.status} />}
+                        </div>
+                      </div>
+                      {o.accepted ? (
+                        <Link href={`/lab/${o.id}`} className="w-fit rounded-[var(--radius-sm)] bg-accent px-3 py-2 text-sm font-semibold text-accent-fg">
+                          {o.status === "active" ? "Enter results" : "View order"}
+                        </Link>
+                      ) : (
+                        <form action={acceptOrder}>
+                          <input type="hidden" name="orderId" value={o.id} />
+                          <SubmitButton className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-3 py-2 text-sm font-semibold text-accent-fg">
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" /> Claim order
+                          </SubmitButton>
+                        </form>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>}
+        </SectionCard>
+      )}
     </div>
   );
 }

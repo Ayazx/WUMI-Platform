@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -13,7 +15,7 @@ export async function regenerateCardToken() {
 
   const { error } = await supabase.rpc("api_regenerate_card_token");
   if (error) {
-    redirect(`/patient/card?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/card?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient/card");

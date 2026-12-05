@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
@@ -12,7 +14,7 @@ async function facilityForInvoice(invoiceId: string, fallbackPath: string) {
     p_invoice_id: invoiceId,
   });
   if (error || !inv) {
-    redirect(`${fallbackPath}?err=${encodeURIComponent(error?.message ?? "invoice_not_found")}`);
+    redirect(`${fallbackPath}?err=${encodeURIComponent(error?.message ? publicErrorCode(error?.message) : "invoice_not_found")}`);
   }
   const orgId = (inv as { organization_id?: string }).organization_id;
   if (orgId !== facility.organization_id) {
@@ -22,7 +24,7 @@ async function facilityForInvoice(invoiceId: string, fallbackPath: string) {
 }
 
 const reason = (data: unknown, error: { message: string } | null) =>
-  error?.message ?? (data as { reason?: string })?.reason ?? "failed";
+  publicErrorCode(error?.message ?? (data as { reason?: string })?.reason);
 
 /** Opens a draft invoice for the patient on an appointment, then lands on it. */
 export async function billAppointment(formData: FormData) {
@@ -34,7 +36,7 @@ export async function billAppointment(formData: FormData) {
     p_organization_id: facility.organization_id,
     p_appointment_id: String(formData.get("appointmentId") ?? "") || null,
   });
-  if (error) redirect(`/queue?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/queue?err=${encodeURIComponent(publicErrorCode(error.message))}`);
 
   revalidatePath("/billing");
   redirect(`/billing/${(data as { id: string }).id}`);
@@ -52,7 +54,7 @@ export async function addInvoiceLine(formData: FormData) {
     p_unit_price: formData.get("unitPrice") ? Number(formData.get("unitPrice")) : null,
   });
 
-  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   if (!(data as { added?: boolean })?.added) {
     redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
   }
@@ -66,7 +68,7 @@ export async function issueInvoice(formData: FormData) {
   const { supabase } = await facilityForInvoice(invoiceId, `/billing/${invoiceId}`);
 
   const { data, error } = await supabase.rpc("api_issue_invoice", { p_invoice_id: invoiceId });
-  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   if (!(data as { issued?: boolean })?.issued) {
     redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
   }
@@ -86,7 +88,7 @@ export async function recordPayment(formData: FormData) {
     p_reference: String(formData.get("reference") ?? "") || null,
     p_idempotency_key: String(formData.get("idempotencyKey") ?? "") || null,
   });
-  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   if (!(data as { recorded?: boolean })?.recorded) {
     redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
   }
@@ -103,7 +105,7 @@ export async function voidInvoice(formData: FormData) {
     p_invoice_id: invoiceId,
     p_reason: String(formData.get("voidReason") ?? ""),
   });
-  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/billing/${invoiceId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   if (!(data as { voided?: boolean })?.voided) {
     redirect(`/billing/${invoiceId}?err=${encodeURIComponent(reason(data, null))}`);
   }

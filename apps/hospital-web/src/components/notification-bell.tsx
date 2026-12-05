@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Bell, CheckCircle2 } from "lucide-react";
+import { Bell, CheckCircle2, X } from "lucide-react";
+import { ModalSurface } from "./ui/modal-surface";
+import type { ReportAlertStatus } from "@/lib/report-alerts";
 import { acknowledgeNotificationAction } from "@/lib/notification-actions";
 
 export type NotificationItem = {
@@ -14,6 +16,7 @@ export type NotificationItem = {
   resource_id?: string | null;
   created_at?: string | null;
   read_at?: string | null;
+  alertStatus?: ReportAlertStatus;
 };
 
 function isCriticalNotification(kind: string | null | undefined): boolean {
@@ -45,82 +48,54 @@ function formatKindLabel(kind: string | null | undefined): string | null {
 
 export function NotificationBell({
   notifications,
+  incomplete = false,
 }: {
-  notifications: readonly NotificationItem[];
+  notifications: readonly NotificationItem[] | null;
+  incomplete?: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(
-    () =>
-      new Set(
-        notifications
-          .filter((item) => isCriticalNotification(item.kind) && Boolean(item.read_at))
-          .map((item) => item.id),
-      ),
-  );
+  const [acknowledgedIds, setAcknowledgedIds] = useState<Set<string>>(() => new Set());
+  const [failure, setFailure] = useState<string | null>(null);
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
-  const containerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
 
-  const unreadCount = notifications.filter(
+  const unreadCount = (notifications ?? []).filter(
     (item) => !item.read_at && !acknowledgedIds.has(item.id),
   ).length;
 
   function handleAcknowledge(item: NotificationItem) {
     setPendingId(item.id);
+    setFailure(null);
     startTransition(async () => {
-      const result = await acknowledgeNotificationAction({
-        id: item.id,
-        kind: item.kind,
-        resourceId: item.resource_id,
-      });
-      setPendingId(null);
-      if (result.ok) {
-        setAcknowledgedIds((prev) => {
-          const next = new Set(prev);
-          next.add(item.id);
-          return next;
-        });
-        router.refresh();
+      try {
+        const result = await acknowledgeNotificationAction({ id: item.id, kind: item.kind, resourceId: item.resource_id });
+        if (result.ok) {
+          setAcknowledgedIds((prev) => new Set(prev).add(item.id));
+          router.refresh();
+        } else {
+          setFailure(item.id);
+        }
+      } catch {
+        setFailure(item.id);
+      } finally {
+        setPendingId(null);
       }
     });
   }
 
-  useEffect(() => {
-    if (!open) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false);
-      }
-    };
-
-    const onPointerDown = (event: MouseEvent) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target as Node)
-      ) {
-        setOpen(false);
-      }
-    };
-
-    document.addEventListener("keydown", onKeyDown);
-    document.addEventListener("mousedown", onPointerDown);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown);
-      document.removeEventListener("mousedown", onPointerDown);
-    };
-  }, [open]);
-
   return (
-    <div ref={containerRef} className="relative">
+    <div className="relative inline-flex shrink-0">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-label={
-          unreadCount > 0
+          notifications === null ? "Notifications unavailable" : unreadCount > 0
             ? `Notifications (${unreadCount} unread)`
             : "Notifications"
         }
@@ -128,6 +103,7 @@ export function NotificationBell({
       >
         <Bell className="h-4 w-4" aria-hidden="true" />
       </button>
+      {notifications === null && <span aria-hidden="true" className="pointer-events-none absolute -right-1 -top-1 rounded-full bg-warn-surface px-1 text-xs font-bold text-warn">!</span>}
       {unreadCount > 0 && (
         <span
           aria-hidden="true"
@@ -138,21 +114,21 @@ export function NotificationBell({
       )}
 
       {open && (
-        <div
-          role="dialog"
-          aria-label="Notifications"
-          className="absolute right-0 z-30 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-[var(--radius-md)] border border-line-strong bg-raised shadow-[var(--lift-md)]"
-        >
+        <ModalSurface label="Notifications" onClose={() => setOpen(false)} triggerRef={triggerRef} initialFocusRef={closeRef} className="max-w-lg">
           <div className="flex items-center justify-between gap-2 border-b border-line bg-band/70 px-4 py-3">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-2">
               Notifications
             </span>
             <span className="font-mono text-[11px] text-ink-3 tabular-nums">
-              {unreadCount > 0 ? `${unreadCount} unread` : "All read"}
+              {notifications === null ? "Unavailable" : unreadCount > 0 ? `${unreadCount} unread` : incomplete ? "Loaded updates" : "All read"}
             </span>
+            <button type="button" ref={closeRef} aria-label="Close notifications" onClick={() => setOpen(false)} className="rounded-[var(--radius-sm)] p-2 text-ink-2 hover:bg-hover"><X className="h-4 w-4" aria-hidden="true" /></button>
           </div>
 
-          {notifications.length === 0 ? (
+          {incomplete && <p role="status" className="border-b border-line px-4 py-2 text-sm text-ink-2">Some notifications could not be displayed. <button type="button" className="text-accent-ink underline" onClick={() => router.refresh()}>Try again</button></p>}
+          {notifications === null ? (
+            <div role="status" className="p-5 text-sm text-ink-2">Notifications could not be loaded. <button type="button" onClick={() => router.refresh()} className="rounded px-2 py-1 text-accent-ink underline">Try again</button></div>
+          ) : notifications.length === 0 ? (
             <div className="flex flex-col items-center justify-center px-5 py-8 text-center">
               <div className="mb-2.5 flex h-9 w-9 items-center justify-center rounded-full border border-line bg-sunken text-success">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -163,12 +139,12 @@ export function NotificationBell({
               </p>
             </div>
           ) : (
-            <ul className="max-h-80 divide-y divide-line overflow-y-auto">
+            <ul className="divide-y divide-line">
               {notifications.map((item) => {
                 const isCritical = isCriticalNotification(item.kind);
                 const isAcknowledged =
-                  Boolean(item.read_at) || acknowledgedIds.has(item.id);
-                const isUnread = !isAcknowledged;
+                  item.alertStatus === "acknowledged" || acknowledgedIds.has(item.id);
+                const isUnread = !item.read_at && !acknowledgedIds.has(item.id);
                 const detail = item.body || formatKindLabel(item.kind);
                 return (
                   <li
@@ -200,6 +176,8 @@ export function NotificationBell({
                           )}
                           {isCritical && (
                             <div className="mt-2">
+                              {failure === item.id && <p role="alert" className="mb-2 text-xs text-danger">The update could not be confirmed. Check your facility and try again.</p>}
+                              {item.alertStatus === "unavailable" && !isAcknowledged && <p className="mb-2 text-xs text-ink-2">Acknowledgement status unavailable.</p>}
                               {isAcknowledged ? (
                                 <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-success/35 bg-success-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-success">
                                   <CheckCircle2
@@ -211,15 +189,16 @@ export function NotificationBell({
                               ) : (
                                 <button
                                   type="button"
-                                  disabled={isPending && pendingId === item.id}
+                                  disabled={isPending}
                                   onClick={() => handleAcknowledge(item)}
                                   className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-2.5 py-1 text-[11px] font-semibold text-danger transition-colors duration-150 hover:border-danger disabled:opacity-50"
                                 >
                                   {isPending && pendingId === item.id
                                     ? "Acknowledging…"
-                                    : "Acknowledge"}
+                                    : "Acknowledge critical result"}
                                 </button>
                               )}
+                              {isAcknowledged && isUnread && <button type="button" disabled={isPending} onClick={() => handleAcknowledge(item)} className="ms-2 rounded px-2 py-1 text-xs text-accent-ink underline">Mark notification read</button>}
                             </div>
                           )}
                         </div>
@@ -235,7 +214,7 @@ export function NotificationBell({
               })}
             </ul>
           )}
-        </div>
+        </ModalSurface>
       )}
     </div>
   );

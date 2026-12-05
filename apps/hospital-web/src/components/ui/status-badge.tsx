@@ -23,6 +23,7 @@ const statuses: Record<
   accrued: { label: "Accrued", tone: "open" },
   invoiced: { label: "Invoiced", tone: "active" },
   settled: { label: "Settled", tone: "done" },
+  provisional: { label: "Provisional", tone: "active" },
   // orders / prescriptions
   ordered: { label: "Ordered", tone: "open" },
   claimed: { label: "Claimed", tone: "active" },

@@ -61,7 +61,7 @@ test("unit mismatch against authoritative range is rejected instead of silently 
   assert.match(errors[0], /Unit mismatch for 718-7/);
 });
 
-test("qualitative coded analytes emit value_type='coded' with codeable fields", () => {
+test("qualitative coded analytes emit the database's codeable value type with codeable fields", () => {
   const codedKey = `c:|http://loinc.org|5778-6|${encodeURIComponent("Color of Urine")}`;
   const { rows, errors } = buildObservations(
     [[codedKey, "http://snomed.info/sct|371244009|Yellow"]],
@@ -69,7 +69,7 @@ test("qualitative coded analytes emit value_type='coded' with codeable fields", 
   );
   assert.deepEqual(errors, []);
   assert.equal(rows.length, 1);
-  assert.equal(rows[0].p_value_type, "coded");
+  assert.equal(rows[0].p_value_type, "codeable");
   assert.equal(rows[0].p_value_codeable_system, "http://snomed.info/sct");
   assert.equal(rows[0].p_value_codeable_code, "371244009");
   assert.equal(rows[0].p_value_codeable_display, "Yellow");

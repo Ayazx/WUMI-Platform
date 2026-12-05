@@ -19,7 +19,9 @@ test("a dropped connection does not read as a permission problem", () => {
   }
 });
 
-test("an unknown code still says something, and names itself", () => {
-  expect(refusal("brand_new_code")).toBe("Something went wrong (brand_new_code).");
-  expect(refusal(null)).toBe("Something went wrong. Try again.");
+test("unknown or missing details use the same public recovery message", () => {
+  const message = "The request could not be completed. Try again or contact your facility administrator. (request_failed)";
+  for (const detail of ["brand_new_code", "Unexpected detail: synthetic-private-value", null]) {
+    expect(refusal(detail)).toBe(message);
+  }
 });

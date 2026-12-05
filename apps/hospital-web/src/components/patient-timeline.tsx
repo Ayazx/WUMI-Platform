@@ -11,12 +11,7 @@ import {
 } from "lucide-react";
 import { StatusBadge } from "@/components/ui/status-badge";
 
-export type TimelineCategory =
-  | "encounter"
-  | "vital"
-  | "lab"
-  | "rx"
-  | "consent";
+export type TimelineCategory = "encounter" | "vital" | "lab" | "rx" | "consent";
 
 export type TimelineEvent = {
   id: string;
@@ -24,6 +19,7 @@ export type TimelineEvent = {
   title: string;
   detail: string;
   status: string;
+  provisional?: boolean;
   timestamp: string;
   href?: string;
 };
@@ -32,11 +28,11 @@ type FilterKey = "all" | TimelineCategory;
 
 const FILTERS: readonly { key: FilterKey; label: string }[] = [
   { key: "all", label: "All" },
-  { key: "encounter", label: "Encounters" },
+  { key: "encounter", label: "Visits" },
   { key: "vital", label: "Vitals" },
-  { key: "lab", label: "Labs" },
-  { key: "rx", label: "Rx" },
-  { key: "consent", label: "Consent" },
+  { key: "lab", label: "Lab results" },
+  { key: "rx", label: "Medicines" },
+  { key: "consent", label: "Record sharing" },
 ];
 
 const CATEGORY_META: Record<
@@ -48,7 +44,7 @@ const CATEGORY_META: Record<
   }
 > = {
   encounter: {
-    label: "Encounter",
+    label: "Visit",
     nodeClass: "border-accent-ink/35 bg-accent-surface text-accent-ink",
     Icon: Stethoscope,
   },
@@ -63,12 +59,12 @@ const CATEGORY_META: Record<
     Icon: FlaskConical,
   },
   rx: {
-    label: "Rx",
+    label: "Medicines",
     nodeClass: "border-success/35 bg-success-surface text-success",
     Icon: Pill,
   },
   consent: {
-    label: "Consent",
+    label: "Record sharing",
     nodeClass: "border-line-strong bg-band text-ink-2",
     Icon: ShieldCheck,
   },
@@ -76,7 +72,12 @@ const CATEGORY_META: Record<
 
 function formatTimelineTimestamp(raw: string): string {
   const trimmed = raw.trim();
-  if (!trimmed) return "Current posture";
+  if (!trimmed) return "Time unavailable";
+  if (/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
+    const date = new Date(trimmed);
+    if (Number.isFinite(date.getTime()))
+      return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+  }
   const normalized = trimmed.replace("T", " ");
   if (/^\d{4}-\d{2}-\d{2}/.test(normalized)) {
     return normalized.length >= 16 ? normalized.slice(0, 16) : normalized;
@@ -113,7 +114,7 @@ export function PatientTimeline({ events }: { events: TimelineEvent[] }) {
       <div
         role="group"
         aria-label="Filter timeline by category"
-        className="flex flex-wrap items-center gap-2"
+        className="flex flex-wrap items-center gap-2 print:hidden"
       >
         {FILTERS.map((filter) => {
           const isActive = activeFilter === filter.key;
@@ -195,7 +196,8 @@ export function PatientTimeline({ events }: { events: TimelineEvent[] }) {
                         <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-3">
                           {meta.label}
                         </span>
-                        <StatusBadge status={event.status} />
+                        {event.provisional && <StatusBadge status="provisional" />}
+                        {event.status && <StatusBadge status={event.status} />}
                       </div>
                       <p className="mt-1 text-sm font-medium text-ink">
                         {event.href ? (

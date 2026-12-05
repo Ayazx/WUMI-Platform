@@ -2,13 +2,13 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   useTransition,
 } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, ShieldAlert, ShieldCheck, X } from "lucide-react";
+import { ModalSurface } from "./ui/modal-surface";
 import { PasswordInput } from "@/components/ui/password-input";
 import { SubmitButton } from "@/components/ui/submit-button";
 
@@ -34,13 +34,13 @@ function resolveAccessBasis(
 ): string {
   if (isLocked) return "No active access";
   if (access.consent_whole) return "Whole-record consent";
-  if (access.open_widened) return "Open sharing posture";
+  if (access.open_widened) return "Open sharing";
   if (
     access.consent_encounters ||
     access.consent_labs ||
     access.consent_prescriptions
   ) {
-    return "Category consent";
+    return "Permission for specific records";
   }
   return "Active treatment";
 }
@@ -84,8 +84,10 @@ export function ConsentBreakGlassModal({
 }: ConsentBreakGlassModalProps) {
   const router = useRouter();
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const permissionTabRef = useRef<HTMLButtonElement>(null);
+  const emergencyTabRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const [tab, setTab] = useState<ActiveTab>(isLocked ? "breakglass" : "consent");
+  const [tab, setTab] = useState<ActiveTab>("consent");
   const [granteeType, setGranteeType] = useState<"facility" | "practitioner">(
     "facility",
   );
@@ -107,14 +109,15 @@ export function ConsentBreakGlassModal({
   const closeModal = useCallback(() => {
     setOpen(false);
     setBreakGlassError(null);
-    triggerRef.current?.focus();
+    setReason("");
+    setReasonCode("emergency_treatment");
   }, []);
 
   const handleBreakGlassSubmit = useCallback(
     (formData: FormData) => {
       setBreakGlassError(null);
       startTransition(async () => {
-        const result = await breakGlassAction(formData);
+        const result = await breakGlassAction(formData).catch(() => ({ ok: false, error: "Emergency access could not be confirmed. Please check the record and try again." }));
         if (!result.ok) {
           setBreakGlassError(
             result.error ??
@@ -122,25 +125,12 @@ export function ConsentBreakGlassModal({
           );
           return;
         }
-        setOpen(false);
-        setBreakGlassError(null);
+        closeModal();
         router.refresh();
       });
     },
-    [breakGlassAction, router],
+    [breakGlassAction, closeModal, router],
   );
-
-  useEffect(() => {
-    if (!open) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeModal();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open, closeModal]);
 
   const postureLabel = String(
     access.posture ?? (isLocked ? "restricted" : "—"),
@@ -157,7 +147,7 @@ export function ConsentBreakGlassModal({
         ref={triggerRef}
         type="button"
         onClick={() => {
-          setTab(isLocked ? "breakglass" : "consent");
+          setTab("consent");
           setOpen(true);
         }}
         aria-haspopup="dialog"
@@ -172,24 +162,11 @@ export function ConsentBreakGlassModal({
           className={`h-3.5 w-3.5 shrink-0 ${isLocked ? "" : "text-accent-ink"}`}
           aria-hidden="true"
         />
-        {isLocked ? "Request Access / Break-Glass" : "Consent & Access"}
+        {isLocked ? "Request patient permission" : "Record access"}
       </button>
 
       {open && (
-        <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-sunken/75 px-4 py-[8vh] backdrop-blur-xs"
-          onMouseDown={(event) => {
-            if (event.target === event.currentTarget) {
-              closeModal();
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Consent and break-glass access"
-            className="w-full max-w-xl overflow-hidden rounded-[var(--radius-lg)] border border-line-strong bg-raised shadow-[var(--lift-md)]"
-          >
+        <ModalSurface label="Patient record access" triggerRef={triggerRef} initialFocusRef={permissionTabRef} onClose={() => { if (!isPending) closeModal(); }} className="max-w-xl">
             {/* Modal header */}
             <div className="flex items-center justify-between gap-3 border-b border-line bg-band/60 px-5 py-3.5">
               <div className="flex items-center gap-2">
@@ -197,14 +174,15 @@ export function ConsentBreakGlassModal({
                   className="h-4 w-4 shrink-0 text-accent-ink"
                   aria-hidden="true"
                 />
-                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-2">
-                  Consent &amp; Break-Glass Access
+                <h2 className="text-base font-semibold text-ink">
+                  Patient record access
                 </h2>
               </div>
               <button
                 type="button"
                 onClick={closeModal}
-                aria-label="Close consent and break-glass dialog"
+                disabled={isPending}
+                aria-label="Close record access"
                 className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-ink-3 transition-colors duration-150 hover:bg-hover hover:text-ink"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
@@ -212,46 +190,28 @@ export function ConsentBreakGlassModal({
             </div>
 
             <div className="space-y-5 p-5">
-              {/* Active Consent Posture & Scopes Grid */}
-              <div>
-                <p className="mb-2 font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
-                  Active consent posture &amp; scopes
-                </p>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                  <ScopeCell label="Posture" value={postureLabel} />
-                  <ScopeCell
-                    label="Encounters"
-                    value={encountersGranted ? "Granted" : "Not granted"}
-                    granted={encountersGranted}
-                  />
-                  <ScopeCell
-                    label="Labs"
-                    value={labsGranted ? "Granted" : "Not granted"}
-                    granted={labsGranted}
-                  />
-                  <ScopeCell
-                    label="Prescriptions"
-                    value={rxGranted ? "Granted" : "Not granted"}
-                    granted={rxGranted}
-                  />
-                  <div className="col-span-2 sm:col-span-2">
-                    <ScopeCell label="Access basis" value={accessBasis} />
-                  </div>
-                </div>
-              </div>
-
               {/* 2-tab switcher */}
               <div
                 role="tablist"
-                aria-label="Access action mode"
+                aria-label="How to access this record"
+                onKeyDown={(event) => {
+                  if (isPending || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+                  event.preventDefault();
+                  const next = event.key === "Home" ? "consent" : event.key === "End" ? "breakglass" : tab === "consent" ? "breakglass" : "consent";
+                  setTab(next);
+                  (next === "consent" ? permissionTabRef : emergencyTabRef).current?.focus();
+                }}
                 className="grid grid-cols-2 gap-2 rounded-[var(--radius-md)] border border-line bg-sunken p-1"
               >
                 <button
                   id="tab-request-consent"
+                  ref={permissionTabRef}
+                  tabIndex={tab === "consent" ? 0 : -1}
                   type="button"
                   role="tab"
+                  disabled={isPending}
                   aria-selected={tab === "consent"}
-                  aria-controls="panel-request-consent"
+                  aria-controls={tab === "consent" ? "panel-request-consent" : undefined}
                   onClick={() => setTab("consent")}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] px-3 py-2 text-xs font-semibold transition-colors duration-150 ${
                     tab === "consent"
@@ -260,14 +220,17 @@ export function ConsentBreakGlassModal({
                   }`}
                 >
                   <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  Request Consent
+                  Request permission
                 </button>
                 <button
                   id="tab-break-glass"
+                  ref={emergencyTabRef}
+                  tabIndex={tab === "breakglass" ? 0 : -1}
                   type="button"
                   role="tab"
+                  disabled={isPending}
                   aria-selected={tab === "breakglass"}
-                  aria-controls="panel-break-glass"
+                  aria-controls={tab === "breakglass" ? "panel-break-glass" : undefined}
                   onClick={() => setTab("breakglass")}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border px-3 py-2 text-xs font-semibold transition-colors duration-150 ${
                     tab === "breakglass"
@@ -276,7 +239,7 @@ export function ConsentBreakGlassModal({
                   }`}
                 >
                   <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                  Emergency Break-Glass
+                  Emergency access
                 </button>
               </div>
 
@@ -293,7 +256,7 @@ export function ConsentBreakGlassModal({
 
                   <fieldset className="space-y-2">
                     <legend className="text-xs font-semibold text-ink-2">
-                      Grantee
+                      Who needs access?
                     </legend>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <label
@@ -350,7 +313,7 @@ export function ConsentBreakGlassModal({
 
                   <fieldset className="space-y-2">
                     <legend className="text-xs font-semibold text-ink-2">
-                      Requested scope
+                      Which records do you need?
                     </legend>
                     <div className="grid gap-2 sm:grid-cols-2">
                       <label
@@ -395,10 +358,10 @@ export function ConsentBreakGlassModal({
                         />
                         <span>
                           <span className="block text-xs font-semibold text-ink">
-                            Specific category
+                            One record category
                           </span>
                           <span className="block text-[11px] text-ink-3">
-                            Limit to one clinical domain
+                            Visits, lab results, or prescriptions
                           </span>
                         </span>
                       </label>
@@ -440,12 +403,13 @@ export function ConsentBreakGlassModal({
                     <button
                       type="button"
                       onClick={closeModal}
+                      disabled={isPending}
                       className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink"
                     >
                       Cancel
                     </button>
                     <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
-                      Send consent request
+                      Send permission request
                     </SubmitButton>
                   </div>
                 </form>
@@ -458,6 +422,7 @@ export function ConsentBreakGlassModal({
                   role="tabpanel"
                   aria-labelledby="tab-break-glass"
                   action={handleBreakGlassSubmit}
+                  aria-busy={isPending}
                   className="space-y-4"
                 >
                   <input type="hidden" name="patientId" value={patientId} />
@@ -478,13 +443,11 @@ export function ConsentBreakGlassModal({
                     />
                     <div className="space-y-1 text-xs leading-relaxed">
                       <p className="font-semibold">
-                        Immutable high-severity clinical audit notice
+                        Emergency access lasts one hour
                       </p>
                       <p>
-                        Emergency break-glass grants time-boxed access (1 hour)
-                        without prior patient consent. Every invocation writes
-                        an immutable audit log entry and triggers immediate
-                        patient and security review notifications.
+                        Opening this record without prior patient permission creates a permanent audit entry.
+                        The patient and security reviewers receive an immediate notification.
                       </p>
                     </div>
                   </div>
@@ -550,7 +513,7 @@ export function ConsentBreakGlassModal({
                       required
                       value={reason}
                       onChange={(event) => setReason(event.target.value)}
-                      placeholder="Document emergency clinical justification (min 10 chars)…"
+                      placeholder="Explain why care cannot wait for permission."
                       className={INPUT_CLASS}
                     />
                   </div>
@@ -576,25 +539,50 @@ export function ConsentBreakGlassModal({
                     <button
                       type="button"
                       onClick={closeModal}
+                      disabled={isPending}
                       className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:bg-hover hover:text-ink"
                     >
                       Cancel
                     </button>
                     <button
                       type="submit"
-                      disabled={isPending}
+                      disabled={isPending || trimmedReasonLen < 10}
                       className="rounded-[var(--radius-sm)] border border-danger/55 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger transition-colors duration-150 hover:border-danger disabled:opacity-60"
                     >
                       {isPending
                         ? "Confirming…"
-                        : "Confirm emergency break-glass"}
+                        : "Confirm one-hour emergency access"}
                     </button>
                   </div>
                 </form>
               )}
+              {/* Active Consent Posture & Scopes Grid */}
+              <details className="rounded-[var(--radius-sm)] border border-line p-3">
+                <summary className="cursor-pointer text-sm font-medium text-ink">Current permissions</summary>
+                <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  <ScopeCell label="Sharing setting" value={postureLabel} />
+                  <ScopeCell
+                    label="Encounters"
+                    value={encountersGranted ? "Granted" : "Not granted"}
+                    granted={encountersGranted}
+                  />
+                  <ScopeCell
+                    label="Labs"
+                    value={labsGranted ? "Granted" : "Not granted"}
+                    granted={labsGranted}
+                  />
+                  <ScopeCell
+                    label="Prescriptions"
+                    value={rxGranted ? "Granted" : "Not granted"}
+                    granted={rxGranted}
+                  />
+                  <div className="col-span-2 sm:col-span-2">
+                    <ScopeCell label="Access basis" value={accessBasis} />
+                  </div>
+                </div>
+              </details>
             </div>
-          </div>
-        </div>
+        </ModalSurface>
       )}
     </>
   );

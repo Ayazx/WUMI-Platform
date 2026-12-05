@@ -1,14 +1,11 @@
+import styles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
 import {
   AlertCircle,
   Calendar,
   ClipboardCheck,
   Clock,
-  FileText,
-  FlaskConical,
   Search,
-  Stethoscope,
-  Users,
 } from "lucide-react";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
@@ -20,7 +17,6 @@ import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
-import { StatGrid } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -183,10 +179,10 @@ export default async function WorklistPage({
             p_status: null,
           })
           .then(
-            (res) => (res.error ? { data: null } : res),
-            () => ({ data: null }),
+            (res) => ({ data: res.data, unavailable: Boolean(res.error) }),
+            () => ({ data: null, unavailable: true }),
           )
-      : Promise.resolve({ data: null }),
+      : Promise.resolve({ data: null, unavailable: false }),
   ]);
 
   const providerBadge = !badgeRes.error
@@ -201,9 +197,6 @@ export default async function WorklistPage({
       typeof item === "object" &&
       typeof (item as FacilityReferralRow).id === "string",
   );
-  const activeReferralCount = referrals.filter(
-    (r) => r.status === "pending" || r.status === "accepted",
-  ).length;
   const activeFacilityId = facility?.organization_id ?? null;
 
   const payload = (data ?? {}) as WorklistPayload;
@@ -213,9 +206,6 @@ export default async function WorklistPage({
   const openOrders = Array.isArray(payload.open_orders) ? payload.open_orders : [];
   const todayPatients = Array.isArray(payload.today_patients) ? payload.today_patients : [];
 
-  const draftCount = payload.counts?.draft_encounters ?? draftEncounters.length;
-  const orderCount = payload.counts?.open_orders ?? openOrders.length;
-  const patientCount = payload.counts?.today_patients ?? todayPatients.length;
   const hasAnyRows =
     draftEncounters.length > 0 ||
     openOrders.length > 0 ||
@@ -227,7 +217,7 @@ export default async function WorklistPage({
       <MotionEnter delayMs={0}>
         <PageHeader
           kicker="Clinician desk"
-          title="Clinician worklist"
+          title="My clinical work"
           subtitle={
             payload.acting_facility_name
               ? `${payload.acting_facility_name} · Everything waiting on you right now.`
@@ -235,8 +225,8 @@ export default async function WorklistPage({
           }
           actions={
             <>
-              <QrCardScanner />
-              {providerBadge && <ProviderBadgeModal badge={providerBadge} />}
+              <div role="group" aria-label="Scan patient card"><QrCardScanner /></div>
+              {providerBadge && <div role="group" aria-label="Show my provider badge"><ProviderBadgeModal badge={providerBadge} /></div>}
               <Link
                 href="/reception"
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
@@ -272,37 +262,8 @@ export default async function WorklistPage({
       {sp.err && <Banner tone="danger">{refusal(sp.err)}</Banner>}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
-      <MotionEnter delayMs={50}>
-        <StatGrid
-          items={[
-            {
-              label: "Draft encounters",
-              value: draftCount,
-              detail: "In-progress notes to sign",
-              tone: draftCount > 0 ? "warn" : "default",
-            },
-            {
-              label: "Open orders",
-              value: orderCount,
-              detail: "Active lab & diagnostic requests",
-              tone: orderCount > 0 ? "accent" : "default",
-            },
-            {
-              label: "Specialist referrals",
-              value: activeReferralCount,
-              detail: "Active incoming & outgoing",
-              tone: activeReferralCount > 0 ? "accent" : "default",
-            },
-            {
-              label: "Patients seen today",
-              value: patientCount,
-              detail: "Facility-local day",
-            },
-          ]}
-        />
-      </MotionEnter>
-
-      {!error && !hasAnyRows ? (
+      {referralsRes.unavailable && <Banner tone="warn">Referrals could not be loaded. Refresh to try again.</Banner>}
+      {!error && !referralsRes.unavailable && !hasAnyRows ? (
         <SectionCard>
           <EmptyState
             icon={<ClipboardCheck className="h-5 w-5" aria-hidden="true" />}
@@ -316,65 +277,56 @@ export default async function WorklistPage({
         <div className="space-y-6">
           {draftEncounters.length > 0 && (
             <SectionCard
-              title={`Draft encounters · ${draftEncounters.length}`}
-              description="Open encounters awaiting clinical completion and signature."
-              action={
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-warn">
-                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                  Needs signature
-                </span>
-              }
+              title={`Visits to finish · ${draftEncounters.length}`}
+              description="Continue a draft visit to finish and sign the note."
               noPadding
             >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
-                    <tr>
+              <div role="region" aria-label="Visit drafts" tabIndex={0} className="overflow-x-auto">
+                <table aria-label="Visits to finish" role="table" className={`${styles.table} w-full text-left text-sm`}>
+                  <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr role="row">
                       {["Patient", "App ID", "Visit type", "Started", "Status", "Actions"].map(
                         (h) => (
-                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                          <th scope="col" role="columnheader" key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
                             {h}
                           </th>
                         ),
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody role="rowgroup" className="divide-y divide-line">
                     {draftEncounters.map((enc) => (
-                      <tr key={enc.id} className="transition-colors hover:bg-hover/50">
-                        <td className="whitespace-nowrap px-4 py-3 font-medium">
-                          <Link
-                            href={`/patients/${enc.patient_id}`}
-                            className="text-ink underline-offset-2 hover:text-accent-ink hover:underline"
-                          >
+                      <tr role="row" key={enc.id} className="transition-colors hover:bg-hover/50">
+                        <td role="cell" data-wide="true" data-label="Patient" className="whitespace-nowrap px-4 py-3 font-medium">
+                          <span>
                             {fullName(enc.patient_given_name, enc.patient_family_name)}
-                          </Link>
+                          </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-3">
+                        <td role="cell" data-label="App ID" className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-3">
                           {enc.patient_app_id ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                        <td role="cell" data-label="Visit type" className="whitespace-nowrap px-4 py-3 text-ink-2">
                           {enc.class_display ?? enc.class_code ?? "Outpatient"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                        <td role="cell" data-label="Started" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                           {formatTimestamp(enc.period_start)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td role="cell" data-label="Status" className="whitespace-nowrap px-4 py-3">
                           <StatusBadge status={enc.status ?? "in-progress"} />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               href={`/patients/${enc.patient_id}`}
                               className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
                             >
-                              Open chart →
+                              Continue visit
                             </Link>
                             <Link
                               href={`/visits/${enc.id}`}
                               className="rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-3 transition-colors hover:bg-hover hover:text-ink"
                             >
-                              Visit
+                              View visit
                             </Link>
                           </div>
                         </td>
@@ -390,69 +342,64 @@ export default async function WorklistPage({
             <SectionCard
               title={`Open orders · ${openOrders.length}`}
               description="Active diagnostic and lab orders authored on your encounters."
-              action={
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-accent-ink">
-                  <FlaskConical className="h-3.5 w-3.5" aria-hidden="true" />
-                  In progress
-                </span>
-              }
               noPadding
             >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
-                    <tr>
+              <div role="region" aria-label="Diagnostic orders" tabIndex={0} className="overflow-x-auto">
+                <table aria-label="Open orders" role="table" className={`${styles.table} w-full text-left text-sm`}>
+                  <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr role="row">
                       {["Patient", "Order", "Priority", "Status", "Authored", "Action"].map(
                         (h) => (
-                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                          <th scope="col" role="columnheader" key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
                             {h}
                           </th>
                         ),
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody role="rowgroup" className="divide-y divide-line">
                     {openOrders.map((order) => (
-                      <tr key={order.id} className="transition-colors hover:bg-hover/50">
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <Link
-                            href={`/patients/${order.patient_id}`}
-                            className="font-medium text-ink underline-offset-2 hover:text-accent-ink hover:underline"
-                          >
+                      <tr role="row" key={order.id} className="transition-colors hover:bg-hover/50">
+                        <td role="cell" data-wide="true" data-label="Patient" className="whitespace-nowrap px-4 py-3">
+                          <span>
                             {fullName(order.patient_given_name, order.patient_family_name)}
-                          </Link>
+                          </span>
                           {order.patient_app_id && (
                             <p className="font-mono text-[11px] text-ink-4">
                               {order.patient_app_id}
                             </p>
                           )}
                         </td>
-                        <td className="px-4 py-3 font-medium text-ink-2">
+                        <td role="cell" data-wide="true" data-label="Order" className="px-4 py-3 font-medium text-ink-2">
                           {order.code_display ?? "Diagnostic order"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td role="cell" data-label="Priority" className="whitespace-nowrap px-4 py-3">
                           <PriorityBadge priority={order.priority} />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td role="cell" data-label="Status" className="whitespace-nowrap px-4 py-3">
                           <StatusBadge status={order.status ?? "ordered"} />
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                        <td role="cell" data-label="Authored" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                           {formatTimestamp(order.authored_on)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
                               href={`/patients/${order.patient_id}`}
                               className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
                             >
-                              Open chart →
+                              Open chart
                             </Link>
-                            <form action={cancelOrder}>
-                              <input type="hidden" name="serviceRequestId" value={order.id} />
-                              <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/15">
-                                Cancel
-                              </SubmitButton>
-                            </form>
+                            <details className="max-w-full text-sm">
+                              <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Cancel order</summary>
+                              <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Cancel {order.code_display ?? "this order"} for {fullName(order.patient_given_name, order.patient_family_name)}?</p>
+                              <form action={cancelOrder}>
+                                <input type="hidden" name="serviceRequestId" value={order.id} />
+                                <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-2.5 py-1 text-xs font-medium text-danger hover:bg-danger/15">
+                                  Confirm cancel
+                                </SubmitButton>
+                              </form>
+                            </details>
                           </div>
                         </td>
                       </tr>
@@ -465,35 +412,30 @@ export default async function WorklistPage({
 
           {referrals.length > 0 && (
             <SectionCard
-              title={`Specialist Referrals · ${referrals.length}`}
+              title={`Specialist referrals · ${referrals.length}`}
               titleId="worklist-referrals-heading"
               description="Cross-facility and open specialty referrals requiring triage, acceptance, or completion."
-              action={
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-accent-ink">
-                  <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
-                  {activeReferralCount} active
-                </span>
-              }
               noPadding
             >
               <div
+                role="region"
                 tabIndex={0}
                 aria-label="Specialist referrals queue"
                 className="overflow-x-auto"
               >
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
-                    <tr>
+                <table aria-label="Specialist referrals" role="table" className={`${styles.table} w-full text-left text-sm`}>
+                  <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr role="row">
                       {["Patient", "Specialty & indication", "Priority", "Status", "Created", "Actions"].map(
                         (h) => (
-                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                          <th scope="col" role="columnheader" key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
                             {h}
                           </th>
                         ),
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody role="rowgroup" className="divide-y divide-line">
                     {referrals.map((ref) => {
                       const isTerminal =
                         ref.status === "completed" ||
@@ -511,19 +453,16 @@ export default async function WorklistPage({
                         ref.from_facility_id === activeFacilityId;
 
                       return (
-                        <tr key={ref.id} className="align-top transition-colors hover:bg-hover/50">
-                          <td className="whitespace-nowrap px-4 py-3">
-                            <Link
-                              href={`/patients/${ref.patient_id}`}
-                              className="font-medium text-ink underline-offset-2 hover:text-accent-ink hover:underline"
-                            >
+                        <tr role="row" key={ref.id} className="align-top transition-colors hover:bg-hover/50">
+                          <td role="cell" data-wide="true" data-label="Patient" className="whitespace-nowrap px-4 py-3">
+                            <span>
                               {ref.full_name ?? "Unnamed patient"}
-                            </Link>
+                            </span>
                             {ref.app_id && (
                               <p className="font-mono text-[11px] text-ink-4">{ref.app_id}</p>
                             )}
                           </td>
-                          <td className="min-w-[220px] px-4 py-3">
+                          <td role="cell" data-wide="true" data-label="Specialty and indication" className="min-w-[220px] px-4 py-3">
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold text-ink">
                                 {ref.target_specialty}
@@ -541,16 +480,16 @@ export default async function WorklistPage({
                               </p>
                             )}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3">
+                          <td role="cell" data-label="Priority" className="whitespace-nowrap px-4 py-3">
                             <PriorityBadge priority={ref.priority} />
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3">
+                          <td role="cell" data-label="Status" className="whitespace-nowrap px-4 py-3">
                             <StatusBadge status={ref.status} />
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                          <td role="cell" data-label="Created" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                             {formatTimestamp(ref.created_at)}
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3">
+                          <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3">
                             <div className="flex flex-wrap items-center gap-1.5">
                               {canRespond && ref.status === "pending" && (
                                 <form action={updateReferralStatus}>
@@ -592,7 +531,7 @@ export default async function WorklistPage({
                                 href={`/patients/${ref.patient_id}`}
                                 className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
                               >
-                                Chart →
+                                Open chart
                               </Link>
                             </div>
                           </td>
@@ -609,56 +548,47 @@ export default async function WorklistPage({
             <SectionCard
               title={`Today's patients · ${todayPatients.length}`}
               description="Patients with encounters recorded by you during the facility-local day."
-              action={
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
-                  <Users className="h-3.5 w-3.5" aria-hidden="true" />
-                  Seen today
-                </span>
-              }
               noPadding
             >
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
-                    <tr>
+              <div role="region" aria-label="Patients seen today" tabIndex={0} className="overflow-x-auto">
+                <table aria-label="Patients seen today" role="table" className={`${styles.table} w-full text-left text-sm`}>
+                  <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                    <tr role="row">
                       {["Patient", "App ID", "Sex", "Birth date", "Last seen", "Action"].map(
                         (h) => (
-                          <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                          <th scope="col" role="columnheader" key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
                             {h}
                           </th>
                         ),
                       )}
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody role="rowgroup" className="divide-y divide-line">
                     {todayPatients.map((patient) => (
-                      <tr key={patient.id} className="transition-colors hover:bg-hover/50">
-                        <td className="whitespace-nowrap px-4 py-3 font-medium">
-                          <Link
-                            href={`/patients/${patient.id}`}
-                            className="text-ink underline-offset-2 hover:text-accent-ink hover:underline"
-                          >
+                      <tr role="row" key={patient.id} className="transition-colors hover:bg-hover/50">
+                        <td role="cell" data-wide="true" data-label="Patient" className="whitespace-nowrap px-4 py-3 font-medium">
+                          <span>
                             {fullName(patient.given_name, patient.family_name)}
-                          </Link>
+                          </span>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-3">
+                        <td role="cell" data-label="App ID" className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-3">
                           {patient.app_id ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                        <td role="cell" data-label="Sex" className="whitespace-nowrap px-4 py-3 text-ink-2">
                           {titleCase(patient.gender)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                        <td role="cell" data-label="Birth date" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                           {patient.birth_date ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
+                        <td role="cell" data-label="Last seen" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                           {formatTimestamp(patient.last_seen)}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
+                        <td role="cell" data-wide="true" data-label="Action" className="whitespace-nowrap px-4 py-3">
                           <Link
                             href={`/patients/${patient.id}`}
                             className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
                           >
-                            Open chart →
+                            Open chart
                           </Link>
                         </td>
                       </tr>

@@ -40,7 +40,10 @@ test.afterAll(() => {
 test("a merged record lands on the survivor and says so", async ({ page }) => {
   await page.goto(`/patients/${DUPLICATE}`);
   await expect(page).toHaveURL(new RegExp(`/patients/${SURVIVOR}\\?mergedFrom=${DUPLICATE}`));
-  await expect(page.getByText(/has been merged into this one/)).toBeVisible();
+  await expect(page.getByText(
+    `The record you opened (${DUPLICATE.slice(0, 8)}…) was merged into this patient record.`,
+    { exact: true },
+  )).toBeVisible();
   await expect(page.getByRole("heading", { name: "Dev Patient" })).toBeVisible();
 });
 
@@ -64,7 +67,7 @@ test("an administrator merges two records from the merge desk, and the duplicate
     });
     const page = await context.newPage();
     await page.goto("/login");
-    await page.getByLabel("Staff email").fill("clinic.admin@wumihealth.dev");
+    await page.getByLabel("Email address").fill("clinic.admin@wumihealth.dev");
     await page.getByLabel("Password").fill("Wumi@DevTest2026");
     await page.getByRole("button", { name: "Sign in" }).click();
     await page.waitForURL("**/login/mfa**");
@@ -72,21 +75,30 @@ test("an administrator merges two records from the merge desk, and the duplicate
       encoding: "utf8",
     });
     await page.getByPlaceholder("000000").fill(code.trim());
-    await page.getByRole("button", { name: "Verify", exact: true }).click();
+    await page.getByRole("button", { name: "Verify code", exact: true }).click();
     await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 
     await page.goto("/merge");
-    await page.getByLabel("Surviving record (app id)").fill(SURVIVOR_APP);
-    await page.getByLabel("Duplicate to merge into it (app id)").fill("MRG-E2E-2");
-    await page.getByLabel("Why are these one person?").fill("Same person, name misspelt at desk 2");
-    await page.getByRole("button", { name: "Merge duplicate" }).click();
+    await page.getByLabel("Record to keep (App ID)").fill(SURVIVOR_APP);
+    await page.getByLabel("Record to merge (App ID)").fill("MRG-E2E-2");
+    await page.getByLabel("How did you confirm these records belong to one person?").fill("Same person, name misspelt at desk 2");
+    await page.getByRole("button", { name: "Review merge" }).click();
+    const review = page.getByRole("dialog", { name: "Review patient record merge" });
+    await expect(review).toContainText(SURVIVOR_APP);
+    await review.getByRole("button", { name: "Confirm merge" }).click();
 
     await expect(page.getByRole("status")).toContainText(/Merged/i);
+    expect(sql(`select merged_into from public.patients where id = '${DUP}'`).trim()).toBe(SURVIVOR);
 
     // The duplicate now answers with the survivor, and says which id was asked for.
     await page.goto(`/patients/${DUP}`);
-    await expect(page).toHaveURL(new RegExp(`mergedFrom=${DUP}`));
-    await expect(page.getByText(/has been merged into this one/)).toBeVisible();
+    await expect(page).toHaveURL((url) =>
+      url.pathname === `/patients/${SURVIVOR}` && url.searchParams.get("mergedFrom") === DUP,
+    );
+    await expect(page.getByText(
+      `The record you opened (${DUP.slice(0, 8)}…) was merged into this patient record.`,
+      { exact: true },
+    )).toBeVisible();
   } finally {
     sql(`delete from public.patients where id = '${DUP}'`);
   }

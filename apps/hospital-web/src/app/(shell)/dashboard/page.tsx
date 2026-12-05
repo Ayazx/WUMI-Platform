@@ -1,4 +1,6 @@
+import { asRecord, readNumber, readNullableNumber, readString, shortDateLabel, parsePlatformAnalytics } from "@/lib/platform-analytics";
 import Link from "next/link";
+import styles from "./analytics.module.css";
 import {
   Activity,
   ArrowUpRight,
@@ -57,42 +59,42 @@ const VIEW_META: Record<
   clinic: {
     label: "Clinic",
     subtitle:
-      "Clinical throughput, payment rails, diagnostics turnaround, and audit governance.",
+      "Appointments, collections, diagnostics, and access reviews.",
     primaryHref: "/billing",
     primaryLabel: "Billing",
   },
   doctor: {
     label: "Clinical",
     subtitle:
-      "Encounter completion, coded ICD-10 case mix, diagnostic orders, and prescribing flow.",
+      "Visits, diagnoses, orders, and prescribing.",
     primaryHref: "/worklist",
     primaryLabel: "Worklist",
   },
   lab: {
     label: "Lab",
     subtitle:
-      "Diagnostic order volume, turnaround SLA compliance, critical alerts, and top LOINC panels.",
+      "Lab orders, turnaround times, critical results, and common tests.",
     primaryHref: "/lab",
     primaryLabel: "Lab inbox",
   },
   pharmacy: {
     label: "Pharmacy",
     subtitle:
-      "Dispensary throughput, clinical safety holds, interaction overrides, and fulfillment velocity.",
+      "Prescriptions, dispensing, and safety checks.",
     primaryHref: "/pharmacy",
     primaryLabel: "Pharmacy inbox",
   },
   front_desk: {
     label: "Front Desk",
     subtitle:
-      "Check-in volume, no-show posture, hourly arrival load, and claim-code redemptions.",
+      "Appointments, arrivals, missed visits, and record claims.",
     primaryHref: "/queue",
-    primaryLabel: "Front desk queue",
+    primaryLabel: "Waiting room",
   },
   platform: {
     label: "Platform",
     subtitle:
-      "Network-wide clinical activity, organization verification, Wumi Rails GMV, and governance.",
+      "Facility activity, payments, organization applications, and access reviews.",
     primaryHref: "/platform",
     primaryLabel: "Verification queue",
   },
@@ -202,69 +204,6 @@ type RoleAnalytics = {
   settlementSummary: SettlementSummary;
   governance: GovernancePosture;
 };
-
-type PlatformAnalytics = {
-  windowDays: number;
-  timezone: string;
-  organizations: {
-    total: number;
-    verified: number;
-    pending: number;
-    rejected: number;
-    suspended: number;
-  };
-  facilitiesByType: Array<{ type: string; total: number; active: number }>;
-  networkDailyActivity: Array<{
-    date: string;
-    encounters: number;
-    labs: number;
-    dispenses: number;
-    rails_gmv: number;
-  }>;
-  networkTotals: {
-    encounters: number;
-    lab_reports: number;
-    dispenses: number;
-  };
-  railsGmvTotal: number;
-  railsFeeTotal: number;
-  totalSettlementBatches: number;
-  openIncidents: number;
-  unreviewedBreakGlass: number;
-};
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  return value as Record<string, unknown>;
-}
-
-function readNumber(...candidates: unknown[]): number {
-  for (const candidate of candidates) {
-    if (typeof candidate === "number" && Number.isFinite(candidate)) {
-      return candidate;
-    }
-    if (typeof candidate === "string" && candidate.trim().length > 0) {
-      const parsed = Number(candidate);
-      if (Number.isFinite(parsed)) return parsed;
-    }
-  }
-  return 0;
-}
-
-function readNullableNumber(candidate: unknown): number | null {
-  if (typeof candidate === "number" && Number.isFinite(candidate)) return candidate;
-  if (typeof candidate === "string" && candidate.trim().length > 0) {
-    const parsed = Number(candidate);
-    if (Number.isFinite(parsed)) return parsed;
-  }
-  return null;
-}
-
-function readString(candidate: unknown, fallback = ""): string {
-  return typeof candidate === "string" && candidate.trim().length > 0
-    ? candidate.trim()
-    : fallback;
-}
 
 function readBoolean(...candidates: unknown[]): boolean {
   for (const candidate of candidates) {
@@ -669,88 +608,6 @@ function parseRoleAnalytics(
   };
 }
 
-function parsePlatformAnalytics(payload: unknown): PlatformAnalytics | null {
-  const root = asRecord(payload);
-  if (!root) return null;
-
-  const orgs = asRecord(root.organizations) ?? {};
-  const totals = asRecord(root.network_totals) ?? {};
-
-  const facilitiesByType = Array.isArray(root.facilities_by_type)
-    ? root.facilities_by_type
-        .map((item) => {
-          const row = asRecord(item);
-          if (!row) return null;
-          return {
-            type: readString(row.type, "clinic"),
-            total: Math.max(0, readNumber(row.total)),
-            active: Math.max(0, readNumber(row.active)),
-          };
-        })
-        .filter(
-          (x): x is { type: string; total: number; active: number } => x !== null,
-        )
-    : [];
-
-  const networkDailyActivity = Array.isArray(root.network_daily_activity)
-    ? root.network_daily_activity
-        .map((item) => {
-          const row = asRecord(item);
-          if (!row) return null;
-          const date = readString(row.date);
-          if (!date) return null;
-          return {
-            date,
-            encounters: Math.max(0, readNumber(row.encounters)),
-            labs: Math.max(0, readNumber(row.labs)),
-            dispenses: Math.max(0, readNumber(row.dispenses)),
-            rails_gmv: Math.max(0, readNumber(row.rails_gmv)),
-          };
-        })
-        .filter(
-          (
-            x,
-          ): x is {
-            date: string;
-            encounters: number;
-            labs: number;
-            dispenses: number;
-            rails_gmv: number;
-          } => x !== null,
-        )
-    : [];
-
-  return {
-    windowDays: readNumber(root.window_days) || 30,
-    timezone: readString(root.timezone, "Asia/Karachi"),
-    organizations: {
-      total: Math.max(0, readNumber(orgs.total)),
-      verified: Math.max(0, readNumber(orgs.verified)),
-      pending: Math.max(0, readNumber(orgs.pending)),
-      rejected: Math.max(0, readNumber(orgs.rejected)),
-      suspended: Math.max(0, readNumber(orgs.suspended)),
-    },
-    facilitiesByType,
-    networkDailyActivity,
-    networkTotals: {
-      encounters: Math.max(0, readNumber(totals.encounters)),
-      lab_reports: Math.max(0, readNumber(totals.lab_reports)),
-      dispenses: Math.max(0, readNumber(totals.dispenses)),
-    },
-    railsGmvTotal: Math.max(0, readNumber(root.rails_gmv_total)),
-    railsFeeTotal: Math.max(0, readNumber(root.rails_fee_total)),
-    totalSettlementBatches: Math.max(0, readNumber(root.total_settlement_batches)),
-    openIncidents: Math.max(0, readNumber(root.open_incidents)),
-    unreviewedBreakGlass: Math.max(0, readNumber(root.unreviewed_break_glass)),
-  };
-}
-
-function shortDateLabel(isoDate: string): string {
-  const parts = isoDate.slice(0, 10).split("-");
-  if (parts.length === 3) return `${parts[1]}/${parts[2]}`;
-  return isoDate.slice(0, 5);
-}
-
 function formatHourLabel(hour: number): string {
   const h = ((hour % 24) + 24) % 24;
   return `${String(h).padStart(2, "0")}:00`;
@@ -997,22 +854,22 @@ export default async function DashboardPage({
             href: "/operations",
           },
           {
-            label: "Lab & Rx throughput",
+            label: "Reports and prescriptions completed",
             value: completedDiagnostics,
             detail: `${labReleased}/${labTotal} labs · ${rxDispensed}/${rxTotal} Rx`,
             href: "/lab",
           },
           {
-            label: "Governance status",
+            label: "Incidents and access reviews",
             value: governance.write_frozen
               ? "Frozen"
-              : governance.open_incidents > 0
-                ? `${governance.open_incidents} open`
-                : "Nominal",
+              : governance.break_glass_unreviewed + governance.open_incidents > 0
+                ? `${governance.break_glass_unreviewed + governance.open_incidents} open`
+                : "None open",
             detail: governance.write_frozen
               ? "Clinical writes paused"
               : governance.break_glass_unreviewed > 0
-                ? `${governance.break_glass_unreviewed} unreviewed break-glass`
+                ? `${governance.break_glass_unreviewed} emergency access reviews pending`
                 : governance.open_incidents > 0
                   ? "Open operational incidents"
                   : "Writes open · 0 incidents",
@@ -1110,7 +967,7 @@ export default async function DashboardPage({
     ? [
         {
           id: "clean",
-          label: "Clean dispenses",
+          label: "Dispenses without safety alerts",
           value: roleAnalytics.pharmacySafety.clean_dispenses,
           tone: "success",
         },
@@ -1135,31 +992,30 @@ export default async function DashboardPage({
       ]
     : [];
 
-  const activeError =
-    (activeView === "platform" ? platformRes.error : null) ??
-    (activeView === "clinic" && !metrics && roleRes.error
-      ? roleRes.error
-      : activeView !== "clinic" && activeView !== "platform"
-        ? roleRes.error
-        : metricsRes.error);
+  const activeError = roleRes.error ?? metricsRes.error ?? platformRes.error;
+
+  const attention: { label: string; href: string; count: number }[] = [];
+  if (activeView === "platform" && platformAnalytics?.organizations.pending) {
+    attention.push({ label: "Applications awaiting verification", href: "/platform", count: platformAnalytics.organizations.pending });
+  }
+  if (activeView === "clinic" && facility && roleAnalytics && (isSuperAdmin || effectiveRole === "clinic_admin" || effectiveRole === "hospital_admin")) {
+    if (roleAnalytics.governance.break_glass_unreviewed > 0) {
+      attention.push({ label: "Emergency access reviews", href: "/operations#break-glass-queue", count: roleAnalytics.governance.break_glass_unreviewed });
+    }
+    if (roleAnalytics.governance.open_incidents > 0) {
+      attention.push({ label: "Open facility incidents", href: "/operations", count: roleAnalytics.governance.open_incidents });
+    }
+  }
 
   return (
     <div>
-      <MotionEnter delayMs={0}>
+      <MotionEnter delayMs={0} className={styles.heading}>
         <PageHeader
-          kicker={
-            activeView === "platform"
-              ? "Platform Telemetry"
-              : "Executive Telemetry"
-          }
-          title="Executive dashboard"
-          subtitle={
-            activeView === "platform"
-              ? `Wumi Health Network · ${days}-day ${viewMeta.subtitle.toLowerCase()}`
-              : facility
-                ? `${facility.name} · ${days}-day ${viewMeta.subtitle.toLowerCase()}`
-                : "Select an active facility to view executive telemetry."
-          }
+          kicker={viewMeta.label}
+          title="Analytics"
+          subtitle={activeView === "platform" || facility
+            ? `${activeView === "platform" ? "Wumi Health network" : facility?.name} · Last ${days} days. ${viewMeta.subtitle}`
+            : "Choose an active facility to view analytics."}
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <TimeframeSwitcher
@@ -1167,8 +1023,7 @@ export default async function DashboardPage({
                 basePath="/dashboard"
                 extraParams={{ view: activeView }}
               />
-              {facility && (
-                <>
+              {(facility || activeView === "platform") && (
                   <Link
                     href={viewMeta.primaryHref}
                     className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
@@ -1176,14 +1031,6 @@ export default async function DashboardPage({
                     <span>{viewMeta.primaryLabel}</span>
                     <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                   </Link>
-                  <Link
-                    href="/operations"
-                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-                  >
-                    <span>Operations</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                </>
               )}
             </div>
           }
@@ -1218,6 +1065,13 @@ export default async function DashboardPage({
         </MotionEnter>
       )}
 
+      {attention.length > 0 && (
+        <section aria-labelledby="analytics-attention" className={styles.attention}>
+          <h2 id="analytics-attention">Needs review</h2>
+          {attention.map((item) => <Link key={item.href} href={item.href}><strong>{item.count}</strong>{item.label}<ArrowUpRight size={14} aria-hidden="true" /></Link>)}
+        </section>
+      )}
+
       {activeError && (
         <Banner tone="danger">{refusal(activeError.message)}</Banner>
       )}
@@ -1229,7 +1083,7 @@ export default async function DashboardPage({
             <EmptyState
               icon={<Globe className="h-5 w-5" aria-hidden="true" />}
               title="Platform analytics unavailable"
-              description="Network-wide analytics require an active super administrator account."
+              description="Network figures could not be loaded. Try again shortly."
               actionHref="/platform"
               actionLabel="Open Verification Queue"
             />
@@ -1256,7 +1110,7 @@ export default async function DashboardPage({
                     href: "/platform",
                   },
                   {
-                    label: "Wumi Rails GMV",
+                    label: "Wumi payments processed",
                     value: formatMoney(platformAnalytics.railsGmvTotal, "PKR"),
                     detail: `${formatMoney(platformAnalytics.railsFeeTotal, "PKR")} fee · ${platformAnalytics.totalSettlementBatches} settled batches`,
                     href: "/rails",
@@ -1269,8 +1123,8 @@ export default async function DashboardPage({
                         platformAnalytics.openIncidents >
                       0
                         ? `${platformAnalytics.unreviewedBreakGlass + platformAnalytics.openIncidents} open`
-                        : "Nominal",
-                    detail: `${platformAnalytics.unreviewedBreakGlass} unreviewed break-glass · ${platformAnalytics.openIncidents} incidents`,
+                        : "No open incidents",
+                    detail: `${platformAnalytics.unreviewedBreakGlass} emergency access reviews pending · ${platformAnalytics.openIncidents} incidents`,
                     href: "/operations",
                     tone:
                       platformAnalytics.unreviewedBreakGlass +
@@ -1313,9 +1167,9 @@ export default async function DashboardPage({
             <MotionEnter delayMs={130}>
               <div className="grid gap-6 lg:grid-cols-2">
                 <SectionCard
-                  title="Daily Wumi Rails GMV"
+                  title="Daily payment volume"
                   titleId="platform-gmv-heading"
-                  description="Net payment rail volume flowing across facilities in PKR."
+                  description="Gross value of payments processed across facilities, in PKR."
                 >
                   <AreaLineChart
                     ariaLabel={`${days}-day Wumi Rails gross merchandise volume in PKR`}
@@ -1323,7 +1177,7 @@ export default async function DashboardPage({
                     series={[
                       {
                         id: "gmv",
-                        label: "Rails GMV",
+                        label: "Payment volume",
                         tone: "tide",
                         unit: "PKR",
                         points: platformAnalytics.networkDailyActivity.map(
@@ -1340,9 +1194,9 @@ export default async function DashboardPage({
                 </SectionCard>
 
                 <SectionCard
-                  title="Network Footprint & Verification"
+                  title="Facilities and verification"
                   titleId="platform-footprint-heading"
-                  description="Active facilities by clinical type and organization onboarding posture."
+                  description="Active facilities by type and verification status."
                 >
                   <DonutBreakdownChart
                     ariaLabel="Facilities by type across the Wumi network"
@@ -1373,21 +1227,30 @@ export default async function DashboardPage({
         <SectionCard noPadding>
           <EmptyState
             icon={<Building2 className="h-5 w-5" aria-hidden="true" />}
-            title="No active facility selected"
-            description="Choose a facility from the switcher above to load executive metrics and clinical throughput charts."
+            title="Choose a facility"
+            description="Choose an active facility to view its figures."
           />
         </SectionCard>
       ) : activeView === "clinic" ? (
-        !metrics && !roleAnalytics ? (
+        !metrics || !roleAnalytics ? (
+          <div className="space-y-5">
           <SectionCard noPadding>
             <EmptyState
               icon={<Activity className="h-5 w-5" aria-hidden="true" />}
-              title="Executive metrics unavailable"
-              description="Telemetry could not be loaded for this facility right now. Verify your facility permissions or try again shortly."
+              title={metrics || roleAnalytics ? "Some clinic figures are unavailable" : "Clinic figures unavailable"}
+              description={metrics || roleAnalytics ? "Available figures are shown below. Reload this page to retry the other measures." : "Figures for this facility could not be loaded. Try again shortly."}
               actionHref="/"
-              actionLabel="Return to overview"
+              actionLabel="Return to workspace"
             />
           </SectionCard>
+          {metrics && <StatGrid items={[
+            { label: "Revenue collected", value: formatMoney(metrics.totalCollected, "PKR"), href: "/billing" },
+            { label: "Active consents", value: metrics.activeConsents, href: "/operations" },
+            { label: "Released lab reports", value: metrics.labReleased, href: "/lab" },
+            { label: "Dispensed prescriptions", value: metrics.rxDispensed, href: "/pharmacy" },
+          ]} />}
+          {roleAnalytics && <RoleKpiStrip kpis={roleAnalytics.kpis} />}
+          </div>
         ) : (
           <div className="space-y-6">
             <MotionEnter delayMs={50}>
@@ -1396,19 +1259,15 @@ export default async function DashboardPage({
 
             {roleAnalytics && roleAnalytics.kpis.length > 0 && (
               <MotionEnter delayMs={75}>
-                <RoleKpiStrip kpis={roleAnalytics.kpis} />
+                <RoleKpiStrip kpis={roleAnalytics.kpis.filter((kpi) => !["revenue_collected", "active_consents"].includes(kpi.key))} />
               </MotionEnter>
             )}
 
             <MotionEnter delayMs={100}>
               <SectionCard
-                title={
-                  days === 14
-                    ? "14-Day Patient Flow & Encounters"
-                    : `${days}-Day Patient Flow & Encounters`
-                }
+                title={`Appointments and visits · ${days} days`}
                 titleId="daily-activity-heading"
-                description="Daily scheduled appointments compared against completed clinical encounters."
+                description="Daily counts of scheduled appointments and recorded visits."
                 action={
                   <Link
                     href="/schedule"
@@ -1442,15 +1301,15 @@ export default async function DashboardPage({
             <MotionEnter delayMs={135}>
               <div className="grid gap-6 lg:grid-cols-2">
                 <SectionCard
-                  title="Revenue & Rails Breakdown"
+                  title="Collections and settlements"
                   titleId="revenue-rails-heading"
-                  description="Daily collections trend, payment methods, and Wumi Rails settlement posture."
+                  description="Collections, payment methods, and settlement batches."
                   action={
                     <Link
                       href="/rails"
                       className="inline-flex items-center gap-1 text-xs font-medium text-accent-ink hover:underline"
                     >
-                      <span>Rails ledger</span>
+                      <span>Settlement ledger</span>
                       <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
                     </Link>
                   }
@@ -1554,17 +1413,15 @@ export default async function DashboardPage({
                     <div className="border-t border-line pt-4">
                       <div className="mb-2 flex items-center justify-between gap-2">
                         <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-3">
-                          Payment Rails (
+                          Wumi processing fee (
                           {(
                             (roleAnalytics?.settlementSummary.take_rate ??
                               metrics?.railsRate ??
                               0.025) * 100
                           ).toFixed(1)}
-                          % take)
+                          %)
                         </span>
-                        <span className="font-mono text-xs text-tide tabular-nums">
-                          Immutable ledger
-                        </span>
+
                       </div>
                       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                         <div className="rounded-[var(--radius-sm)] border border-line bg-band/50 p-3">
@@ -1577,7 +1434,7 @@ export default async function DashboardPage({
                           </p>
                         </div>
                         <div className="rounded-[var(--radius-sm)] border border-line bg-band/50 p-3">
-                          <p className="text-xs text-ink-3">Unbatched</p>
+                          <p className="text-xs text-ink-3">Awaiting a batch</p>
                           <p className="mt-1 font-mono text-sm font-semibold text-ink tabular-nums">
                             {formatMoney(
                               roleAnalytics?.settlementSummary
@@ -1589,12 +1446,12 @@ export default async function DashboardPage({
                           </p>
                         </div>
                         <div className="col-span-2 rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface/40 p-3 sm:col-span-1">
-                          <p className="text-xs text-ink-2">Accrued take</p>
+                          <p className="text-xs text-ink-2">Accrued fee</p>
                           <p className="mt-1 font-mono text-sm font-semibold text-accent-ink tabular-nums">
                             {formatMoney(
                               roleAnalytics?.settlementSummary
-                                .rails_take_total ||
-                                metrics?.railsTake ||
+                                .rails_take_total ??
+                                metrics?.railsTake ??
                                 0,
                               "PKR",
                             )}
@@ -1606,9 +1463,9 @@ export default async function DashboardPage({
                 </SectionCard>
 
                 <SectionCard
-                  title="Diagnostics & Clinical Safety"
+                  title="Laboratory and pharmacy"
                   titleId="diagnostics-safety-heading"
-                  description="Laboratory result release SLA, pharmacy fulfillment, and coded case mix."
+                  description="Released lab reports, dispensed prescriptions, and recorded diagnoses."
                 >
                   <div className="space-y-5">
                     <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 p-4">
@@ -1631,7 +1488,7 @@ export default async function DashboardPage({
                         label="Released vs. Pending"
                         completed={labReleased}
                         pending={labPending}
-                        targetPct={90}
+
                         tone="tide"
                       />
                     </div>
@@ -1653,7 +1510,7 @@ export default async function DashboardPage({
                         label="Dispensed vs. Pending"
                         completed={rxDispensed}
                         pending={rxPending}
-                        targetPct={95}
+
                         tone="success"
                       />
                     </div>
@@ -1687,7 +1544,7 @@ export default async function DashboardPage({
           <EmptyState
             icon={<Activity className="h-5 w-5" aria-hidden="true" />}
             title="Role analytics unavailable"
-            description="Your role does not have analytics access for this department view at the selected facility."
+            description="Figures for this department could not be loaded. Try again shortly."
             actionHref="/dashboard"
             actionLabel="Return to default view"
           />
@@ -1703,7 +1560,7 @@ export default async function DashboardPage({
             <>
               <MotionEnter delayMs={90}>
                 <SectionCard
-                  title={`${days}-Day Clinical Encounters`}
+                  title={`Signed and draft visits · ${days} days`}
                   titleId="doctor-encounters-heading"
                   description="Signed clinical notes vs. open in-progress drafts across the selected window."
                   action={
@@ -1733,11 +1590,10 @@ export default async function DashboardPage({
               </MotionEnter>
 
               <MotionEnter delayMs={130}>
-                <div className="grid gap-6 lg:grid-cols-2">
                   <SectionCard
-                    title="Top Coded ICD-10 Diagnoses"
+                    title="Common diagnoses"
                     titleId="doctor-dx-heading"
-                    description="Zero-PHI coded diagnosis distribution recorded during encounters."
+                    description="ICD-10 diagnoses recorded during visits in the selected period."
                   >
                     <DonutBreakdownChart
                       ariaLabel="Top coded ICD-10 diagnoses distribution"
@@ -1746,37 +1602,6 @@ export default async function DashboardPage({
                       emptyLabel="No coded diagnoses recorded in this window."
                     />
                   </SectionCard>
-
-                  <SectionCard
-                    title="Clinical Throughput & Prescribing"
-                    titleId="doctor-velocity-heading"
-                    description="Signed encounter curve and prescription fulfillment ratio."
-                  >
-                    <div className="space-y-5">
-                      <AreaLineChart
-                        ariaLabel={`${days}-day signed encounters trend`}
-                        series={[
-                          {
-                            id: "signed",
-                            label: "Signed encounters",
-                            tone: "tide",
-                            points: roleAnalytics.dailySeries.map((d) => ({
-                              label: shortDateLabel(d.date),
-                              sublabel: d.date,
-                              value: d.primary,
-                            })),
-                          },
-                        ]}
-                        height={175}
-                      />
-                      <RankedBarList
-                        items={roleAnalytics.topDiagnoses.slice(0, 5)}
-                        emptyMessage="No coded diagnoses in this window."
-                        tone="accent"
-                      />
-                    </div>
-                  </SectionCard>
-                </div>
               </MotionEnter>
             </>
           )}
@@ -1786,7 +1611,7 @@ export default async function DashboardPage({
             <>
               <MotionEnter delayMs={90}>
                 <SectionCard
-                  title={`${days}-Day Laboratory Volume`}
+                  title={`Lab orders and reports · ${days} days`}
                   titleId="lab-volume-heading"
                   description="Final released diagnostic reports compared against routed laboratory orders."
                   action={
@@ -1818,7 +1643,7 @@ export default async function DashboardPage({
               <MotionEnter delayMs={130}>
                 <div className="grid gap-6 lg:grid-cols-2">
                   <SectionCard
-                    title="Priority Mix & TAT SLA Posture"
+                    title="Lab priority and turnaround"
                     titleId="lab-priority-heading"
                     description="Turnaround performance across STAT, urgent, and routine lab requisitions."
                   >
@@ -1842,10 +1667,10 @@ export default async function DashboardPage({
                                   {lp.priority}
                                 </p>
                                 <p className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
-                                  {slaPct}% SLA
+                                  {lp.total > 0 ? `${slaPct}% on time` : "No orders"}
                                 </p>
                                 <p className="mt-0.5 font-mono text-[11px] text-ink-3 tabular-nums">
-                                  {lp.avg_tat_minutes}m avg · {lp.within_sla}/
+                                  {lp.avg_tat_minutes} min average · {lp.within_sla}/
                                   {lp.total}
                                 </p>
                               </div>
@@ -1857,7 +1682,7 @@ export default async function DashboardPage({
                   </SectionCard>
 
                   <SectionCard
-                    title="Top LOINC Diagnostic Panels"
+                    title="Most frequently ordered tests"
                     titleId="lab-panels-heading"
                     description="Most frequently ordered laboratory panels in this window."
                   >
@@ -1877,7 +1702,7 @@ export default async function DashboardPage({
             <>
               <MotionEnter delayMs={90}>
                 <SectionCard
-                  title={`${days}-Day Dispensary Throughput`}
+                  title={`Prescriptions and dispenses · ${days} days`}
                   titleId="pharmacy-volume-heading"
                   description="Completed dispenses compared against routed prescriptions."
                   action={
@@ -1909,9 +1734,9 @@ export default async function DashboardPage({
               <MotionEnter delayMs={130}>
                 <div className="grid gap-6 lg:grid-cols-2">
                   <SectionCard
-                    title="Clinical Safety Posture"
+                    title="Dispensing safety"
                     titleId="pharmacy-safety-heading"
-                    description="Fail-closed interaction checks, major overrides, contraindicated stops, and active holds."
+                    description="Interaction checks, overrides, blocked prescriptions, and safety holds."
                   >
                     <div className="space-y-5">
                       <DonutBreakdownChart
@@ -1920,20 +1745,6 @@ export default async function DashboardPage({
                         slices={pharmacySafetySlices}
                         emptyLabel="No dispensing safety activity in this window."
                       />
-                      <div className="border-t border-line pt-4">
-                        <RadialSlaGauge
-                          label="Clean Dispense Ratio"
-                          completed={roleAnalytics.pharmacySafety.clean_dispenses}
-                          pending={
-                            roleAnalytics.pharmacySafety.major_overrides +
-                            roleAnalytics.pharmacySafety.active_holds +
-                            roleAnalytics.pharmacySafety.contraindicated_blocks
-                          }
-                          targetPct={92}
-                          tone="success"
-                          unitLabel="safety-checked fills"
-                        />
-                      </div>
                     </div>
                   </SectionCard>
 
@@ -2060,7 +1871,7 @@ function GovernanceCard({
 }) {
   return (
     <SectionCard
-      title="Consent & Audit Governance"
+      title="Consent and access reviews"
       titleId="governance-heading"
       description="Patient-held consent grants, audited chart reads, emergency break-glass reviews, and write circuit breaker."
       action={
@@ -2098,7 +1909,7 @@ function GovernanceCard({
             <AnimatedCounter value={governance.audited_reads} />
           </p>
           <p className="mt-1 text-xs text-ink-3">
-            Immutable audit log entries
+            Recorded access events
           </p>
         </div>
 
@@ -2112,7 +1923,7 @@ function GovernanceCard({
         >
           <div className="flex items-center justify-between gap-2">
             <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
-              Break-glass queue
+              Emergency access reviews
             </p>
             <ShieldAlert
               className={`h-3.5 w-3.5 ${
@@ -2160,7 +1971,7 @@ function GovernanceCard({
 
         <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/70 p-4">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-ink-3">
-            Write circuit breaker
+            Clinical record updates
           </p>
           <div className="mt-2 flex items-center gap-2">
             <ShieldCheck
@@ -2170,13 +1981,13 @@ function GovernanceCard({
               aria-hidden="true"
             />
             <span className="text-sm font-semibold text-ink">
-              {governance.write_frozen ? "Writes frozen" : "Nominal"}
+              {governance.write_frozen ? "Updates paused" : "Updates available"}
             </span>
           </div>
           <p className="mt-1 text-xs text-ink-3">
             {governance.write_frozen
               ? "Reads remain available"
-              : "All clinical desks active"}
+              : "Clinical records can be updated"}
           </p>
         </div>
       </div>

@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
@@ -19,7 +21,7 @@ export async function mergeRecords(formData: FormData) {
 
   const find = async (appId: string) => {
     const { data, error } = await supabase.rpc("api_find_patient_for_merge", { p_app_id: appId });
-    if (error) redirect(`/merge?err=${encodeURIComponent(error.message)}`);
+    if (error) redirect(`/merge?err=${encodeURIComponent(publicErrorCode(error.message))}`);
     return (data ?? {}) as { id?: string; merged_into?: string | null };
   };
 
@@ -34,7 +36,7 @@ export async function mergeRecords(formData: FormData) {
     p_survivor_id: survivor.id,
     p_reason: reason,
   });
-  if (error) redirect(`/merge?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/merge?err=${encodeURIComponent(publicErrorCode(error.message))}`);
 
   revalidatePath("/merge");
   redirect(`/merge?ok=${encodeURIComponent(survivorAppId)}`);

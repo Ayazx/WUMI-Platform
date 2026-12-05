@@ -1,3 +1,5 @@
+import tableStyles from "@/components/ui/desk-table.module.css";
+import { ReviewForm } from "@/components/ui/review-form";
 import { Building2, ClipboardList, Send } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -92,7 +94,7 @@ export default async function RegisterOrganizationPage({
       <PageHeader
         kicker="Organization Onboarding"
         title="Register organization"
-        subtitle="Submit your legal healthcare organization and primary facility for platform verification. Once verified, your facility becomes active and you can invite clinicians and staff."
+        subtitle="Register your organization and its first facility. After approval you can invite your care team."
       />
 
       <div>
@@ -106,14 +108,29 @@ export default async function RegisterOrganizationPage({
         {listError && <Banner tone="warn">{refusal(listError.message)}</Banner>}
       </div>
 
-      <StatGrid items={kpis} />
+      {!listError && <StatGrid items={kpis} />}
 
       <SectionCard
         title="Organization & primary facility details"
         titleId="register-org-heading"
         description="Provide the legal entity name and registration number (SECP, PHC, PMDC, or NTN) along with your first operational branch."
       >
-        <form action={submitOrganizationApplication} className="grid gap-4 sm:grid-cols-2">
+        <ReviewForm
+          action={submitOrganizationApplication}
+          title="Review organization application"
+          description="Check the registered organization and its first facility. The platform team reviews your application before activation."
+          confirmLabel="Submit application"
+          fields={[
+            ["orgName", "Organization"],
+            ["legalRegNo", "Registration number"],
+            ["facilityName", "Facility"],
+            ["facilityType", "Facility type"],
+            ["city", "City"],
+            ["bookingMode", "Booking mode"],
+            ["docLabel", "Document reference"],
+          ]}
+          className="grid gap-4 sm:grid-cols-2"
+        >
           <label className="text-sm">
             <span className="mb-1.5 block text-xs font-medium text-ink-2">
               Organization legal name
@@ -163,12 +180,7 @@ export default async function RegisterOrganizationPage({
 
           <label className="text-sm">
             <span className="mb-1.5 block text-xs font-medium text-ink-2">City</span>
-            <input
-              name="city"
-              required
-              placeholder="e.g. Lahore"
-              className={INPUT_CLASS}
-            />
+            <input name="city" required placeholder="e.g. Lahore" className={INPUT_CLASS} />
           </label>
 
           <label className="text-sm">
@@ -194,10 +206,10 @@ export default async function RegisterOrganizationPage({
           <div className="pt-1 sm:col-span-2">
             <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
               <Send className="h-4 w-4" aria-hidden="true" />
-              <span>Submit organization application</span>
+              <span>Review application</span>
             </SubmitButton>
           </div>
-        </form>
+        </ReviewForm>
       </SectionCard>
 
       <SectionCard
@@ -206,15 +218,17 @@ export default async function RegisterOrganizationPage({
         description="Track verification status and activation decisions for your submitted organizations."
         noPadding
       >
-        {applications.length === 0 ? (
+        {listError ? (
+          <p role="status">Application history is unavailable.</p>
+        ) : applications.length === 0 ? (
           <EmptyState
             icon={<ClipboardList className="h-5 w-5" aria-hidden="true" />}
             title="No organization applications submitted yet"
             description="Complete the registration form above to submit your legal entity and primary facility for platform verification."
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Scrollable table">
+            <table className={`${tableStyles.table} w-full border-collapse text-left text-sm`}>
               <caption className="sr-only">Your submitted organization applications</caption>
               <thead>
                 <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
@@ -248,11 +262,12 @@ export default async function RegisterOrganizationPage({
                   const status = app.verification_status ?? app.status ?? "pending";
 
                   return (
-                    <tr
-                      key={key}
-                      className="align-top transition-colors hover:bg-hover/60"
-                    >
-                      <td className="px-5 py-3.5 font-medium text-ink">
+                    <tr key={key} className="align-top transition-colors hover:bg-hover/60">
+                      <td
+                        data-label="Organization"
+                        data-wide
+                        className="px-5 py-3.5 font-medium text-ink"
+                      >
                         <div className="flex items-center gap-2">
                           <Building2
                             className="h-4 w-4 shrink-0 text-accent-ink"
@@ -264,12 +279,19 @@ export default async function RegisterOrganizationPage({
                           <div className="mt-0.5 pl-6 text-xs text-ink-3">{app.city}</div>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 text-ink-2">{facilityName}</td>
-                      <td className="px-5 py-3.5 capitalize text-ink-2">{facilityType}</td>
-                      <td className="px-5 py-3.5 font-mono text-xs text-ink-2">
+                      <td data-label="Primary facility" className="px-5 py-3.5 text-ink-2">
+                        {facilityName}
+                      </td>
+                      <td data-label="Type" className="px-5 py-3.5 capitalize text-ink-2">
+                        {facilityType}
+                      </td>
+                      <td
+                        data-label="Registration no."
+                        className="px-5 py-3.5 font-mono text-xs text-ink-2"
+                      >
                         {app.legal_registration_no ?? "—"}
                       </td>
-                      <td className="px-5 py-3.5">
+                      <td data-label="Status" className="px-5 py-3.5">
                         <StatusBadge status={status} />
                         {status === "rejected" && app.rejection_reason && (
                           <p className="mt-1.5 max-w-xs text-xs text-danger">
@@ -277,7 +299,10 @@ export default async function RegisterOrganizationPage({
                           </p>
                         )}
                       </td>
-                      <td className="px-5 py-3.5 font-mono text-xs tabular-nums text-ink-3">
+                      <td
+                        data-label="Submitted"
+                        className="px-5 py-3.5 font-mono text-xs tabular-nums text-ink-3"
+                      >
                         {stamp(app.created_at)}
                       </td>
                     </tr>

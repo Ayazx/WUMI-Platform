@@ -4,41 +4,7 @@ import { useState } from "react";
 import { ChevronRight, Users } from "lucide-react";
 import { useHydrated } from "@/lib/use-hydrated";
 
-type DemoAccount = {
-  role: string;
-  email: string;
-};
-
-type DemoAccountGroup = {
-  label: string;
-  accounts: readonly DemoAccount[];
-};
-
-const DEMO_PASSWORD = ["Wumi", "@DevTest", "2026"].join("");
-
-const DEMO_ACCOUNT_GROUPS: readonly DemoAccountGroup[] = [
-  {
-    label: "Clinical Staff",
-    accounts: [
-      { role: "Doctor", email: "doctor@wumihealth.dev" },
-      { role: "Nurse / Reception", email: "nurse@wumihealth.dev" },
-      { role: "Lab Tech", email: "lab.tech@wumihealth.dev" },
-      { role: "Pharmacist", email: "pharmacist@wumihealth.dev" },
-    ],
-  },
-  {
-    label: "Operations & Admin",
-    accounts: [
-      { role: "Clinic Admin", email: "clinic.admin@wumihealth.dev" },
-      { role: "Hospital Admin", email: "hospital.admin@wumihealth.dev" },
-      { role: "Super Admin", email: "superadmin@wumihealth.dev" },
-    ],
-  },
-  {
-    label: "Patient Portal",
-    accounts: [{ role: "Patient", email: "patient@wumihealth.dev" }],
-  },
-];
+import type { DemoAccount, DemoAccountGroup } from "@/lib/auth/demo-personas";
 
 function setNativeInputValue(input: HTMLInputElement | null, value: string) {
   if (!input) return;
@@ -59,7 +25,7 @@ function setNativeInputValue(input: HTMLInputElement | null, value: string) {
  * Compact collapsible demo-account quick-fill drawer for live walkthroughs.
  * Populates `#login-email` and `#login-password` in one click without altering form submission.
  */
-export function DemoLoginHelper() {
+export function DemoLoginHelper({ groups, password }: { groups: readonly DemoAccountGroup[]; password: string }) {
   const hydrated = useHydrated();
   const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
 
@@ -72,7 +38,7 @@ export function DemoLoginHelper() {
     ) as HTMLInputElement | null;
 
     setNativeInputValue(emailEl, account.email);
-    setNativeInputValue(passwordEl, DEMO_PASSWORD);
+    setNativeInputValue(passwordEl, password);
     emailEl?.focus();
     setSelectedEmail(account.email);
   }
@@ -95,7 +61,7 @@ export function DemoLoginHelper() {
           codes appear automatically on Step 2; Patient signs in directly.
         </p>
 
-        {DEMO_ACCOUNT_GROUPS.map((group) => (
+        {groups.map((group) => (
           <div key={group.label} className="space-y-1.5">
             <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-4">
               {group.label}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { cookies } from "next/headers";
+import { readSchedulePatient, type SchedulePatient } from "@/lib/schedule-selection";
 import { CalendarClock, CalendarX2, Clock, ListOrdered, Search, UserCheck } from "lucide-react";
 import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -24,15 +24,6 @@ type Slot = {
   taken: boolean;
 };
 
-type SchedulePatient = {
-  patient_id: string;
-  app_id: string;
-  given_name: string;
-  family_name: string;
-  gender: string;
-  birth_date: string;
-};
-
 const dayIn = (timeZone: string) =>
   new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -40,6 +31,47 @@ const dayIn = (timeZone: string) =>
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+
+function slotDay(slot: Slot, fallback: string, timeZone: string) {
+  if (slot.date && /^\d{4}-\d{2}-\d{2}$/.test(slot.date)) return slot.date;
+  const start = new Date(slot.start);
+  if (!Number.isFinite(start.getTime())) return fallback;
+  return new Intl.DateTimeFormat("en-CA", {
+    year: "numeric", month: "2-digit", day: "2-digit", timeZone,
+  }).format(start);
+}
+
+function BookingSlot({ slot, day, patient, clinicianId, clinicianName, facilityName, facilityId }: {
+  slot: Slot;
+  day: string;
+  patient: SchedulePatient;
+  clinicianId?: string;
+  clinicianName: string;
+  facilityName: string;
+  facilityId: string;
+}) {
+  return (
+    <details className="min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-raised">
+      <summary className="cursor-pointer rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium tabular-nums">
+        {day} · {slot.start_local}–{slot.end_local}
+      </summary>
+      <form action={bookAppointment} className="space-y-2 border-t border-line p-3">
+        <input type="hidden" name="patientId" value={patient.patient_id} />
+        <input type="hidden" name="practitionerId" value={clinicianId} />
+        <input type="hidden" name="organizationId" value={facilityId} />
+        <input type="hidden" name="start" value={slot.start} />
+        <input type="hidden" name="end" value={slot.end} />
+        <input type="hidden" name="date" value={day} />
+        <p className="break-words text-xs text-ink-2">
+          {patient.given_name} {patient.family_name} · {clinicianName} · {facilityName}
+        </p>
+        <SubmitButton className="w-full rounded-[var(--radius-sm)] bg-accent px-3 py-2 text-sm font-semibold text-accent-fg">
+          Book appointment
+        </SubmitButton>
+      </form>
+    </details>
+  );
+}
 
 const INPUT_CLASS =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink";
@@ -65,7 +97,9 @@ export default async function SchedulePage({
   if (sp.alts) {
     try {
       const parsed = JSON.parse(sp.alts) as Slot[];
-      if (Array.isArray(parsed)) alternatives = parsed;
+      if (Array.isArray(parsed)) alternatives = parsed.filter((slot) =>
+        slot && ["start", "end", "start_local", "end_local"].every((key) =>
+          typeof slot[key as keyof Slot] === "string"));
     } catch {
       alternatives = [];
     }
@@ -77,18 +111,11 @@ export default async function SchedulePage({
     supabase.from("practitioners").select("id, given_name, family_name").eq("active", true),
   ]);
   const practitionerId = sp.practitioner ?? (practitioners?.[0]?.id as string | undefined);
+  const practitioner = practitioners?.find((person) => person.id === practitionerId);
+  const clinicianName = practitioner ? [practitioner.given_name, practitioner.family_name].filter(Boolean).join(" ") : "Selected clinician";
   const date = sp.date ?? dayIn(facility?.timezone ?? "Asia/Karachi");
 
-  let patient: SchedulePatient | null = null;
-  const rawPatient = (await cookies()).get("wumi_schedule_patient")?.value;
-  if (rawPatient) {
-    try {
-      const parsed = JSON.parse(rawPatient) as SchedulePatient;
-      if (parsed?.patient_id) patient = parsed;
-    } catch {
-      patient = null;
-    }
-  }
+  const patient = facility ? await readSchedulePatient(supabase, facility.id) : null;
 
   const { data: slotData, error: slotError } =
     facility && practitionerId
@@ -105,15 +132,15 @@ export default async function SchedulePage({
     <div className="space-y-6">
       <PageHeader
         kicker="Front desk"
-        title="Schedule"
-        subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"} · ${slots.length} open slot${slots.length === 1 ? "" : "s"}`}
+        title="Book an appointment"
+        subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"}`}
         actions={
           <Link
-            href="/queue"
+            href={`/queue?date=${encodeURIComponent(date)}`}
             className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
           >
             <ListOrdered className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-            <span>View queue →</span>
+            <span>View waiting room</span>
           </Link>
         }
       />
@@ -162,7 +189,7 @@ export default async function SchedulePage({
           )}
           <SubmitButton className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
             <Search className="h-4 w-4" aria-hidden="true" />
-            <span>Find</span>
+            <span>Find available times</span>
           </SubmitButton>
         </form>
       </SectionCard>
@@ -191,7 +218,7 @@ export default async function SchedulePage({
                 {patient.app_id} · {patient.gender} · born {patient.birth_date}
               </p>
               <p className="mt-1.5 text-xs text-ink-3">
-                Pick an open slot below to book this patient.
+                Choose a time, then confirm the appointment below.
               </p>
             </div>
           </div>
@@ -208,28 +235,19 @@ export default async function SchedulePage({
         <section aria-label="Alternative times">
           <SectionCard
             title={`Alternative times · ${alternatives.length}`}
-            description="That slot was just taken. Select one of these open alternatives to book immediately."
+            description="That slot was just taken. Choose another time and confirm your new booking."
             action={
               <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-warn/35 bg-warn-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
                 <CalendarClock className="h-3 w-3" aria-hidden="true" />
-                Recovery slots
+                Other times
               </span>
             }
           >
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            <div className="grid items-start gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
               {alternatives.map((s) => (
-                <form key={s.start} action={bookAppointment}>
-                  <input type="hidden" name="patientId" value={patient.patient_id} />
-                  <input type="hidden" name="practitionerId" value={practitionerId} />
-                  <input type="hidden" name="organizationId" value={facility.id} />
-                  <input type="hidden" name="start" value={s.start} />
-                  <input type="hidden" name="end" value={s.end} />
-                  <input type="hidden" name="date" value={date} />
-                  <SubmitButton className="flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-accent-ink/40 bg-accent-surface px-2.5 py-2.5 font-mono text-xs font-semibold tabular-nums text-accent-ink hover:border-accent-ink hover:bg-accent hover:text-accent-fg">
-                    <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    <span>{s.start_local}–{s.end_local}</span>
-                  </SubmitButton>
-                </form>
+                <BookingSlot key={s.start} slot={s} day={slotDay(s, date, facility.timezone)}
+                  patient={patient} clinicianId={practitionerId} clinicianName={clinicianName}
+                  facilityId={facility.id} facilityName={facility.name} />
               ))}
             </div>
           </SectionCard>
@@ -241,26 +259,17 @@ export default async function SchedulePage({
           title={`Open slots · ${slots.length}`}
           description={
             patient
-              ? `Click any available slot on ${date} to book this patient.`
+              ? `Choose a time on ${date}, then confirm the appointment.`
               : `Showing available windows on ${date}. Look up a patient above to enable booking.`
           }
         >
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+          <div className="grid items-start gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
             {slots.map((s) => {
               const label = `${s.start_local}–${s.end_local}`;
               return patient && facility ? (
-                <form key={s.start} action={bookAppointment}>
-                  <input type="hidden" name="patientId" value={patient.patient_id} />
-                  <input type="hidden" name="practitionerId" value={practitionerId} />
-                  <input type="hidden" name="organizationId" value={facility.id} />
-                  <input type="hidden" name="start" value={s.start} />
-                  <input type="hidden" name="end" value={s.end} />
-                  <input type="hidden" name="date" value={date} />
-                  <SubmitButton className="flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-2.5 font-mono text-xs font-medium tabular-nums text-ink hover:border-accent-ink hover:bg-accent-surface hover:text-accent-ink">
-                    <Clock className="h-3.5 w-3.5 shrink-0 text-ink-3" aria-hidden="true" />
-                    <span>{label}</span>
-                  </SubmitButton>
-                </form>
+                <BookingSlot key={s.start} slot={s} day={slotDay(s, date, facility.timezone)}
+                  patient={patient} clinicianId={practitionerId} clinicianName={clinicianName}
+                  facilityId={facility.id} facilityName={facility.name} />
               ) : (
                 <span
                   key={s.start}
@@ -275,12 +284,12 @@ export default async function SchedulePage({
         </SectionCard>
       )}
 
-      {slots.length === 0 && !slotError && (
+      {slots.length === 0 && !slotError && !practitionersError && (
         <SectionCard>
           <EmptyState
             icon={<CalendarX2 className="h-5 w-5" aria-hidden="true" />}
-            title={`No published availability for ${date}`}
-            description="Clinics publish windows per weekday; pick a day the practitioner works."
+            title={facility ? `No published availability for ${date}` : "Choose a facility to see available times"}
+            description="Choose another date or clinician to see available times."
           />
         </SectionCard>
       )}

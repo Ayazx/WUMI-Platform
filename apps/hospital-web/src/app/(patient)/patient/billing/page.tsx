@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Receipt } from "lucide-react";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
@@ -19,6 +20,7 @@ export const instant = false;
 type InvoiceRow = {
   id: string;
   number: string;
+  organization_id: string;
   status: string;
   currency: string;
   subtotal: number;
@@ -37,7 +39,12 @@ type InvoiceLineRow = {
   amount: number;
 };
 
-export default async function PatientBillingPage() {
+export default async function PatientBillingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ invoice?: string }>;
+}) {
+  const { invoice: selectedId } = await searchParams;
   const ctx = await readCachedPatientContext();
   const patient = ctx?.patient ?? null;
   const supabase = await createServerSupabase();
@@ -46,57 +53,80 @@ export default async function PatientBillingPage() {
   const linesByInvoice = new Map<string, InvoiceLineRow[]>();
   let loadError: string | null = null;
 
+  const facilityNames = new Map<string, string>();
+  let lineError = false;
   if (patient) {
-    const invRes = await supabase
+    const list = supabase
       .from("invoices")
       .select(
-        "id, number, status, currency, subtotal, total, amount_paid, issued_at, created_at",
+        "id, organization_id, number, status, currency, subtotal, total, amount_paid, issued_at, created_at",
       )
       .eq("patient_id", patient.id)
-      .neq("status", "draft")
-      .order("issued_at", { ascending: false, nullsFirst: false })
-      .order("created_at", { ascending: false })
-      .limit(50);
-
-    if (invRes.error) {
-      loadError = invRes.error.message;
-    } else {
-      invoices = (invRes.data ?? []) as InvoiceRow[];
-      if (invoices.length > 0) {
-        const linesRes = await supabase
-          .from("invoice_lines")
-          .select("id, invoice_id, description, quantity, unit_price, amount")
-          .in(
-            "invoice_id",
-            invoices.map((i) => i.id),
-          )
-          .order("created_at", { ascending: true });
-
-        for (const line of (linesRes.data ?? []) as InvoiceLineRow[]) {
-          const arr = linesByInvoice.get(line.invoice_id) ?? [];
-          arr.push(line);
-          linesByInvoice.set(line.invoice_id, arr);
-        }
+      .neq("status", "draft");
+    const [invoiceResult, directory] = await Promise.all([
+      (selectedId ? list.eq("id", selectedId) : list)
+        .order("issued_at", { ascending: false, nullsFirst: false })
+        .order("created_at", { ascending: false })
+        .limit(50),
+      supabase.rpc("api_search_consent_grantees", {
+        p_query: "",
+        p_grantee_type: "facility",
+      }),
+    ]);
+    if (invoiceResult.error) loadError = invoiceResult.error.message;
+    else invoices = (invoiceResult.data ?? []) as InvoiceRow[];
+    if (!directory.error && Array.isArray(directory.data)) {
+      for (const facility of directory.data) {
+        if (
+          facility.grantee_type === "facility" &&
+          facility.id &&
+          facility.label
+        )
+          facilityNames.set(facility.id, facility.label);
       }
+    }
+    if (selectedId && invoices.length === 1) {
+      const lines = await supabase
+        .from("invoice_lines")
+        .select("id, invoice_id, description, quantity, unit_price, amount")
+        .eq("invoice_id", invoices[0].id)
+        .order("created_at", { ascending: true });
+      lineError = Boolean(lines.error);
+      linesByInvoice.set(
+        invoices[0].id,
+        (lines.data ?? []) as InvoiceLineRow[],
+      );
     }
   }
 
-  const totalBilled = invoices
-    .filter((i) => i.status !== "void")
-    .reduce((sum, i) => sum + Number(i.total ?? 0), 0);
-  const totalPaid = invoices
-    .filter((i) => i.status !== "void")
-    .reduce((sum, i) => sum + Number(i.amount_paid ?? 0), 0);
-  const totalBalance = Math.max(0, totalBilled - totalPaid);
-  const primaryCurrency = invoices[0]?.currency?.trim() || "PKR";
+  const groups = [
+    {
+      name: "Balance due",
+      rows: invoices.filter((i) => i.status !== "paid" && i.status !== "void"),
+    },
+    { name: "Paid", rows: invoices.filter((i) => i.status === "paid") },
+    { name: "Voided", rows: invoices.filter((i) => i.status === "void") },
+  ];
 
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Billing & Payments"
-        title="Invoices & Receipts"
-        subtitle="Itemized clinic, laboratory, and pharmacy invoices issued under your record with printable receipts."
-        actions={<PrintButton label="Print receipt" />}
+        title={selectedId ? "Invoice details" : "My bills and receipts"}
+        subtitle={
+          selectedId
+            ? undefined
+            : "Review a bill or open a receipt to print it."
+        }
+        actions={
+          selectedId ? (
+            <Link
+              href="/patient/billing"
+              className="print:hidden text-sm font-semibold text-accent-ink"
+            >
+              All bills and receipts
+            </Link>
+          ) : undefined
+        }
       />
 
       {loadError && <Banner tone="warn">{refusal(loadError)}</Banner>}
@@ -111,41 +141,71 @@ export default async function PatientBillingPage() {
             actionLabel="Go to Profile & Claim"
           />
         </SectionCard>
-      ) : invoices.length === 0 ? (
+      ) : loadError ? null : invoices.length === 0 ? (
         <SectionCard>
           <EmptyState
             icon={<Receipt className="h-5 w-5" aria-hidden="true" />}
-            title="No invoices issued yet"
-            description="When a participating clinic or laboratory issues an invoice for your visit, itemized receipts will appear here."
+            title={
+              selectedId ? "Invoice unavailable" : "No invoices issued yet"
+            }
+            description={
+              selectedId
+                ? "Return to your bills to choose an available invoice."
+                : "Bills from participating facilities appear here when issued."
+            }
           />
         </SectionCard>
+      ) : !selectedId ? (
+        <div className="space-y-5">
+          {groups
+            .filter((group) => group.rows.length > 0)
+            .map((group) => (
+              <SectionCard key={group.name} title={group.name}>
+                <ul className="divide-y divide-line">
+                  {group.rows.map((inv) => {
+                    const owing = Math.max(
+                      0,
+                      Number(inv.total) - Number(inv.amount_paid),
+                    );
+                    return (
+                      <li key={inv.id} className="py-3 first:pt-0 last:pb-0">
+                        <Link
+                          className="flex flex-wrap justify-between gap-3 rounded-[var(--radius-sm)] p-1 hover:bg-hover"
+                          href={`/patient/billing?invoice=${encodeURIComponent(inv.id)}`}
+                        >
+                          <div>
+                            <p className="font-semibold text-accent-ink">
+                              Invoice {inv.number}
+                            </p>
+                            <p className="mt-1 text-sm text-ink-2">
+                              {facilityNames.get(inv.organization_id) ??
+                                "Facility unavailable"}{" "}
+                              ·{" "}
+                              {formatShortDate(inv.issued_at ?? inv.created_at)}
+                            </p>
+                          </div>
+                          <div>
+                            <StatusBadge status={inv.status} />
+                            <p className="mt-1 text-sm font-semibold tabular-nums">
+                              {formatMoney(
+                                group.name === "Balance due"
+                                  ? owing
+                                  : Number(inv.total),
+                                inv.currency,
+                              )}{" "}
+                              {group.name === "Balance due" ? "due" : "total"}
+                            </p>
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </SectionCard>
+            ))}
+        </div>
       ) : (
         <MotionEnter>
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-[var(--radius-md)] border border-line bg-raised p-4 shadow-[var(--lift-sm)]">
-              <p className="text-xs font-medium text-ink-3">Total billed</p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
-                {formatMoney(totalBilled, primaryCurrency)}
-              </p>
-            </div>
-            <div className="rounded-[var(--radius-md)] border border-line bg-raised p-4 shadow-[var(--lift-sm)]">
-              <p className="text-xs font-medium text-ink-3">Total paid</p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-success">
-                {formatMoney(totalPaid, primaryCurrency)}
-              </p>
-            </div>
-            <div className="rounded-[var(--radius-md)] border border-line bg-raised p-4 shadow-[var(--lift-sm)]">
-              <p className="text-xs font-medium text-ink-3">Outstanding balance</p>
-              <p
-                className={`mt-1.5 font-mono text-2xl font-semibold tabular-nums ${
-                  totalBalance > 0 ? "text-warn" : "text-ink"
-                }`}
-              >
-                {formatMoney(totalBalance, primaryCurrency)}
-              </p>
-            </div>
-          </div>
-
           <div className="space-y-4">
             {invoices.map((inv) => {
               const lines = linesByInvoice.get(inv.id) ?? [];
@@ -159,14 +219,27 @@ export default async function PatientBillingPage() {
                 <SectionCard
                   key={inv.id}
                   title={`Invoice ${inv.number}`}
-                  description={`Issued ${formatShortDate(inv.issued_at ?? inv.created_at)}`}
+                  description={`${facilityNames.get(inv.organization_id) ?? "Facility unavailable"} · Issued ${formatShortDate(inv.issued_at ?? inv.created_at)}`}
                   action={
                     <div className="flex items-center gap-2.5">
                       <StatusBadge status={inv.status} />
-                      <PrintButton label="Print receipt" />
+                      {!lineError && (
+                        <PrintButton
+                          label={
+                            inv.status === "paid"
+                              ? "Print receipt"
+                              : "Print invoice"
+                          }
+                        />
+                      )}
                     </div>
                   }
                 >
+                  {lineError && (
+                    <Banner tone="warn">
+                      Invoice items could not be loaded. Refresh to try again.
+                    </Banner>
+                  )}
                   {lines.length > 0 && (
                     <div className="mb-4 overflow-x-auto rounded-[var(--radius-sm)] border border-line">
                       <table className="w-full border-collapse text-left text-xs">
@@ -178,13 +251,22 @@ export default async function PatientBillingPage() {
                             <th scope="col" className="px-4 py-2 font-semibold">
                               Service / Item
                             </th>
-                            <th scope="col" className="px-4 py-2 text-right font-semibold">
+                            <th
+                              scope="col"
+                              className="px-4 py-2 text-right font-semibold"
+                            >
                               Qty
                             </th>
-                            <th scope="col" className="px-4 py-2 text-right font-semibold">
+                            <th
+                              scope="col"
+                              className="px-4 py-2 text-right font-semibold"
+                            >
                               Unit Price
                             </th>
-                            <th scope="col" className="px-4 py-2 text-right font-semibold">
+                            <th
+                              scope="col"
+                              className="px-4 py-2 text-right font-semibold"
+                            >
                               Amount
                             </th>
                           </tr>
@@ -237,7 +319,9 @@ export default async function PatientBillingPage() {
                           balance > 0 ? "text-warn" : "text-ink"
                         }`}
                       >
-                        {formatMoney(balance, currency)}
+                        {inv.status === "void"
+                          ? "Voided"
+                          : formatMoney(balance, currency)}
                       </dd>
                     </div>
                   </dl>

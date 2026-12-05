@@ -1,6 +1,7 @@
 "use client";
 
 import type { ButtonHTMLAttributes } from "react";
+import { useFormStatus } from "react-dom";
 import { useHydrated } from "@/lib/use-hydrated";
 
 /**
@@ -22,10 +23,12 @@ export function SubmitButton({
   ...props
 }: ButtonHTMLAttributes<HTMLButtonElement>) {
   const hydrated = useHydrated();
+  const { pending } = useFormStatus();
   return (
     <button
       type="submit"
-      disabled={Boolean(disabled) || !hydrated}
+      disabled={Boolean(disabled) || !hydrated || pending}
+      aria-busy={pending || undefined}
       className={`${className} transition-colors duration-150 ease-[var(--ease-out-expo)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100`}
       {...props}
     >

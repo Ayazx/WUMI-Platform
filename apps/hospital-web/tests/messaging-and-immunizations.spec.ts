@@ -60,7 +60,8 @@ test.describe("Care messaging and immunizations", () => {
     browser: Browser;
     baseURL?: string;
   }) => {
-    test.setTimeout(90_000);
+    // Twelve full-page axe scans run after the two-role clinical workflow.
+    test.setTimeout(8 * 60_000);
     const stamp = Date.now();
     const followUp = `E2E flu booster follow-up ${stamp}`;
     const reply = `E2E patient reply ${stamp}`;
@@ -82,6 +83,7 @@ test.describe("Care messaging and immunizations", () => {
       await doctor.goto(DEV_PATIENT_PATH);
       await doctor.waitForLoadState("networkidle");
 
+      await doctor.getByRole("tab", { name: "Ongoing care" }).click();
       await doctor.getByRole("button", { name: "Record immunization" }).click();
       const immDialog = doctor.getByRole("dialog", { name: "Record immunization" });
       await expect(immDialog).toBeVisible();
@@ -99,6 +101,7 @@ test.describe("Care messaging and immunizations", () => {
         timeout: 15_000,
       });
 
+      await doctor.getByRole("tab", { name: "Messages" }).click();
       const staffThread = doctor.getByRole("region", { name: "Care messages" });
       await staffThread.getByLabel("Category", { exact: true }).selectOption("follow_up");
       await staffThread.getByLabel("Your message").fill(followUp);
@@ -118,6 +121,7 @@ test.describe("Care messaging and immunizations", () => {
 
       await patient.goto(PATIENT_RECORDS_PATH);
       await patient.waitForLoadState("networkidle");
+      await patient.getByRole("tab", { name: "Vaccinations" }).click();
       const passport = patient.getByRole("region", { name: "Immunization passport" });
       await expect(passport.getByText("Seasonal Influenza").first()).toBeVisible({
         timeout: 15_000,

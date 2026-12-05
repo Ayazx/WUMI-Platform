@@ -19,45 +19,45 @@ type Role = {
 const roles: Role[] = [
   {
     email: "doctor@wumihealth.dev",
-    expected: ["Overview", "Worklist", "Sessions", "Offline queue"],
-    hidden: ["Lab", "Pharmacy", "Operations"],
+    expected: ["My workspace", "My clinical work", "Signed-in devices", "Sync status"],
+    hidden: ["Lab orders", "Pharmacy", "Access reviews & operations"],
     deepLink: "/pharmacy",
-    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|0 waiting to be claimed/i,
+    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|no orders waiting to be claimed|no orders in progress|0 waiting to be claimed/i,
   },
   {
     email: "nurse@wumihealth.dev",
-    expected: ["Overview", "Reception", "Worklist", "Sessions", "Offline queue"],
-    hidden: ["Lab", "Pharmacy", "Operations"],
+    expected: ["My workspace", "Find a patient", "My clinical work", "Signed-in devices", "Sync status"],
+    hidden: ["Lab orders", "Pharmacy", "Access reviews & operations"],
     deepLink: "/pharmacy",
-    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|0 waiting to be claimed/i,
+    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|no orders waiting to be claimed|no orders in progress|0 waiting to be claimed/i,
   },
   {
     email: "clinic.admin@wumihealth.dev",
-    expected: ["Overview", "Billing", "Sessions", "Offline queue"],
-    hidden: ["Lab", "Pharmacy", "Worklist"],
+    expected: ["My workspace", "Invoices", "Signed-in devices", "Sync status"],
+    hidden: ["Lab orders", "Pharmacy", "My clinical work"],
     deepLink: "/lab",
-    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|0 waiting to be claimed/i,
+    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|no orders waiting to be claimed|no orders in progress|0 waiting to be claimed/i,
   },
   {
     email: "hospital.admin@wumihealth.dev",
-    expected: ["Overview", "Billing", "Rails", "Operations", "Sessions", "Offline queue"],
-    hidden: ["Lab", "Pharmacy", "Worklist"],
+    expected: ["My workspace", "Invoices", "Payments & settlements", "Access reviews & operations", "Signed-in devices", "Sync status"],
+    hidden: ["Lab orders", "Pharmacy", "My clinical work"],
     deepLink: "/pharmacy",
-    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|0 waiting to be claimed/i,
+    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|no orders waiting to be claimed|no orders in progress|0 waiting to be claimed/i,
   },
   {
     email: "pharmacist@wumihealth.dev",
-    expected: ["Overview", "Pharmacy", "Sessions", "Offline queue"],
-    hidden: ["Lab", "Reception", "Operations"],
+    expected: ["My workspace", "Pharmacy", "Signed-in devices", "Sync status"],
+    hidden: ["Lab orders", "Find a patient", "Access reviews & operations"],
     deepLink: "/lab",
-    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|0 waiting to be claimed/i,
+    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|no orders waiting to be claimed|no orders in progress|0 waiting to be claimed/i,
   },
   {
     email: "lab.tech@wumihealth.dev",
-    expected: ["Overview", "Lab", "Sessions", "Offline queue"],
-    hidden: ["Pharmacy", "Reception", "Operations"],
+    expected: ["My workspace", "Lab orders", "Signed-in devices", "Sync status"],
+    hidden: ["Pharmacy", "Find a patient", "Access reviews & operations"],
     deepLink: "/pharmacy",
-    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|0 waiting to be claimed/i,
+    deepRefusal: /not a member|not_a_|no prescriptions|no results|no inbound|no orders waiting to be claimed|no orders in progress|0 waiting to be claimed/i,
   },
 ];
 
@@ -68,7 +68,7 @@ async function signIn(browser: Browser, email: string) {
   });
   const page = await context.newPage();
   await page.goto("/login");
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
@@ -76,7 +76,7 @@ async function signIn(browser: Browser, email: string) {
     encoding: "utf8",
   });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   return { context, page };
 }
@@ -138,7 +138,7 @@ for (const role of roles) {
           await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
         }
       } else {
-        await expect(page.getByText(/Facility:/).first()).toBeVisible();
+        await expect(page.getByText(/Working at/).first()).toBeVisible();
       }
     } finally {
       await context.close();

@@ -18,13 +18,13 @@ export default async function ReceptionRegisterPage({
 
   return (
     <div>
-      <PageHeader
+      <div className="print:hidden"><PageHeader
         kicker="Front desk"
         title="Register patient"
-        subtitle="Same authoritative backend as mobile. A possible match is a warning only — never a merge."
+        subtitle="Enter the patient’s identity and contact details. Review any possible match before creating a record."
         backHref="/reception"
-        backLabel="Back to patient lookup"
-      />
+        backLabel="Back to patient search"
+      /></div>
 
       {sp.err && (
         <div

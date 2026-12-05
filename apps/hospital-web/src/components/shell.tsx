@@ -1,15 +1,15 @@
-import { CommandPalette, type CommandRoute } from "@/components/command-palette";
+import { CommandPalette } from "@/components/command-palette";
 import { LiveClock } from "@/components/live-clock";
 import { Nav } from "@/components/nav";
 import {
   NotificationBell,
   type NotificationItem,
 } from "@/components/notification-bell";
-import { ShortcutsHelp } from "@/components/shortcuts-help";
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { formatRoleLabel } from "@/components/workspaces/workspace-ui";
-import { visibleLinks } from "@/lib/dashboard-nav";
+import { workstationDestinations } from "@/lib/dashboard-nav";
+import { reportAlertStatus } from "@/lib/report-alerts";
 import { refusal } from "@/lib/errors";
 import {
   activeOrganization,
@@ -19,38 +19,6 @@ import {
 import { switchFacility } from "@/lib/facility-actions";
 import { createServerSupabase } from "@/lib/supabase/server";
 
-const EXTRA_COMMAND_ROUTES: readonly CommandRoute[] = [
-  {
-    href: "/dashboard",
-    label: "Executive Dashboard",
-    section: "Analytics",
-    keywords: "metrics charts telemetry kpi revenue rails",
-  },
-  {
-    href: "/staff",
-    label: "Staff & Invites",
-    section: "Admin",
-    keywords: "roles members invitations permissions",
-  },
-  {
-    href: "/platform",
-    label: "Platform Console",
-    section: "Platform",
-    keywords: "super admin organizations global",
-  },
-  {
-    href: "/onboarding/register-organization",
-    label: "Register Organization",
-    section: "Onboarding",
-    keywords: "new clinic hospital branch",
-  },
-  {
-    href: "/verify",
-    label: "Verify Certificate",
-    section: "Verification",
-    keywords: "medical certificate wmc qr authenticity zero phi",
-  },
-];
 
 function parseNotifications(raw: unknown): NotificationItem[] {
   if (!Array.isArray(raw)) return [];
@@ -77,17 +45,23 @@ function parseNotifications(raw: unknown): NotificationItem[] {
   return items;
 }
 
-async function readNotificationsSafe(): Promise<NotificationItem[]> {
+async function readNotificationsSafe(): Promise<{ notifications: NotificationItem[] | null; incomplete?: boolean }> {
   try {
     const supabase = await createServerSupabase();
     const { data, error } = await supabase.rpc("api_list_my_notifications", {
       p_limit: 20,
       p_offset: 0,
     });
-    if (error) return [];
-    return parseNotifications(data);
+    if (error || !Array.isArray(data)) return { notifications: null };
+    const items = parseNotifications(data);
+    if (!items.length && data.length) return { notifications: null };
+    const notifications = await Promise.all(items.map(async (item) => {
+      if (!item.resource_id || !["result_critical", "result_critical_escalation"].includes(item.kind ?? "")) return item;
+      return { ...item, alertStatus: await reportAlertStatus(item.resource_id) };
+    }));
+    return { notifications, incomplete: data.length !== items.length };
   } catch {
-    return [];
+    return { notifications: null };
   }
 }
 
@@ -96,30 +70,24 @@ async function readNotificationsSafe(): Promise<NotificationItem[]> {
  * their loading/empty/error states; the shell owns brand, tenant context, nav
  * and sign-out.
  */
-export async function Shell({ children }: { children: React.ReactNode }) {
+export async function Shell({ children, hasPatientAccount = false }: { children: React.ReactNode; hasPatientAccount?: boolean }) {
   const { facilities, error: facilitiesError } = await readFacilitiesResult();
   const organizationId = await activeOrganization(facilities);
   const current = facilities.find((row) => row.organization_id === organizationId);
 
-  const [capabilities, notifications] = await Promise.all([
+  const [capabilities, notificationFeed] = await Promise.all([
     organizationId ? readCachedDashboardCapabilities(organizationId) : null,
     readNotificationsSafe(),
   ]);
 
-  const commandRoutes: CommandRoute[] = [
-    ...visibleLinks(capabilities).map((link) => ({
-      href: link.href,
-      label: link.label,
-      section: "Desk",
-    })),
-    ...EXTRA_COMMAND_ROUTES,
-  ];
+  const commandRoutes = workstationDestinations(capabilities, facilities);
 
   return (
-    <div className="min-h-screen w-full min-w-0 bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
-      <Nav />
-      <main className="min-w-0 min-h-screen bg-surface text-ink">
-        <header className="sticky top-0 z-10 border-b border-line bg-surface px-4 py-3 sm:px-8 print:hidden">
+    <div className="wumi-shell min-h-screen w-full min-w-0 bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <a href="#staff-main" className="wumi-skip-link print:hidden">Skip to clinical content</a>
+      <Nav links={commandRoutes} hasPatientAccount={hasPatientAccount} />
+      <main id="staff-main" tabIndex={-1} className="min-w-0 min-h-screen bg-surface text-ink">
+        <header className="wumi-shell-header sticky top-0 z-10 border-b border-line px-4 py-3 sm:px-8 print:hidden">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
             <div className="min-w-0 flex-1">
               {facilities.length > 1 ? (
@@ -142,7 +110,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
                     <option value="">Select facility…</option>
                     {facilities.map((row) => (
                       <option key={row.organization_id} value={row.organization_id}>
-                        {row.name} · {row.role}
+                        {row.name} · {formatRoleLabel(row.role)}
                       </option>
                     ))}
                   </select>
@@ -156,7 +124,7 @@ export async function Shell({ children }: { children: React.ReactNode }) {
                     aria-hidden="true"
                     className="inline-block h-1.5 w-1.5 rounded-full bg-tide"
                   />
-                  <span className="font-medium text-ink-2">Facility: {current.name}</span>
+                  <span className="font-medium text-ink-2">Working at {current.name}</span>
                   <span aria-hidden="true" className="text-ink-4">
                     ·
                   </span>
@@ -167,11 +135,10 @@ export async function Shell({ children }: { children: React.ReactNode }) {
               ) : null}
             </div>
 
-            <div className="flex shrink-0 items-center gap-2">
-              <LiveClock />
+            <div className="flex max-w-full flex-wrap items-center gap-2">
+              <div className="hidden xl:block"><LiveClock /></div>
               <CommandPalette routes={commandRoutes} />
-              <ShortcutsHelp />
-              <NotificationBell notifications={notifications} />
+              <NotificationBell {...notificationFeed} />
             </div>
           </div>
         </header>

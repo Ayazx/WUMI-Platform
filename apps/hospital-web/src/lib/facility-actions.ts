@@ -31,6 +31,7 @@ export async function switchFacility(formData: FormData) {
 
   const store = await cookies();
   store.set(ACTIVE_ORG_COOKIE, organizationId, {
+    secure: process.env.NODE_ENV === "production",
     httpOnly: true,
     sameSite: "lax",
     path: "/",

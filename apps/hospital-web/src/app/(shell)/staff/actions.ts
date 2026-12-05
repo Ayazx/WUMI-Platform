@@ -1,5 +1,6 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
@@ -45,7 +46,7 @@ export async function acceptStaffInvite(formData: FormData) {
     p_invite_code: inviteCode,
   });
 
-  if (error) back({ err: error.message });
+  if (error) back({ err: publicErrorCode(error.message) });
 
   revalidatePath("/staff");
   revalidatePath("/");
@@ -69,7 +70,7 @@ export async function createStaffInvite(formData: FormData) {
     p_invited_email: invitedEmail || null,
   });
 
-  if (error) back({ err: error.message });
+  if (error) back({ err: publicErrorCode(error.message) });
 
   const code = extractInviteCode(data);
   revalidatePath("/staff");
@@ -93,7 +94,7 @@ export async function approveStaffMember(formData: FormData) {
     p_role: role,
   });
 
-  if (error) back({ err: error.message });
+  if (error) back({ err: publicErrorCode(error.message) });
 
   revalidatePath("/staff");
   back({ ok: "approved" });

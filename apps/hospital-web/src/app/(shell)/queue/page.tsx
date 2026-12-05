@@ -1,3 +1,4 @@
+import styles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
 import { CalendarPlus, Clock } from "lucide-react";
 import { selectedFacilityDetail } from "@/lib/facility-context";
@@ -28,8 +29,13 @@ type Appointment = {
   practitioner_id: string;
 };
 
-const localTime = (iso: string | null) =>
-  iso ? iso.slice(11, 16) : "—";
+function appointmentTime(appointment: Appointment, timeZone?: string) {
+  if (appointment.start_time_local) return appointment.start_time_local.slice(11, 16);
+  if (!appointment.start_time) return "Time unavailable";
+  const date = new Date(appointment.start_time);
+  if (!Number.isFinite(date.getTime())) return "Time unavailable";
+  return new Intl.DateTimeFormat("en-GB", { timeZone: timeZone || "UTC", hour: "2-digit", minute: "2-digit" }).format(date);
+}
 
 function isoDateInZone(date: Date, timeZone?: string | null): string {
   try {
@@ -40,7 +46,7 @@ function isoDateInZone(date: Date, timeZone?: string | null): string {
       day: "2-digit",
     }).format(date);
   } catch {
-    return date.toISOString().slice(0, 10);
+    return Number.isFinite(date.getTime()) ? date.toISOString().slice(0, 10) : "";
   }
 }
 
@@ -50,7 +56,11 @@ export default async function QueuePage({
   searchParams: Promise<{ ok?: string; err?: string; date?: string }>;
 }) {
   const sp = await searchParams;
-  const selectedDate = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date) ? sp.date : null;
+  const requestedDay = sp.date && /^\d{4}-\d{2}-\d{2}$/.test(sp.date)
+    ? new Date(`${sp.date}T00:00:00Z`)
+    : null;
+  const selectedDate = requestedDay && Number.isFinite(requestedDay.getTime()) &&
+    requestedDay.toISOString().slice(0, 10) === sp.date ? sp.date : null;
   const dateRangeArgs = selectedDate
     ? {
         p_from: new Date(Date.parse(`${selectedDate}T00:00:00Z`) - 14 * 3600 * 1000).toISOString(),
@@ -91,7 +101,9 @@ export default async function QueuePage({
   for (const schedule of schedules) {
     const list = (schedule.data as { appointments?: Appointment[] } | null)?.appointments ?? [];
     for (const a of list) {
-      if (selectedDate && a.start_time_local && !a.start_time_local.startsWith(selectedDate)) {
+      const startsOn = a.start_time_local?.slice(0, 10) ??
+        (a.start_time ? isoDateInZone(new Date(a.start_time), facility?.timezone) : null);
+      if (selectedDate && startsOn !== selectedDate) {
         continue;
       }
       rows.set(a.id, a);
@@ -106,7 +118,7 @@ export default async function QueuePage({
     ? await supabase.rpc("api_get_appointment_patient_labels", { p_appointment_ids: ids })
     : { data: {}, error: null };
   const labelFor = (id: string) =>
-    (labels as Record<string, { patient_label?: string }> | null)?.[id]?.patient_label ?? "—";
+    (labels as Record<string, { patient_label?: string }> | null)?.[id]?.patient_label ?? "Patient name unavailable";
 
   const who = (id: string) =>
     people.find((p) => p.id === id)?.family_name ?? "Provider";
@@ -117,11 +129,11 @@ export default async function QueuePage({
 
   const now = new Date();
   const today = isoDateInZone(now, facility?.timezone);
-  const tomorrow = isoDateInZone(
-    new Date(now.getTime() + 24 * 60 * 60 * 1000),
-    facility?.timezone,
-  );
+  const nextDay = new Date(`${today}T12:00:00Z`);
+  nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+  const tomorrow = nextDay.toISOString().slice(0, 10);
   const activeDate = selectedDate ?? today;
+  const scheduleHref = `/schedule?date=${activeDate}`;
   const isToday = !selectedDate || selectedDate === today;
   const isTomorrow = selectedDate === tomorrow;
 
@@ -129,7 +141,7 @@ export default async function QueuePage({
     <div>
       <PageHeader
         kicker="Front desk"
-        title="Front desk queue"
+        title="Waiting room"
         subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"}`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -181,17 +193,17 @@ export default async function QueuePage({
               </form>
             </div>
             <Link
-              href="/schedule"
+              href={scheduleHref}
               className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
             >
               <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Book a visit →</span>
+              <span>Book a visit</span>
             </Link>
           </div>
         }
       />
 
-      {sp.ok && <Banner>{sp.ok === "booked" ? "Appointment booked." : "Updated."}</Banner>}
+      {sp.ok && <Banner>{sp.ok === "booked" ? `Appointment booked for ${activeDate}${facility ? ` at ${facility.name}` : ""}.` : "Updated."}</Banner>}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {(practitionersError || scheduleError || labelsError) && (
         <Banner tone="danger">
@@ -199,7 +211,7 @@ export default async function QueuePage({
         </Banner>
       )}
 
-      <StatGrid
+      {facility && !practitionersError && !scheduleError && <StatGrid
         items={[
           {
             label: "Waiting room",
@@ -216,54 +228,56 @@ export default async function QueuePage({
           {
             label: "Completed",
             value: completed,
-            detail: "visits seen today",
+            detail: activeDate,
           },
           {
-            label: "Total today",
+            label: "Appointments",
             value: appointments.length,
-            detail: "on the board",
+            detail: activeDate,
           },
         ]}
-      />
+      />}
 
       <SectionCard
-        title={isToday ? "Today's board" : `Board for ${activeDate}`}
+        title={`Appointments for ${activeDate}`}
         description="Check in arrivals, mark no-shows, cancel appointments, or open billing."
         noPadding
       >
-        {appointments.length === 0 ? (
+        {(scheduleError || practitionersError) && appointments.length === 0 ? (
+          <p className="p-4 text-sm text-ink-2">The appointment list could not be loaded. Refresh to try again.</p>
+        ) : !facility ? (<p className="p-4 text-sm text-ink-2">Select a facility to see its appointments.</p>) : appointments.length === 0 ? (
           <EmptyState
             icon={<Clock className="h-5 w-5" aria-hidden="true" />}
             title="Nothing scheduled for this day yet."
-            description="Book a visit to add the first patient to today's board."
-            actionHref="/schedule"
+            description="Book an appointment for the selected day."
+            actionHref={scheduleHref}
             actionLabel="Book a visit"
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
-                <tr>
+          <div role="region" aria-label="Appointment list" tabIndex={0} className="overflow-x-auto">
+            <table aria-label="Appointments for the selected date" role="table" className={`${styles.table} w-full text-left text-sm`}>
+              <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                <tr role="row">
                   {["Local", "Patient", "Provider", "Status", "Visit", "Actions"].map((h) => (
-                    <th key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                    <th scope="col" role="columnheader" key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-line">
+              <tbody role="rowgroup" className="divide-y divide-line">
                 {appointments.map((a) => {
                   const open = a.status === "booked";
                   const arrived = a.status === "arrived";
                   return (
-                    <tr
+                    <tr role="row"
                       key={a.id}
                       className="align-top transition-colors hover:bg-hover/50"
                     >
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-2">
-                        {localTime(a.start_time_local ?? a.start_time)}
+                      <td role="cell" data-label="Local time" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-2">
+                        {appointmentTime(a, facility?.timezone)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td role="cell" data-wide="true" data-label="Patient" className="whitespace-nowrap px-4 py-3">
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             href={`/patients/${a.patient_id}`}
@@ -278,16 +292,16 @@ export default async function QueuePage({
                           )}
                         </div>
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                      <td role="cell" data-label="Clinician" className="whitespace-nowrap px-4 py-3 text-ink-2">
                         {who(a.practitioner_id)}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td role="cell" data-label="Status" className="whitespace-nowrap px-4 py-3">
                         <StatusBadge status={a.status} />
                       </td>
-                      <td className="max-w-xs truncate px-4 py-3 text-ink-3">
+                      <td role="cell" data-wide="true" data-label="Visit" className="max-w-xs truncate px-4 py-3 text-ink-3">
                         {a.description ?? "—"}
                       </td>
-                      <td className="whitespace-nowrap px-4 py-3">
+                      <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {open && (
                             <>
@@ -295,33 +309,41 @@ export default async function QueuePage({
                                 <input type="hidden" name="appointmentId" value={a.id} />
                                 {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
                                 <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
-                                  Arrive
+                                  Check in
                                 </SubmitButton>
                               </form>
-                              <form action={markNoShow}>
-                                <input type="hidden" name="appointmentId" value={a.id} />
-                                {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
-                                <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
-                                  No-show
-                                </SubmitButton>
-                              </form>
+                              <details className="max-w-full text-sm">
+                                <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Mark as no-show</summary>
+                                <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Mark {labelFor(a.id)} as absent for this appointment?</p>
+                                <form action={markNoShow}>
+                                  <input type="hidden" name="appointmentId" value={a.id} />
+                                  {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
+                                  <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
+                                    Confirm no-show
+                                  </SubmitButton>
+                                </form>
+                              </details>
                             </>
                           )}
                           {(open || arrived) && (
-                            <form action={cancelAppointment}>
-                              <input type="hidden" name="appointmentId" value={a.id} />
-                              {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
-                              <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
-                                Cancel
-                              </SubmitButton>
-                            </form>
+                            <details className="max-w-full text-sm">
+                              <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Cancel appointment</summary>
+                              <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Cancel the appointment for {labelFor(a.id)} at {appointmentTime(a, facility?.timezone)} on {activeDate}?</p>
+                              <form action={cancelAppointment}>
+                                <input type="hidden" name="appointmentId" value={a.id} />
+                                {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
+                                <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
+                                  Confirm cancel
+                                </SubmitButton>
+                              </form>
+                            </details>
                           )}
                           {(arrived || a.status === "fulfilled") && (
                             <form action={billAppointment}>
                               <input type="hidden" name="appointmentId" value={a.id} />
                               <input type="hidden" name="patientId" value={a.patient_id} />
                               <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
-                                Bill
+                                Open billing
                               </SubmitButton>
                             </form>
                           )}

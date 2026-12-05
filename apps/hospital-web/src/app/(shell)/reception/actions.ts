@@ -1,9 +1,12 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
 import { selectedFacility } from "@/lib/facility-context";
+import { normalizeCardInput } from "@/lib/card-input";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export type ReceptionRow = {
@@ -57,7 +60,7 @@ export async function lookupReceptionPatient(
   _prev: ReceptionLookupState,
   formData: FormData,
 ): Promise<ReceptionLookupState> {
-  const q = String(formData.get("q") ?? "").trim();
+  const q = normalizeCardInput(String(formData.get("q") ?? ""));
   if (!q) {
     return {
       searched: false,
@@ -68,13 +71,13 @@ export async function lookupReceptionPatient(
     };
   }
 
-  const digits = q.replace(/\D/g, "");
+  const digits = /^(?:\d{13}|\d{5}-\d{7}-\d)$/.test(q) ? q.replace(/\D/g, "") : "";
   const args = {
     p_cnic: digits.length === 13 ? digits : null,
     p_card_token: digits.length === 13 ? null : q,
   };
   const maskHint =
-    digits.length === 13 ? `****-${digits.slice(-4)}` : `Card ${q.slice(0, 4)}…`;
+    digits.length === 13 ? `****-${digits.slice(-4)}` : null;
 
   const supabase = await createServerSupabase();
   let rows: ReceptionRow[] = [];
@@ -109,10 +112,11 @@ export async function lookupReceptionPatient(
   }
 
   // Also support WMH- App ID lookups when card_token lookup returned no rows.
-  if (!code && rows.length === 0 && /^WMH-[A-Z0-9]+$/i.test(q)) {
+  if (!code && rows.length === 0 && /^WMH-[A-Z0-9*~$=]+$/i.test(q)) {
     const byAppId = await supabase.rpc("api_find_patient_for_merge", {
       p_app_id: q.toUpperCase(),
     });
+    if (byAppId.error && byAppId.error.message !== "not_found") code = byAppId.error.message;
     if (!byAppId.error && byAppId.data && typeof byAppId.data === "object") {
       const p = byAppId.data as {
         id?: string;
@@ -133,7 +137,7 @@ export async function lookupReceptionPatient(
             gender: p.gender ?? null,
             birth_year: p.birth_date ? Number(p.birth_date.slice(0, 4)) : null,
             cnic_masked: null,
-            claim_state: p.claimed ? "claimed" : "unclaimed",
+            claim_state: typeof p.claimed === "boolean" ? (p.claimed ? "claimed" : "unclaimed") : null,
           },
         ];
       }
@@ -185,7 +189,7 @@ export async function verifyIdentity(formData: FormData) {
   });
 
   if (error) {
-    redirect(`${back}?err=${encodeURIComponent(error.message)}`);
+    redirect(`${back}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   const status = (data as { status?: string } | null)?.status ?? "pending";

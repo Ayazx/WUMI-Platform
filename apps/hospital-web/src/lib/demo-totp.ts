@@ -26,14 +26,10 @@ export type DemoTotpResult = {
 };
 
 /**
- * Demo TOTP assistance is strictly gated to explicit demo deployments or
- * non-production local environments. Real clinic production stays fail-closed.
+ * Demo assistance is available only when explicitly enabled for a seeded deployment.
  */
 export function isDemoTotpEnabled(): boolean {
-  return (
-    process.env.WUMI_DEMO_MODE === "true" ||
-    process.env.NODE_ENV !== "production"
-  );
+  return process.env.WUMI_DEMO_MODE === "true";
 }
 
 function resolveSecretMap(): Record<string, string> {

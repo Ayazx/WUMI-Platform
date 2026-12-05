@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildAcknowledgements, contraindicatedFindings, gatingFindings, reasonOptions } from "../src/lib/pharmacy-ack.mjs";
+import { buildAcknowledgements, contraindicatedFindings, gatingFindings, readDispenseDraft, readMedicationSafety, reasonOptions } from "../src/lib/pharmacy-ack.mjs";
 
 const major = { finding_id: "aaa", tier: "major", kind: "interaction" };
 const unresolved = { finding_id: "bbb", tier: "major", kind: "unresolved" };
@@ -46,4 +46,47 @@ test("missing and blank major acks are rejected; contraindicated is excluded fro
   assert.ok(attempted.errors.some((e) => e.startsWith("stale_ack:ccc")));
   assert.deepEqual(gatingFindings([contraindicated, major]), [major]);
   assert.deepEqual(contraindicatedFindings([contraindicated, major]), [contraindicated]);
+});
+
+const clear = {
+  all_clear: true, result_digest: "release-snapshot", findings: [],
+  coverage: { record_access: "granted", allergy_access: "granted",
+    excluded_vault: 0, excluded_hidden: 0, excluded_unknown_window: 0 },
+  verification: { fully_resolved: true },
+};
+
+test("a resolved zero-finding result includes its digest and record coverage", () => {
+  const clean = readMedicationSafety(clear);
+  assert.deepEqual(clean.findings, []);
+  assert.equal(clean.digest, "release-snapshot");
+  assert.equal(clean.medicationsAvailable, true);
+  const limited = readMedicationSafety({ ...clear, coverage: { ...clear.coverage, allergy_access: "denied", excluded_hidden: 1 } });
+  assert.equal(limited.allergiesAvailable, false);
+  assert.equal(limited.excludedRecords, 1);
+});
+
+test("incomplete, contradictory and ambiguous safety results fail closed", () => {
+  const finding = { ...major, a: "Example product" };
+  for (const payload of [null, {}, { findings: [] }, { ...clear, result_digest: null },
+    { ...clear, findings: null }, { ...clear, coverage: {} }, { ...clear, verification: {} },
+    { ...clear, all_clear: false }, { ...clear, verification: { fully_resolved: false }, all_clear: false },
+    { ...clear, findings: [null] }, { ...clear, findings: [major] }, { ...clear, all_clear: false, findings: [finding, finding] },
+    { ...clear, all_clear: false, findings: [{ ...finding, tier: "unknown" }] }]) {
+    assert.equal(readMedicationSafety(payload), null);
+  }
+  const response = readMedicationSafety({ ...clear, all_clear: false, findings: [finding] });
+  assert.deepEqual(response.major, [finding]);
+  const moderate = { ...finding, tier: "moderate" };
+  const advice = readMedicationSafety({ ...clear, all_clear: false, findings: [moderate] });
+  assert.deepEqual(advice.moderate, [moderate]);
+  assert.deepEqual(advice.major, []);
+});
+
+test("remaining balance and count units match the current fill", () => {
+  const draft = { medication_request_id: "a", dispense_unit: null, dispense_quantity: 10, prescribed_unit: "mg",
+    balance_this_fill: 6, dispenses: [{ status: "entered-in-error", quantity_unit: "capsule" }, { status: "completed", quantity_unit: "tablet" }] };
+  assert.deepEqual(readDispenseDraft(draft, "a"), { balance: 6, unit: "tablet" });
+  assert.deepEqual(readDispenseDraft({ ...draft, dispenses: [], balance_this_fill: null }, "a"), { balance: null, unit: null });
+  assert.equal(readDispenseDraft(draft, "wrong"), null);
+  assert.equal(readDispenseDraft({ ...draft, balance_this_fill: undefined }, "a"), null);
 });

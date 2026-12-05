@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { RefillReviewResult } from "@/components/refill-requests-panel";
-import { refusal } from "@/lib/errors";
+import { refusal, publicErrorCode } from "@/lib/errors";
+import { requestEmergencyGrant } from "@/lib/emergency-grant";
 import { requireActiveFacility, selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -11,6 +12,16 @@ async function client() {
   const supabase = await createServerSupabase();
   const facility = await requireActiveFacility(supabase);
   return { supabase, organizationId: facility.organization_id };
+}
+
+/** Keep a deliberately selected open visit after a chart action or refusal. */
+function visitActionLocation(form: FormData, patientId: string, type: "ok" | "err", message: string) {
+  const query = new URLSearchParams({ [type]: type === "err" ? publicErrorCode(message) : message });
+  const visit = form.get("returnToVisit");
+  if (typeof visit === "string" && visit && visit === form.get("encounterId") && !(type === "ok" && message === "signed")) {
+    query.set("visit", visit);
+  }
+  return `/patients/${encodeURIComponent(patientId)}?${query.toString()}`;
 }
 
 /** Saves (or creates, when encounterId is null) an ambulatory encounter. */
@@ -30,10 +41,10 @@ export async function saveEncounter(formData: FormData) {
     // Empty means "no lock" (a brand-new encounter has no version yet).
     p_expected_updated_at: String(formData.get("expectedUpdatedAt") ?? "") || null,
   });
-  if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=saved`);
+  redirect(visitActionLocation(formData, patientId, "ok", "saved"));
 }
 
 /** Signs the encounter (clinician-authored, append-only). */
@@ -43,10 +54,10 @@ export async function finalizeEncounter(formData: FormData) {
   const { error } = await supabase.rpc("api_finalize_encounter", {
     p_encounter_id: String(formData.get("encounterId") ?? ""),
   });
-  if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=signed`);
+  redirect(visitActionLocation(formData, patientId, "ok", "signed"));
 }
 
 /** Orders a lab test or procedure against the encounter. */
@@ -66,10 +77,10 @@ export async function createOrder(formData: FormData) {
     p_visibility_scope: targetLabId ? "targeted" : "global",
     p_target_facility_ids: targetLabId ? [targetLabId] : null,
   });
-  if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=ordered`);
+  redirect(visitActionLocation(formData, patientId, "ok", "ordered"));
 }
 
 /** Writes a prescription. Allergy and interaction refusals surface as errors. */
@@ -99,10 +110,10 @@ export async function prescribe(formData: FormData) {
     p_visibility_scope: targetPharmacyId ? "targeted" : "global",
     p_target_pharmacy_ids: targetPharmacyId ? [targetPharmacyId] : null,
   });
-  if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=prescribed`);
+  redirect(visitActionLocation(formData, patientId, "ok", "prescribed"));
 }
 
 const VITAL_FIELDS = [
@@ -150,7 +161,7 @@ export async function recordVitals(formData: FormData) {
     if (!raw) continue;
     const value = Number(raw);
     if (!Number.isFinite(value) || value <= 0) {
-      redirect(`/patients/${patientId}?err=invalid_argument`);
+      redirect(visitActionLocation(formData, patientId, "err", "invalid_argument"));
     }
     entries.push({
       code: spec.code,
@@ -161,7 +172,7 @@ export async function recordVitals(formData: FormData) {
   }
 
   if (entries.length === 0) {
-    redirect(`/patients/${patientId}?err=invalid_argument`);
+    redirect(visitActionLocation(formData, patientId, "err", "invalid_argument"));
   }
 
   for (const entry of entries) {
@@ -174,12 +185,12 @@ export async function recordVitals(formData: FormData) {
       p_value_unit: entry.unit,
     });
     if (error) {
-      redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+      redirect(visitActionLocation(formData, patientId, "err", error.message));
     }
   }
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=vitals`);
+  redirect(visitActionLocation(formData, patientId, "ok", "vitals"));
 }
 
 /** Records an ICD-10 diagnosis against an open encounter. */
@@ -191,7 +202,7 @@ export async function addDiagnosis(formData: FormData) {
   const note = String(formData.get("note") ?? "").trim() || null;
 
   if (!code || !display) {
-    redirect(`/patients/${patientId}?err=invalid_argument`);
+    redirect(visitActionLocation(formData, patientId, "err", "invalid_argument"));
   }
 
   const { error } = await supabase.rpc("api_add_encounter_diagnosis", {
@@ -202,10 +213,10 @@ export async function addDiagnosis(formData: FormData) {
     p_rank: 1,
     p_note: note,
   });
-  if (error) redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(`/patients/${patientId}?ok=diagnosis`);
+  redirect(visitActionLocation(formData, patientId, "ok", "diagnosis"));
 }
 
 /**
@@ -223,7 +234,7 @@ export async function mergeDuplicate(formData: FormData) {
     p_app_id: appId,
   });
   if (findError) {
-    redirect(`/patients/${survivorId}?err=${encodeURIComponent(findError.message)}`);
+    redirect(`/patients/${survivorId}?err=${encodeURIComponent(publicErrorCode(findError.message))}`);
   }
   const duplicate = (found ?? {}) as { id?: string; merged_into?: string | null };
   if (!duplicate.id) {
@@ -239,7 +250,7 @@ export async function mergeDuplicate(formData: FormData) {
     p_reason: reason,
   });
   if (error) {
-    redirect(`/patients/${survivorId}?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patients/${survivorId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath(`/patients/${survivorId}`);
@@ -291,7 +302,7 @@ export async function requestPatientConsent(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patients/${patientId}?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patients/${patientId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath(`/patients/${patientId}`);
@@ -339,30 +350,11 @@ export async function triggerBreakGlass(
     };
   }
 
-  const { data: verified, error: verifyError } = await supabase.rpc(
-    "api_verify_password",
-    {
-      p_password: stepupPassword,
-    },
+  const facility = await selectedFacility(supabase);
+  const grant = await requestEmergencyGrant(
+    supabase, patientId, facility?.organization_id, reason, reasonCode, stepupPassword,
   );
-
-  if (verifyError || verified !== true) {
-    return {
-      ok: false,
-      error:
-        "Your password was not accepted. Please check it and try again. (reauth_required)",
-    };
-  }
-
-  const { error } = await supabase.rpc("api_break_glass_access", {
-    p_patient_id: patientId,
-    p_reason: reason,
-    p_reason_code: reasonCode,
-  });
-
-  if (error) {
-    return { ok: false, error: refusal(error.message) };
-  }
+  if (grant.error) return { ok: false, error: refusal(grant.error) };
 
   revalidatePath(`/patients/${patientId}`);
   return { ok: true };

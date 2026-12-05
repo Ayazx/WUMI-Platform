@@ -1,3 +1,4 @@
+import { testOrigin, testPort } from "./tests/support/local-server";
 import { defineConfig, devices } from "@playwright/test";
 
 // Runs against a production build: client hydration is broken under `next dev`
@@ -14,7 +15,8 @@ export default defineConfig({
   retries: 0,
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:3100",
+    baseURL: testOrigin,
+    launchOptions: { executablePath: process.env.WUMI_TEST_CHROMIUM || undefined },
     trace: "retain-on-failure",
   },
   projects: [
@@ -26,8 +28,8 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "npm run start -- -p 3100",
-    url: "http://127.0.0.1:3100/login",
+    command: `npm run start -- -H 127.0.0.1 -p ${testPort}`,
+    url: testOrigin + "/login",
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
   },

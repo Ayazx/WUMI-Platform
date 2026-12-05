@@ -21,7 +21,13 @@ test("valid registration reaches Patient registered through api_register_patient
   await page.getByLabel(/Gender/).selectOption("female");
   await page.getByLabel(/Phone/).fill("03001112222");
   await page.getByRole("button", { name: /Register patient/ }).click();
-  await expect(page.getByRole("status").first()).toContainText(/Patient registered/i);
+  const handoff = page.getByRole("status").filter({ hasText: /Patient registered/i });
+  await expect(handoff).toBeVisible();
+  await expect(handoff.getByRole("button", { name: "Print claim slip" })).toBeVisible();
+  await page.emulateMedia({ media: "print" });
+  await expect(handoff.getByRole("heading", { name: "Clinic record claim slip" })).toBeVisible();
+  await expect(handoff.getByText(/One-time claim code/i)).toBeVisible();
+  await expect(page.getByText(cnic, { exact: true })).toHaveCount(0);
 });
 
 test("invalid registration is refused on /reception/register", async ({ page }) => {

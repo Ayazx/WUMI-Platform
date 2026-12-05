@@ -1,15 +1,29 @@
+import { ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
+import type { ReactNode } from "react";
+import { ChevronDown } from "lucide-react";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { selectedFacility } from "@/lib/facility-context";
-import { refusal } from "@/lib/errors";
+import { staffExportFormat } from "@/lib/record-export";
+import { readFacilities, selectedFacility } from "@/lib/facility-context";
+import { isUnreachable, refusal } from "@/lib/errors";
+import { ReviewVisitSignature } from "@/components/review-visit-signature";
+import { ChartSections } from "@/components/chart-sections";
+import { ChartLabOrder } from "@/components/chart-lab-order";
+import { WumiLogo } from "@/components/brand/wumi-logo";
 import { CopyButton } from "@/components/ui/copy-button";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { CareMessagesThread, type CareMessageRecord } from "@/components/care-messages-thread";
+import {
+  CareMessagesThread,
+  type CareMessageRecord,
+} from "@/components/care-messages-thread";
 import { CarePlanModal } from "@/components/care-plan-modal";
-import { CarePlansPanel, type CarePlanRecord } from "@/components/care-plans-panel";
+import {
+  CarePlansPanel,
+  type CarePlanRecord,
+} from "@/components/care-plans-panel";
 import { CertificateModal } from "@/components/certificate-modal";
 import {
   CertificatesPanel,
@@ -126,10 +140,10 @@ const OK_MESSAGES: Record<string, string> = {
 
 function formatPatientError(code: string): string {
   if (code === "break_glass_reason_too_short") {
-    return "Emergency break-glass requires a clinical justification of at least 10 characters. (break_glass_reason_too_short)";
+    return "Enter at least 10 characters explaining the clinical emergency. (break_glass_reason_too_short)";
   }
   if (code === "reauth_required") {
-    return "Your password was not accepted. Please check it and try again. (reauth_required)";
+    return "Your password was not accepted. Enter your workstation password and try again. (reauth_required)";
   }
   return refusal(code);
 }
@@ -350,7 +364,9 @@ function buildTimelineEvents({
           fallbackTitle,
       ),
       detail: detailParts.join(" · "),
-      status: String(row.status ?? (row.is_critical === true ? "critical" : "recorded")),
+      status: String(
+        row.status ?? (row.is_critical === true ? "critical" : "recorded"),
+      ),
       timestamp: readRowTimestamp(row),
       href,
     });
@@ -374,13 +390,17 @@ function buildTimelineEvents({
   const combinedObservations = [...rawObservations, ...recentResults];
   combinedObservations.forEach((row, index) => {
     if (row.status === "entered-in-error") return;
-    const rawId = typeof row.id === "string" && row.id.trim() ? row.id.trim() : "";
+    const rawId =
+      typeof row.id === "string" && row.id.trim() ? row.id.trim() : "";
     const vital = isVitalObservation(row);
     const category = vital ? "vital" : "lab";
     const key = rawId
       ? `${category}:${rawId}`
       : `${category}:idx-${index}-${String(row.code_display ?? row.display ?? "")}-${readRowTimestamp(row)}`;
-    if (seenIds.has(key) || (rawId && (seenIds.has(`vital:${rawId}`) || seenIds.has(`lab:${rawId}`)))) {
+    if (
+      seenIds.has(key) ||
+      (rawId && (seenIds.has(`vital:${rawId}`) || seenIds.has(`lab:${rawId}`)))
+    ) {
       return;
     }
     seenIds.add(key);
@@ -410,20 +430,26 @@ function buildTimelineEvents({
 
   currentMedications.forEach((med, index) => {
     if (med.status === "entered-in-error") return;
-    const rawId = typeof med.id === "string" && med.id.trim() ? med.id.trim() : "";
+    const rawId =
+      typeof med.id === "string" && med.id.trim() ? med.id.trim() : "";
     const key = rawId ? `rx:${rawId}` : `rx:idx-${index}`;
     if (seenIds.has(key)) return;
     seenIds.add(key);
 
     const title = String(
-      med.medication_code_display ?? med.code_display ?? med.display ?? "Medication",
+      med.medication_code_display ??
+        med.code_display ??
+        med.display ??
+        "Medication",
     );
     const code = med.medication_code_code ?? med.code_code;
     events.push({
       id: key,
       category: "rx",
       title,
-      detail: code ? `Formulary code ${code}` : "Active medication on patient chart.",
+      detail: code
+        ? `Formulary code ${code}`
+        : "Active medication on patient chart.",
       status: med.status || "active",
       timestamp: readRowTimestamp(med),
     });
@@ -459,10 +485,16 @@ function buildTimelineEvents({
         status: String(row.status ?? "active"),
         timestamp: readRowTimestamp(row),
       });
-    } else if (entryType === "diagnostic_report" || entryType === "observation") {
+    } else if (
+      entryType === "diagnostic_report" ||
+      entryType === "observation"
+    ) {
       const vital = entryType === "observation" && isVitalObservation(row);
       const category = vital ? "vital" : "lab";
-      if (seenIds.has(`vital:${resourceId}`) || seenIds.has(`lab:${resourceId}`)) {
+      if (
+        seenIds.has(`vital:${resourceId}`) ||
+        seenIds.has(`lab:${resourceId}`)
+      ) {
         continue;
       }
       seenIds.add(`${category}:${resourceId}`);
@@ -482,9 +514,9 @@ function buildTimelineEvents({
 
   const posture = String(access.posture ?? "standard");
   const scopesSummary = [
-    `Encounters: ${access.consent_encounters ? "granted" : "not granted"}`,
-    `Diagnostics: ${access.consent_labs ? "granted" : "not granted"}`,
-    `Prescriptions: ${access.consent_prescriptions ? "granted" : "not granted"}`,
+    `Encounters: ${typeof access.consent_encounters === "boolean" ? (access.consent_encounters ? "granted" : "not granted") : "unavailable"}`,
+    `Diagnostics: ${typeof access.consent_labs === "boolean" ? (access.consent_labs ? "granted" : "not granted") : "unavailable"}`,
+    `Prescriptions: ${typeof access.consent_prescriptions === "boolean" ? (access.consent_prescriptions ? "granted" : "not granted") : "unavailable"}`,
   ].join(" · ");
 
   events.push({
@@ -517,26 +549,59 @@ export default async function PatientPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; err?: string; mergedFrom?: string }>;
+  searchParams: Promise<{
+    ok?: string;
+    err?: string;
+    mergedFrom?: string;
+    visit?: string;
+  }>;
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabase();
 
+  const [activeFacility, memberships] = await Promise.all([selectedFacility(supabase), readFacilities(supabase)]);
+  const exportFormat = staffExportFormat(activeFacility?.organization_id, memberships);
   const [
     { data: record, error: recordError },
     { data: summary },
-    { data: encounters },
-    activeFacility,
+    { data: encounters, error: encountersError },
   ] = await Promise.all([
     supabase.rpc("api_get_patient_record", { p_patient_id: id }),
-    supabase.rpc("api_get_clinician_summary", { p_patient_id: id }),
+    activeFacility
+      ? supabase.rpc("api_get_clinician_summary", { p_patient_id: id, p_organization_id: activeFacility.organization_id })
+      : Promise.resolve({ data: null }),
     supabase.rpc("api_list_patient_encounters", { p_patient_id: id }),
-    selectedFacility(supabase),
   ]);
   const facilityName = activeFacility?.name ?? "Active facility";
 
   // A record you cannot read is not an empty record. Showing "0 problems, 0 allergies" to a clinician
   // who has lost access is a lie about the patient, and a dangerous one: it reads as "nothing wrong".
+  const accessDenied =
+    recordError?.message === "not_authorized" ||
+    recordError?.message === "insufficient_authority";
+  if ((recordError && !accessDenied) || (!record && !recordError)) {
+    return (
+      <section className="space-y-4 rounded-[var(--radius-md)] border border-line bg-raised p-5">
+        <h1 className="text-xl font-semibold">The chart could not load</h1>
+        <p>
+          {recordError && !isUnreachable(recordError.message)
+            ? refusal(recordError.message)
+            : "Try loading the chart again, or return to your clinical work."}
+        </p>
+        <div className="flex flex-wrap gap-4">
+          <a
+            className="font-semibold text-accent-ink underline"
+            href={`/patients/${encodeURIComponent(id)}`}
+          >
+            Try again
+          </a>
+          <Link href="/worklist" className="text-ink-2 underline">
+            Back to my clinical work
+          </Link>
+        </div>
+      </section>
+    );
+  }
   if (recordError || !record) {
     return (
       <div className="max-w-xl rounded-[var(--radius-lg)] border border-line bg-raised p-6 shadow-[var(--lift-sm)]">
@@ -557,29 +622,26 @@ export default async function PatientPage({
           >
             {sp.err
               ? formatPatientError(sp.err)
-              : OK_MESSAGES[sp.ok ?? ""] ?? "Saved."}
+              : (OK_MESSAGES[sp.ok ?? ""] ?? "Saved.")}
           </p>
         )}
         {/* Deliberately not refusal(): the generic "your role cannot look patients up" copy is about
             the reception lookup, and it would be a lie here. The reason is stated below instead. */}
         <p className="mt-3 max-w-prose text-sm leading-relaxed text-ink-2">
-          You are signed in, but nothing on this patient is visible to you right now.
-        </p>
-        <p className="mt-3 max-w-prose text-sm leading-relaxed text-ink-3">
-          Access to a patient record comes from treatment, the patient&apos;s consent, or break-glass.
-          A visit that has been signed and closed is no longer an open treatment relationship — which
-          is why signing a visit removes the record from your list. Nothing has been lost: the note is
-          stored, and the patient can still show it to you.
+          Request permission from the patient to view this record. Emergency
+          access is available for a documented clinical emergency.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <ConsentBreakGlassModal
-            patientId={id}
-            facilityName={facilityName}
-            access={{}}
-            isLocked
-            requestAction={requestPatientConsent}
-            breakGlassAction={triggerBreakGlass}
-          />
+          {activeFacility && (
+            <ConsentBreakGlassModal
+              patientId={id}
+              facilityName={facilityName}
+              access={{}}
+              isLocked
+              requestAction={requestPatientConsent}
+              breakGlassAction={triggerBreakGlass}
+            />
+          )}
           <Link
             href="/queue"
             className="inline-flex items-center gap-1.5 text-sm font-medium text-accent-ink underline-offset-4 hover:underline"
@@ -604,6 +666,11 @@ export default async function PatientPage({
   }
   const view = (summary ?? {}) as Summary;
   const access = view.access ?? {};
+  const grantedCategories = [
+    access.consent_encounters && "visits",
+    access.consent_labs && "lab results",
+    access.consent_prescriptions && "prescriptions",
+  ].filter((category): category is string => typeof category === "string");
   const s = view.summary ?? {};
   const visits = (encounters ?? []) as {
     id: string;
@@ -614,9 +681,18 @@ export default async function PatientPage({
     assessment: string | null;
     updated_at: string;
   }[];
-  const draft = visits.find((v) => v.status === "in-progress");
+  const visitsUnavailable =
+    Boolean(encountersError) || !Array.isArray(encounters);
+  const openVisits = visits.filter((v) => v.status === "in-progress");
+  const draft = sp.visit
+    ? openVisits.find((v) => v.id === sp.visit)
+    : openVisits.length === 1
+      ? openVisits[0]
+      : undefined;
+  const chooseVisit = !draft && (Boolean(sp.visit) || openVisits.length > 1);
 
   const [
+    writePermissions,
     { data: longitudinalTimelineRaw },
     { data: facilityReferralsRaw },
     { data: carePlansRaw },
@@ -629,6 +705,26 @@ export default async function PatientPage({
     { data: labFacilitiesRaw },
     { data: pharmacyFacilitiesRaw },
   ] = await Promise.all([
+    Promise.all(
+      [
+        "encounter.write",
+        "observation.write",
+        "service_request.write",
+        "medication_request.write",
+      ].map(async (permission) => {
+        if (!activeFacility)
+          return { permission, granted: false, unavailable: false };
+        const { data, error } = await supabase.rpc("api_has_permission", {
+          p_permission: permission,
+          p_facility_id: activeFacility.organization_id,
+        });
+        return {
+          permission,
+          granted: data === true && !error,
+          unavailable: Boolean(error),
+        };
+      }),
+    ),
     supabase
       .rpc("api_get_patient_longitudinal_timeline", {
         p_patient_id: id,
@@ -656,16 +752,16 @@ export default async function PatientPage({
         p_facility_id: activeFacility?.organization_id ?? null,
       })
       .then(
-        (res) => (res.error ? { data: [] } : res),
-        () => ({ data: [] }),
+        (res) => (res.error ? { data: null } : res),
+        () => ({ data: null }),
       ),
     supabase
       .rpc("api_list_patient_immunizations", {
         p_patient_id: id,
       })
       .then(
-        (res) => (res.error ? { data: [] } : res),
-        () => ({ data: [] }),
+        (res) => (res.error ? { data: null } : res),
+        () => ({ data: null }),
       ),
     supabase
       .rpc("api_list_patient_certificates", {
@@ -673,8 +769,8 @@ export default async function PatientPage({
         p_facility_id: activeFacility?.organization_id ?? null,
       })
       .then(
-        (res) => (res.error ? { data: [] } : res),
-        () => ({ data: [] }),
+        (res) => (res.error ? { data: null } : res),
+        () => ({ data: null }),
       ),
     activeFacility?.organization_id
       ? supabase
@@ -684,8 +780,8 @@ export default async function PatientPage({
             p_limit: 50,
           })
           .then(
-            (res) => (res.error ? { data: [] } : res),
-            () => ({ data: [] }),
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
           )
       : Promise.resolve({ data: [] }),
     activeFacility?.organization_id
@@ -696,8 +792,8 @@ export default async function PatientPage({
             p_status: null,
           })
           .then(
-            (res) => (res.error ? { data: [] } : res),
-            () => ({ data: [] }),
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
           )
       : Promise.resolve({ data: [] }),
     ...(draft
@@ -738,21 +834,28 @@ export default async function PatientPage({
   const careMessages: CareMessageRecord[] = Array.isArray(careMessagesRaw)
     ? (careMessagesRaw as CareMessageRecord[])
     : [];
-  const patientRefills: PrescriptionRefillItem[] = Array.isArray(patientRefillsRaw)
+  const patientRefills: PrescriptionRefillItem[] = Array.isArray(
+    patientRefillsRaw,
+  )
     ? (patientRefillsRaw as PrescriptionRefillItem[])
     : [];
   const canReviewRefills =
     activeFacility?.role === "doctor" || activeFacility?.role === "pharmacist";
 
-  const items = (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
+  const items =
+    (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
   const labFacilities = normalizeFacilities(labFacilitiesRaw);
   const pharmacyFacilities = normalizeFacilities(pharmacyFacilitiesRaw);
-  const longitudinalEvents = normalizeLongitudinalEvents(longitudinalTimelineRaw);
+  const longitudinalEvents = normalizeLongitudinalEvents(
+    longitudinalTimelineRaw,
+  );
   const patientReferrals = (
     Array.isArray(facilityReferralsRaw) ? facilityReferralsRaw : []
   ).filter(
-    (r): r is {
+    (
+      r,
+    ): r is {
       id: string;
       patient_id: string;
       target_specialty: string;
@@ -775,11 +878,14 @@ export default async function PatientPage({
   const activeMedicationNames = (s.current_medications ?? [])
     .filter((m) => m.status !== "entered-in-error")
     .map((m) =>
-      String(m.medication_code_display ?? m.code_display ?? m.display ?? "").trim(),
+      String(
+        m.medication_code_display ?? m.code_display ?? m.display ?? "",
+      ).trim(),
     )
     .filter(Boolean);
   const patientFullName =
-    `${patient.given_name ?? ""} ${patient.family_name ?? ""}`.trim() || "Patient";
+    `${patient.given_name ?? ""} ${patient.family_name ?? ""}`.trim() ||
+    "Patient";
   const initials = getInitials(patient.given_name, patient.family_name);
 
   const rawObservations: RawObservation[] = [
@@ -803,15 +909,877 @@ export default async function PatientPage({
     access,
   });
 
+  const canWrite = new Set(
+    writePermissions.filter((row) => row.granted).map((row) => row.permission),
+  );
+  const permissionUnavailable = writePermissions.some((row) => row.unavailable);
+  const returnToVisit =
+    sp.visit && draft?.id === sp.visit ? (
+      <input type="hidden" name="returnToVisit" value={draft.id} />
+    ) : null;
+  const visitPanel = (
+    <>
+      {!activeFacility && (
+        <p>Select your facility to enter or update clinical information.</p>
+      )}
+      {permissionUnavailable && (
+        <p role="status">
+          Some editing permissions could not be checked. Refresh this chart
+          before continuing.
+        </p>
+      )}
+      {visitsUnavailable ? (
+        <p role="status">
+          Visit information is unavailable. Refresh the chart before starting or
+          editing a visit.
+        </p>
+      ) : chooseVisit ? (
+        <section className="space-y-3 rounded-[var(--radius-md)] border border-line bg-raised p-5">
+          <h2 className="font-semibold text-ink">
+            {openVisits.length
+              ? "Choose an open visit"
+              : "This visit is no longer open"}
+          </h2>
+          <p className="text-sm text-ink-2">
+            {openVisits.length
+              ? "Select the visit you want to document."
+              : "Open the chart again to see current visits."}
+          </p>
+          {openVisits.length ? (
+            <ul className="divide-y divide-line">
+              {openVisits.map((visit) => (
+                <li key={visit.id}>
+                  <Link
+                    href={`/patients/${encodeURIComponent(id)}?visit=${encodeURIComponent(visit.id)}`}
+                    className="block py-3 font-semibold text-accent-ink"
+                  >
+                    {visit.reason || "Open visit"} ·{" "}
+                    {visit.period_start
+                      ? new Date(visit.period_start).toLocaleString("en-GB", {
+                          timeZone: "UTC",
+                        }) + " UTC"
+                      : visit.id.slice(0, 8)}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <Link
+              className="text-accent-ink underline"
+              href={`/patients/${encodeURIComponent(id)}`}
+            >
+              Return to patient chart
+            </Link>
+          )}
+        </section>
+      ) : (
+        <div key={draft?.id ?? "new"} className="space-y-5 print:hidden">
+          {activeFacility && !permissionUnavailable && canWrite.size === 0 && (
+            <p>
+              This chart is open for review. Your current permissions allow
+              viewing the clinical history.
+            </p>
+          )}
+          {/* Encounter Documentation Card */}
+          {canWrite.has("encounter.write") && (
+            <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-band/60 px-5 py-3.5">
+                <h2 className="text-base font-semibold text-ink">
+                  {draft ? "Continue visit" : "Start a visit"}
+                </h2>
+                {draft && (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wide text-accent-ink">
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 rounded-full bg-accent-ink"
+                    />
+                    In progress
+                  </span>
+                )}
+              </div>
+
+              <form
+                key={draft?.updated_at ?? "new"}
+                action={saveEncounter}
+                className="grid gap-3.5 p-5"
+              >
+                <input type="hidden" name="patientId" value={id} />
+                {returnToVisit}
+                {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
+                save — which is why a patient's history filled with empty in-progress visits. */}
+                <input
+                  type="hidden"
+                  name="encounterId"
+                  value={draft?.id ?? ""}
+                />
+                {/* The version this page read. If a colleague saves first, the server refuses rather than
+                letting this form quietly replace their note (G-65). */}
+                <input
+                  type="hidden"
+                  name="expectedUpdatedAt"
+                  value={draft?.updated_at ?? ""}
+                />
+                <div>
+                  <label
+                    className="mb-1 block text-sm font-medium text-ink-2"
+                    htmlFor="encounter-reason"
+                  >
+                    Reason for visit
+                  </label>
+                  <input
+                    id="encounter-reason"
+                    name="reason"
+                    defaultValue={draft?.reason ?? ""}
+                    placeholder="Reason for visit"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <SoapQuickFill
+                  reasonId="encounter-reason"
+                  noteId="encounter-note"
+                  assessmentId="encounter-assessment"
+                />
+                <div>
+                  <label
+                    className="mb-1 block text-sm font-medium text-ink-2"
+                    htmlFor="encounter-note"
+                  >
+                    Clinical note
+                  </label>
+                  <textarea
+                    id="encounter-note"
+                    name="note"
+                    rows={5}
+                    defaultValue={draft?.note ?? ""}
+                    placeholder="Clinical note"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div>
+                  <label
+                    className="mb-1 block text-sm font-medium text-ink-2"
+                    htmlFor="encounter-assessment"
+                  >
+                    Assessment
+                  </label>
+                  <textarea
+                    id="encounter-assessment"
+                    name="assessment"
+                    rows={3}
+                    defaultValue={draft?.assessment ?? ""}
+                    placeholder="Assessment"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+                <div className="pt-1">
+                  <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover">
+                    {draft ? "Save visit note" : "Start visit and save note"}
+                  </SubmitButton>
+                </div>
+              </form>
+            </section>
+          )}
+
+          {draft && (
+            <>
+              <div className="grid items-start gap-3 lg:grid-cols-2">
+                {/* Record Vitals Card */}
+                {canWrite.has("observation.write") && (
+                  <VisitTask title="Vitals">
+                    <form action={recordVitals}>
+                      <input type="hidden" name="patientId" value={id} />
+                      {returnToVisit}
+                      <input
+                        type="hidden"
+                        name="encounterId"
+                        value={draft.id}
+                      />
+                      <div className="grid gap-3.5 p-5">
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                          <div>
+                            <label
+                              htmlFor="vital-systolic-bp"
+                              className="mb-1 block text-xs font-medium text-ink-3"
+                            >
+                              Systolic BP (mmHg)
+                            </label>
+                            <input
+                              id="vital-systolic-bp"
+                              name="systolicBp"
+                              type="number"
+                              step="1"
+                              min="1"
+                              placeholder="120"
+                              className={`${INPUT_CLASS} tabular-nums`}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="vital-diastolic-bp"
+                              className="mb-1 block text-xs font-medium text-ink-3"
+                            >
+                              Diastolic BP (mmHg)
+                            </label>
+                            <input
+                              id="vital-diastolic-bp"
+                              name="diastolicBp"
+                              type="number"
+                              step="1"
+                              min="1"
+                              placeholder="80"
+                              className={`${INPUT_CLASS} tabular-nums`}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="vital-pulse"
+                              className="mb-1 block text-xs font-medium text-ink-3"
+                            >
+                              Pulse (beats/min)
+                            </label>
+                            <input
+                              id="vital-pulse"
+                              name="pulse"
+                              type="number"
+                              step="1"
+                              min="1"
+                              placeholder="72"
+                              className={`${INPUT_CLASS} tabular-nums`}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="vital-temp"
+                              className="mb-1 block text-xs font-medium text-ink-3"
+                            >
+                              Temp (°C)
+                            </label>
+                            <input
+                              id="vital-temp"
+                              name="temp"
+                              type="number"
+                              step="0.1"
+                              min="25"
+                              placeholder="37.0"
+                              className={`${INPUT_CLASS} tabular-nums`}
+                            />
+                          </div>
+                          <div>
+                            <label
+                              htmlFor="vital-weight"
+                              className="mb-1 block text-xs font-medium text-ink-3"
+                            >
+                              Weight (kg)
+                            </label>
+                            <input
+                              id="vital-weight"
+                              name="weight"
+                              type="number"
+                              step="0.1"
+                              min="0.5"
+                              placeholder="70.0"
+                              className={`${INPUT_CLASS} tabular-nums`}
+                            />
+                          </div>
+                        </div>
+                        <div className="pt-1">
+                          <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover">
+                            Record vitals
+                          </SubmitButton>
+                        </div>
+                      </div>
+                    </form>
+                  </VisitTask>
+                )}
+
+                {/* Record Diagnosis (ICD-10) Card */}
+                {canWrite.has("encounter.write") && (
+                  <VisitTask title="Diagnosis">
+                    <form action={addDiagnosis}>
+                      <input type="hidden" name="patientId" value={id} />
+                      {returnToVisit}
+                      <input
+                        type="hidden"
+                        name="encounterId"
+                        value={draft.id}
+                      />
+                      <div className="grid gap-3.5 p-5">
+                        <div>
+                          <label
+                            htmlFor="icd10-diagnosis"
+                            className="mb-1 block text-xs font-medium text-ink-3"
+                          >
+                            ICD-10 diagnosis
+                          </label>
+                          <select
+                            id="icd10-diagnosis"
+                            name="diagnosis"
+                            required
+                            defaultValue=""
+                            className={INPUT_CLASS}
+                          >
+                            <option value="">Choose a diagnosis</option>
+                            {COMMON_ICD10_DIAGNOSES.map(([code, display]) => (
+                              <option key={code} value={`${code}|${display}`}>
+                                {code} — {display}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <label className="grid gap-1 text-sm font-medium text-ink-2">
+                          Diagnosis note (optional)
+                          <input
+                            name="note"
+                            aria-label="Diagnosis note (optional)"
+                            placeholder="Diagnosis note (optional)"
+                            className={INPUT_CLASS}
+                          />
+                        </label>
+                        <div className="pt-1">
+                          <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover">
+                            Add diagnosis
+                          </SubmitButton>
+                        </div>
+                      </div>
+                    </form>
+                  </VisitTask>
+                )}
+
+                {/* Order a Test Card */}
+                {canWrite.has("service_request.write") && (
+                  <VisitTask title="Lab order">
+                    <form action={createOrder}>
+                      <input type="hidden" name="patientId" value={id} />
+                      {returnToVisit}
+                      <input
+                        type="hidden"
+                        name="encounterId"
+                        value={draft.id}
+                      />
+                      <input
+                        type="hidden"
+                        name="system"
+                        value="http://loinc.org"
+                      />
+                      <div className="grid gap-3.5 p-5">
+                        <ChartLabOrder inputClass={INPUT_CLASS} />
+                        <label className="grid gap-1 text-sm font-medium text-ink-2">
+                          Clinical reason (optional)
+                          <input
+                            name="reason"
+                            placeholder="Clinical reason"
+                            className={INPUT_CLASS}
+                          />
+                        </label>
+                        <div>
+                          <label
+                            htmlFor="target-lab"
+                            className="mb-1 block text-xs font-medium text-ink-3"
+                          >
+                            Receiving lab
+                          </label>
+                          {labFacilitiesRaw == null && (
+                            <p role="status" className="mb-2 text-sm text-warn">
+                              The lab directory is unavailable. Sending now
+                              routes this order to any eligible lab.
+                            </p>
+                          )}
+                          <select
+                            id="target-lab"
+                            name="targetLabId"
+                            defaultValue=""
+                            className={INPUT_CLASS}
+                          >
+                            <option value="">Any eligible lab</option>
+                            {labFacilities.map((f) => (
+                              <option key={f.id} value={f.id}>
+                                {f.name}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="pt-1">
+                          <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover">
+                            Send to lab
+                          </SubmitButton>
+                        </div>
+                      </div>
+                    </form>
+                  </VisitTask>
+                )}
+
+                {/* Prescribe Medication Card */}
+                {canWrite.has("medication_request.write") && (
+                  <VisitTask title="Prescription">
+                    <form action={prescribe}>
+                      <input type="hidden" name="patientId" value={id} />
+                      {returnToVisit}
+                      <input
+                        type="hidden"
+                        name="encounterId"
+                        value={draft.id}
+                      />
+                      <div className="grid gap-3.5 p-5">
+                        {formulary == null && (
+                          <p role="status" className="text-sm text-warn">
+                            The formulary could not load. Refresh this chart
+                            before prescribing.
+                          </p>
+                        )}
+                        <PrescriptionSafetyPreview
+                          medications={meds}
+                          allergies={allergyNames}
+                          currentMedications={activeMedicationNames}
+                          historyAvailable={Boolean(
+                            summary &&
+                            Array.isArray(s.allergies) &&
+                            Array.isArray(s.current_medications),
+                          )}
+                        >
+                          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                            <label className="grid gap-1 text-sm font-medium text-ink-2">
+                              Amount per dose
+                              <input
+                                name="doseQuantity"
+                                type="number"
+                                min="0.000001"
+                                step="any"
+                                defaultValue="1"
+                                required
+                                className={INPUT_CLASS}
+                              />
+                            </label>
+                            <label className="grid gap-1 text-sm font-medium text-ink-2">
+                              Frequency
+                              <select
+                                name="frequency"
+                                aria-label="Frequency"
+                                className={INPUT_CLASS}
+                              >
+                                {[
+                                  ["OD", "Once daily"],
+                                  ["BD", "Twice daily"],
+                                  ["TDS", "Three times daily"],
+                                  ["QID", "Four times daily"],
+                                ].map(([f, label]) => (
+                                  <option key={f} value={f}>
+                                    {label}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="grid gap-1 text-sm font-medium text-ink-2">
+                              Duration (days)
+                              <input
+                                name="durationDays"
+                                aria-label="Duration (days)"
+                                type="number"
+                                min="1"
+                                defaultValue="7"
+                                className={`${INPUT_CLASS} tabular-nums`}
+                              />
+                            </label>
+                            <label className="grid gap-1 text-sm font-medium text-ink-2">
+                              Quantity to dispense
+                              <input
+                                name="dispenseQuantity"
+                                aria-label="Dispense quantity"
+                                type="number"
+                                min="1"
+                                defaultValue="14"
+                                className={`${INPUT_CLASS} tabular-nums`}
+                              />
+                            </label>
+                            <label className="grid gap-1 text-sm font-medium text-ink-2">
+                              Dose unit
+                              <select
+                                name="doseUnit"
+                                aria-label="Dose unit"
+                                defaultValue="tablet"
+                                className={INPUT_CLASS}
+                              >
+                                {[
+                                  "tablet",
+                                  "capsule",
+                                  "ml",
+                                  "mg",
+                                  "mcg",
+                                  "vial",
+                                  "puff",
+                                  "drop",
+                                  "unit",
+                                ].map((u) => (
+                                  <option key={u} value={u}>
+                                    {u}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                          </div>
+                          <label className="grid gap-1 text-sm font-medium text-ink-2">
+                            Patient instructions (oral route)
+                            <input
+                              name="instructions"
+                              placeholder="Instructions (after meals…)"
+                              className={INPUT_CLASS}
+                            />
+                          </label>
+                          <div>
+                            <label
+                              htmlFor="target-pharmacy"
+                              className="mb-1 block text-xs font-medium text-ink-3"
+                            >
+                              Receiving pharmacy
+                            </label>
+                            {pharmacyFacilitiesRaw == null && (
+                              <p
+                                role="status"
+                                className="mb-2 text-sm text-warn"
+                              >
+                                The pharmacy directory is unavailable. Sending
+                                now routes this prescription to any eligible
+                                pharmacy.
+                              </p>
+                            )}
+                            <select
+                              id="target-pharmacy"
+                              name="targetPharmacyId"
+                              defaultValue=""
+                              className={INPUT_CLASS}
+                            >
+                              <option value="">Any eligible pharmacy</option>
+                              {pharmacyFacilities.map((f) => (
+                                <option key={f.id} value={f.id}>
+                                  {f.name}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </PrescriptionSafetyPreview>
+                      </div>
+                    </form>
+                  </VisitTask>
+                )}
+              </div>
+
+              {draft && thread == null && (
+                <p role="status">The activity for this visit is unavailable.</p>
+              )}
+              {draft && items.length > 0 && (
+                <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+                  <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                    <h2 className="text-base font-semibold text-ink">
+                      This encounter · {items.length}
+                    </h2>
+                  </div>
+                  <ul className="divide-y divide-line">
+                    {items.map((it, i) => (
+                      <li
+                        key={i}
+                        className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm"
+                      >
+                        <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide text-ink-3">
+                          {it.entry_type?.replace("_", " ")}
+                        </span>
+                        <span className="font-medium text-ink-2">
+                          {it.title}
+                        </span>
+                        <span className="ml-auto font-mono text-[11px] uppercase text-ink-4">
+                          {it.status}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+
+              {/* Sign & Close Encounter Card */}
+              {/* The action existed with no control on any screen, so a visit could never be closed: every
+                patient accumulated open in-progress encounters. Signing is what makes a note final. */}
+              {canWrite.has("encounter.write") && (
+                <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+                  <div className="border-b border-line bg-band/60 px-5 py-3.5">
+                    <h2 className="text-base font-semibold text-ink">
+                      Review and sign
+                    </h2>
+                  </div>
+                  <ReviewVisitSignature action={finalizeEncounter}>
+                    <input type="hidden" name="patientId" value={id} />
+                    {returnToVisit}
+                    <input type="hidden" name="encounterId" value={draft.id} />
+                    <p className="mb-4 text-sm leading-relaxed text-ink-2">
+                      Signing closes the visit. Later corrections are recorded
+                      in a dated addendum.
+                    </p>
+                    <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover">
+                      Sign and close visit
+                    </SubmitButton>
+                  </ReviewVisitSignature>
+                </section>
+              )}
+            </>
+          )}
+        </div>
+      )}
+      {draft && (
+        <div className="hidden print:block">
+          <h3 className="font-semibold">{draft.reason ?? "Open visit"}</h3>
+          <p className="whitespace-pre-wrap">{draft.note}</p>
+          <p className="whitespace-pre-wrap">{draft.assessment}</p>
+        </div>
+      )}
+    </>
+  );
+
+  const historyPanel = (
+    <>
+      {summary ? (
+        <VitalsTrendStrip observations={vitalObservations} />
+      ) : (
+        <p role="status">
+          The clinical summary and vital signs are unavailable.
+        </p>
+      )}
+      <div className="grid items-start gap-4 sm:grid-cols-2">
+        <Panel
+          title="Active problems"
+          rows={s.active_problems}
+          nameKey="code_display"
+        />
+        <Panel
+          title="Allergies"
+          rows={s.allergies}
+          nameKey="code_display"
+          tone="danger"
+        />
+        <Panel
+          title="Current medications"
+          rows={s.current_medications}
+          nameKey="code_display"
+        />
+        <Panel
+          title="Recent results"
+          rows={s.recent_results}
+          nameKey="code_display"
+        />
+      </div>
+      {visitsUnavailable ? (
+        <p role="status">Visit history is unavailable.</p>
+      ) : (
+        <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+          <div className="border-b border-line bg-band/60 px-4 py-3">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+              Encounter history · {visits.length}
+            </h2>
+          </div>
+          <ul className="divide-y divide-line">
+            {visits.slice(0, 8).map((v) => (
+              <li key={v.id} className="px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-ink-3">
+                    {v.status}
+                  </span>
+                  <Link
+                    href={`/visits/${v.id}?from=chart`}
+                    className="font-medium text-accent-ink underline-offset-4 hover:underline"
+                  >
+                    {v.reason ?? "View visit"}
+                  </Link>
+                  <span className="ml-auto font-mono text-[11px] tabular-nums text-ink-4">
+                    {v.period_start?.slice(0, 16).replace("T", " ")}
+                  </span>
+                </div>
+                {v.note && (
+                  <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-3">
+                    {v.note}
+                  </p>
+                )}
+              </li>
+            ))}
+            {visits.length === 0 && (
+              <li className="px-4 py-4 text-xs text-ink-4">
+                No encounters yet.
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+      <SectionCard
+        title="Patient timeline"
+        titleId="longitudinal-timeline-heading"
+        description="Latest visits, vitals, results, medicines, and record-sharing updates."
+        className="mt-6"
+      >
+        {longitudinalTimelineRaw == null && (
+          <p role="status" className="mb-3 text-sm text-warn">
+            Some timeline entries could not be loaded.
+          </p>
+        )}
+        <PatientTimeline events={timelineEvents} />
+      </SectionCard>
+    </>
+  );
+
+  const carePanel = (
+    <>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        {activeFacility?.organization_id && (
+          <>
+            <CarePlanModal
+              patientId={id}
+              patientName={patientFullName}
+              facilityId={activeFacility.organization_id}
+              createCarePlanAction={createCarePlan}
+            />
+            <ImmunizationModal
+              patientId={id}
+              patientName={patientFullName}
+              facilityId={activeFacility.organization_id}
+              recordImmunizationAction={recordImmunization}
+            />
+          </>
+        )}
+        {activeFacility && (
+          <ClinicalReferralModal
+            patientId={id}
+            patientName={patientFullName}
+            encounterId={draft?.id ?? null}
+            createReferralAction={createClinicalReferral}
+          />
+        )}
+      </div>
+      {facilityReferralsRaw == null ? (
+        <p role="status">Referral information is unavailable.</p>
+      ) : (
+        <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
+          <div className="flex items-center justify-between border-b border-line bg-band/60 px-4 py-3">
+            <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
+              Specialist referrals · {patientReferrals.length}
+            </h2>
+            <Link
+              href="/worklist"
+              className="text-[11px] font-medium text-accent-ink underline-offset-2 hover:underline"
+            >
+              Worklist →
+            </Link>
+          </div>
+          <ul className="divide-y divide-line">
+            {patientReferrals.slice(0, 6).map((ref) => (
+              <li key={ref.id} className="space-y-1.5 px-4 py-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-ink">
+                    {ref.target_specialty}
+                  </span>
+                  <span
+                    className={`rounded-[var(--radius-sm)] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                      ref.priority === "stat"
+                        ? "border-danger/40 bg-danger-surface text-danger"
+                        : ref.priority === "urgent"
+                          ? "border-warn/40 bg-warn-surface text-warn"
+                          : "border-line-strong bg-sunken text-ink-3"
+                    }`}
+                  >
+                    {ref.priority}
+                  </span>
+                  <span className="ml-auto">
+                    <StatusBadge status={ref.status} />
+                  </span>
+                </div>
+                <p className="line-clamp-2 text-xs leading-relaxed text-ink-3">
+                  {ref.reason_text}
+                </p>
+              </li>
+            ))}
+            {patientReferrals.length === 0 && (
+              <li className="px-4 py-3 text-xs text-ink-4">
+                No specialist referrals recorded.
+              </li>
+            )}
+          </ul>
+        </section>
+      )}
+      {carePlansRaw == null ? (
+        <p role="status">Care plans are unavailable.</p>
+      ) : (
+        <CarePlansPanel
+          plans={carePlans}
+          updateCarePlanAction={updateCarePlan}
+        />
+      )}
+      {immunizationsRaw == null ? (
+        <p role="status">Vaccination history is unavailable.</p>
+      ) : (
+        <ImmunizationsPanel immunizations={immunizations} />
+      )}
+      {activeFacility?.organization_id &&
+        (patientRefillsRaw == null ? (
+          <p role="status">Refill requests are unavailable.</p>
+        ) : (
+          <RefillRequestsPanel
+            facilityId={activeFacility.organization_id}
+            refills={patientRefills}
+            canReview={canReviewRefills}
+            onReviewAction={reviewPrescriptionRefill}
+          />
+        ))}
+    </>
+  );
+
+  const documentsPanel = (
+    <>
+      <div className="flex flex-wrap gap-2 print:hidden">
+        {activeFacility?.organization_id && (
+          <CertificateModal
+            patientId={id}
+            patientName={patientFullName}
+            facilityId={activeFacility.organization_id}
+            encounterId={draft?.id ?? null}
+            issueCertificateAction={issueMedicalCertificate}
+          />
+        )}
+        <PrintButton label="Print summary" />
+        {exportFormat && <a
+          href={`/api/patients/${id}/export`}
+          className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover hover:text-ink"
+        >
+          {exportFormat === "fhir" ? "Download FHIR record" : "Download record"}
+        </a>}
+      </div>
+      {certificatesRaw == null ? (
+        <p role="status">Certificates are unavailable.</p>
+      ) : (
+        <CertificatesPanel
+          certificates={certificates}
+          revokeCertificateAction={revokeMedicalCertificate}
+        />
+      )}
+    </>
+  );
+
+  const messagesPanel = activeFacility?.organization_id ? (
+    careMessagesRaw == null ? (
+      <p role="status">Care team messages are unavailable.</p>
+    ) : (
+      <CareMessagesThread
+        messages={careMessages}
+        viewerKind="staff"
+        facilityName={facilityName}
+        sendMessageAction={sendCareMessage.bind(null, id)}
+        markReadAction={markCareMessagesRead.bind(null, id)}
+      />
+    )
+  ) : (
+    <p>Select a facility to see its care team messages.</p>
+  );
+
   return (
     <div>
       {/* A merged record answers with the survivor (ADR-0012), and the page says which id was asked
           for. Silence here would let a desk believe it opened the record it typed. */}
       {sp.mergedFrom && (
         <p className="mb-4 rounded-[var(--radius-md)] border border-warn/40 bg-warn-surface/60 px-4 py-3 text-sm text-warn">
-          You opened a record that has been merged into this one. Everything below is the surviving
-          patient; the record you asked for ({sp.mergedFrom.slice(0, 8)}…) is kept, not deleted, and can be
-          separated again by an administrator.
+          The record you opened ({sp.mergedFrom.slice(0, 8)}…) was merged into
+          this patient record.
         </p>
       )}
 
@@ -826,11 +1794,19 @@ export default async function PatientPage({
         >
           {sp.err
             ? formatPatientError(sp.err)
-            : OK_MESSAGES[sp.ok ?? ""] ?? "Saved."}
+            : (OK_MESSAGES[sp.ok ?? ""] ?? "Saved.")}
         </p>
       )}
 
-      {/* Patient Identity Banner Card */}
+      <Link
+        href="/worklist"
+        className="mb-3 inline-flex min-h-10 items-center text-sm font-medium text-accent-ink print:hidden"
+      >
+        ← Back to my clinical work
+      </Link>
+      <div className="mb-4 hidden print:block">
+        <WumiLogo variant="full" size="md" />
+      </div>
       <header className="rounded-[var(--radius-lg)] border border-line bg-raised p-5 shadow-[var(--lift-sm)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex items-center gap-4">
@@ -848,7 +1824,10 @@ export default async function PatientPage({
                 <span className="inline-flex items-center gap-1.5 font-mono font-medium text-ink-2">
                   {patient.app_id}
                   {patient.app_id && (
-                    <CopyButton value={patient.app_id} label="Copy patient App ID" />
+                    <CopyButton
+                      value={patient.app_id}
+                      label="Copy patient App ID"
+                    />
                   )}
                 </span>
                 <span aria-hidden="true" className="text-ink-4">
@@ -863,55 +1842,24 @@ export default async function PatientPage({
             </div>
           </div>
 
-          {/* Offered only on this branch: the record itself loaded, so the export RPC — which runs the
-              same access check — will not refuse. The route still answers 403 if it does. */}
           <div className="print:hidden flex flex-wrap items-center gap-2">
-            {activeFacility?.organization_id && (
-              <>
-                <CarePlanModal
-                  patientId={id}
-                  patientName={patientFullName}
-                  facilityId={activeFacility.organization_id}
-                  createCarePlanAction={createCarePlan}
-                />
-                <ImmunizationModal
-                  patientId={id}
-                  patientName={patientFullName}
-                  facilityId={activeFacility.organization_id}
-                  recordImmunizationAction={recordImmunization}
-                />
-                <CertificateModal
-                  patientId={id}
-                  patientName={patientFullName}
-                  facilityId={activeFacility.organization_id}
-                  encounterId={draft?.id ?? null}
-                  issueCertificateAction={issueMedicalCertificate}
-                />
-              </>
+            {activeFacility && (
+              <ConsentBreakGlassModal
+                patientId={id}
+                facilityName={facilityName}
+                access={access}
+                requestAction={requestPatientConsent}
+                breakGlassAction={triggerBreakGlass}
+              />
             )}
-            <ClinicalReferralModal
-              patientId={id}
-              patientName={patientFullName}
-              encounterId={draft?.id ?? null}
-              createReferralAction={createClinicalReferral}
-            />
-            <ConsentBreakGlassModal
-              patientId={id}
-              facilityName={facilityName}
-              access={access}
-              requestAction={requestPatientConsent}
-              breakGlassAction={triggerBreakGlass}
-            />
-            <PrintButton label="Print summary" />
-            <a
-              href={`/api/patients/${id}/export`}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover hover:text-ink"
-            >
-              Download record
-            </a>
           </div>
         </div>
 
+        {!Array.isArray(s.allergies) && (
+          <p className="mt-3 text-sm font-medium text-warn">
+            Allergy history unavailable
+          </p>
+        )}
         {activeAllergies.length > 0 && (
           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3.5">
             <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.12em] text-danger">
@@ -926,16 +1874,27 @@ export default async function PatientPage({
               </span>
             ))}
             {activeAllergies.length > 6 && (
-              <span className="text-xs font-medium text-danger">
-                +{activeAllergies.length - 6} more
-              </span>
+              <details className="basis-full text-sm text-danger">
+                <summary className="cursor-pointer">
+                  Show {activeAllergies.length - 6} more allergies
+                </summary>
+                <ul className="mt-2 list-disc pl-5">
+                  {activeAllergies.slice(6).map((item, index) => (
+                    <li key={index}>
+                      {String(
+                        item.code_display ?? item.display ?? "Recorded allergy",
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
             )}
           </div>
         )}
 
         <p className="mt-4 flex flex-wrap items-center gap-x-2.5 gap-y-1 border-t border-line pt-3.5 text-xs text-ink-3">
           <span>
-            consent posture:{" "}
+            Record sharing{" "}
             <b className="font-semibold text-ink">
               {String(access.posture ?? "—")}
             </b>
@@ -944,693 +1903,48 @@ export default async function PatientPage({
             ·
           </span>
           <span>
-            encounters{" "}
-            <span
-              className={
-                access.consent_encounters ? "text-success" : "text-ink-4"
-              }
-            >
-              {access.consent_encounters ? "granted" : "not granted"}
-            </span>
-          </span>
-          <span aria-hidden="true" className="text-ink-4">
-            ·
-          </span>
-          <span>
-            labs{" "}
-            <span className={access.consent_labs ? "text-success" : "text-ink-4"}>
-              {access.consent_labs ? "granted" : "not granted"}
-            </span>
-          </span>
-          <span aria-hidden="true" className="text-ink-4">
-            ·
-          </span>
-          <span>
-            prescriptions{" "}
-            <span
-              className={
-                access.consent_prescriptions ? "text-success" : "text-ink-4"
-              }
-            >
-              {access.consent_prescriptions ? "granted" : "not granted"}
-            </span>
+            {access.consent_whole
+              ? "Patient permission covers the whole record"
+              : access.open_widened
+                ? "Access includes records available under open sharing"
+                : grantedCategories.length
+                  ? "Patient permission covers " + grantedCategories.join(", ")
+                  : "View access details for the scope of this visit"}
           </span>
         </p>
       </header>
-
-      <VitalsTrendStrip observations={vitalObservations} />
-
-      {/* Main 2-column EHR split */}
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-        {/* Left Column: Active Encounter Documentation, Orders, Prescriptions, Sign-off */}
-        <div className="space-y-6">
-          {/* Encounter Documentation Card */}
-          <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-band/60 px-5 py-3.5">
-              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                {draft ? "Continue open visit" : "New encounter"}
-              </h2>
-              {draft && (
-                <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wide text-accent-ink">
-                  <span
-                    aria-hidden="true"
-                    className="h-1.5 w-1.5 rounded-full bg-accent-ink"
-                  />
-                  In progress
-                </span>
-              )}
-            </div>
-
-            <form
-              key={draft?.updated_at ?? "new"}
-              action={saveEncounter}
-              className="grid gap-3.5 p-5"
-            >
-              <input type="hidden" name="patientId" value={id} />
-              {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
-                  save — which is why a patient's history filled with empty in-progress visits. */}
-              <input type="hidden" name="encounterId" value={draft?.id ?? ""} />
-              {/* The version this page read. If a colleague saves first, the server refuses rather than
-                  letting this form quietly replace their note (G-65). */}
-              <input
-                type="hidden"
-                name="expectedUpdatedAt"
-                value={draft?.updated_at ?? ""}
-              />
-              <div>
-                <input
-                  id="encounter-reason"
-                  name="reason"
-                  defaultValue={draft?.reason ?? ""}
-                  placeholder="Reason for visit"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <SoapQuickFill
-                reasonId="encounter-reason"
-                noteId="encounter-note"
-                assessmentId="encounter-assessment"
-              />
-              <div>
-                <textarea
-                  id="encounter-note"
-                  name="note"
-                  rows={5}
-                  defaultValue={draft?.note ?? ""}
-                  placeholder="Clinical note"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <textarea
-                  id="encounter-assessment"
-                  name="assessment"
-                  rows={3}
-                  defaultValue={draft?.assessment ?? ""}
-                  placeholder="Assessment"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div className="pt-1">
-                <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
-                  Save encounter
-                </SubmitButton>
-              </div>
-            </form>
-          </section>
-
-          {draft && items.length > 0 && (
-            <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
-              <div className="border-b border-line bg-band/60 px-5 py-3.5">
-                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                  This encounter · {items.length}
-                </h2>
-              </div>
-              <ul className="divide-y divide-line">
-                {items.map((it, i) => (
-                  <li
-                    key={i}
-                    className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm"
-                  >
-                    <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide text-ink-3">
-                      {it.entry_type?.replace("_", " ")}
-                    </span>
-                    <span className="font-medium text-ink-2">{it.title}</span>
-                    <span className="ml-auto font-mono text-[11px] uppercase text-ink-4">
-                      {it.status}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
-
-          {draft && (
-            <>
-              {/* Record Vitals Card */}
-              <form
-                action={recordVitals}
-                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
-              >
-                <div className="border-b border-line bg-band/60 px-5 py-3.5">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                    Record vitals
-                  </h2>
-                </div>
-                <input type="hidden" name="patientId" value={id} />
-                <input type="hidden" name="encounterId" value={draft.id} />
-                <div className="grid gap-3.5 p-5">
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                    <div>
-                      <label
-                        htmlFor="vital-systolic-bp"
-                        className="mb-1 block text-xs font-medium text-ink-3"
-                      >
-                        Systolic BP (mmHg)
-                      </label>
-                      <input
-                        id="vital-systolic-bp"
-                        name="systolicBp"
-                        type="number"
-                        step="1"
-                        min="1"
-                        placeholder="120"
-                        className={`${INPUT_CLASS} tabular-nums`}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="vital-diastolic-bp"
-                        className="mb-1 block text-xs font-medium text-ink-3"
-                      >
-                        Diastolic BP (mmHg)
-                      </label>
-                      <input
-                        id="vital-diastolic-bp"
-                        name="diastolicBp"
-                        type="number"
-                        step="1"
-                        min="1"
-                        placeholder="80"
-                        className={`${INPUT_CLASS} tabular-nums`}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="vital-pulse"
-                        className="mb-1 block text-xs font-medium text-ink-3"
-                      >
-                        Pulse (beats/min)
-                      </label>
-                      <input
-                        id="vital-pulse"
-                        name="pulse"
-                        type="number"
-                        step="1"
-                        min="1"
-                        placeholder="72"
-                        className={`${INPUT_CLASS} tabular-nums`}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="vital-temp"
-                        className="mb-1 block text-xs font-medium text-ink-3"
-                      >
-                        Temp (°C)
-                      </label>
-                      <input
-                        id="vital-temp"
-                        name="temp"
-                        type="number"
-                        step="0.1"
-                        min="25"
-                        placeholder="37.0"
-                        className={`${INPUT_CLASS} tabular-nums`}
-                      />
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="vital-weight"
-                        className="mb-1 block text-xs font-medium text-ink-3"
-                      >
-                        Weight (kg)
-                      </label>
-                      <input
-                        id="vital-weight"
-                        name="weight"
-                        type="number"
-                        step="0.1"
-                        min="0.5"
-                        placeholder="70.0"
-                        className={`${INPUT_CLASS} tabular-nums`}
-                      />
-                    </div>
-                  </div>
-                  <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
-                      Record vitals
-                    </SubmitButton>
-                  </div>
-                </div>
-              </form>
-
-              {/* Record Diagnosis (ICD-10) Card */}
-              <form
-                action={addDiagnosis}
-                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
-              >
-                <div className="border-b border-line bg-band/60 px-5 py-3.5">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                    Record diagnosis (ICD-10)
-                  </h2>
-                </div>
-                <input type="hidden" name="patientId" value={id} />
-                <input type="hidden" name="encounterId" value={draft.id} />
-                <div className="grid gap-3.5 p-5">
-                  <div>
-                    <label
-                      htmlFor="icd10-diagnosis"
-                      className="mb-1 block text-xs font-medium text-ink-3"
-                    >
-                      ICD-10 diagnosis
-                    </label>
-                    <select
-                      id="icd10-diagnosis"
-                      name="diagnosis"
-                      className={INPUT_CLASS}
-                    >
-                      {COMMON_ICD10_DIAGNOSES.map(([code, display]) => (
-                        <option key={code} value={`${code}|${display}`}>
-                          {code} — {display}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <input
-                    name="note"
-                    aria-label="Diagnosis note"
-                    placeholder="Diagnosis note (optional)"
-                    className={INPUT_CLASS}
-                  />
-                  <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
-                      Add diagnosis
-                    </SubmitButton>
-                  </div>
-                </div>
-              </form>
-
-              {/* Order a Test Card */}
-              <form
-                action={createOrder}
-                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
-              >
-                <div className="border-b border-line bg-band/60 px-5 py-3.5">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                    Order a test
-                  </h2>
-                </div>
-                <input type="hidden" name="patientId" value={id} />
-                <input type="hidden" name="encounterId" value={draft.id} />
-                <input type="hidden" name="system" value="http://loinc.org" />
-                <div className="grid gap-3.5 p-5">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <select
-                      name="code"
-                      aria-label="Diagnosis code"
-                      className={INPUT_CLASS}
-                    >
-                      {[
-                        ["58410-2", "CBC panel"],
-                        ["4548-4", "HbA1c"],
-                        ["2345-7", "Glucose"],
-                        ["2160-0", "Creatinine"],
-                      ].map(([c, d]) => (
-                        <option key={c} value={c}>
-                          {d} ({c})
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      name="display"
-                      required
-                      placeholder="Test name"
-                      defaultValue="CBC panel"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <input
-                    name="reason"
-                    placeholder="Clinical reason"
-                    className={INPUT_CLASS}
-                  />
-                  <div>
-                    <label
-                      htmlFor="target-lab"
-                      className="mb-1 block text-xs font-medium text-ink-3"
-                    >
-                      Target lab
-                    </label>
-                    <select
-                      id="target-lab"
-                      name="targetLabId"
-                      defaultValue=""
-                      className={INPUT_CLASS}
-                    >
-                      <option value="">All labs (global)</option>
-                      {labFacilities.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
-                      Send to lab
-                    </SubmitButton>
-                  </div>
-                </div>
-              </form>
-
-              {/* Prescribe Medication Card */}
-              <form
-                action={prescribe}
-                className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
-              >
-                <div className="border-b border-line bg-band/60 px-5 py-3.5">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                    Prescribe
-                  </h2>
-                </div>
-                <input type="hidden" name="patientId" value={id} />
-                <input type="hidden" name="encounterId" value={draft.id} />
-                <div className="grid gap-3.5 p-5">
-                  <select
-                    id="prescribe-medication"
-                    name="medication"
-                    aria-label="Medication"
-                    className={INPUT_CLASS}
-                  >
-                    {meds.map((m) => (
-                      <option key={m.code} value={`${m.code}|${m.display}`}>
-                        {m.display}
-                      </option>
-                    ))}
-                  </select>
-                  <PrescriptionSafetyPreview
-                    allergies={allergyNames}
-                    currentMedications={activeMedicationNames}
-                    selectId="prescribe-medication"
-                    overrideCheckboxId="prescribe-allergy-override"
-                  />
-                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                    <select
-                      name="frequency"
-                      aria-label="Frequency"
-                      className={INPUT_CLASS}
-                    >
-                      {["OD", "BD", "TDS", "QID"].map((f) => (
-                        <option key={f} value={f}>
-                          {f}
-                        </option>
-                      ))}
-                    </select>
-                    <input
-                      name="durationDays"
-                      aria-label="Duration (days)"
-                      type="number"
-                      min="1"
-                      defaultValue="7"
-                      className={`${INPUT_CLASS} tabular-nums`}
-                    />
-                    <input
-                      name="dispenseQuantity"
-                      aria-label="Dispense quantity"
-                      type="number"
-                      min="1"
-                      defaultValue="14"
-                      className={`${INPUT_CLASS} tabular-nums`}
-                    />
-                    <select
-                      name="doseUnit"
-                      aria-label="Dose unit"
-                      defaultValue="tablet"
-                      className={INPUT_CLASS}
-                    >
-                      {[
-                        "tablet",
-                        "capsule",
-                        "ml",
-                        "mg",
-                        "mcg",
-                        "vial",
-                        "puff",
-                        "drop",
-                        "unit",
-                      ].map((u) => (
-                        <option key={u} value={u}>
-                          {u}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <input
-                    name="instructions"
-                    placeholder="Instructions (after meals…)"
-                    className={INPUT_CLASS}
-                  />
-                  <div>
-                    <label
-                      htmlFor="target-pharmacy"
-                      className="mb-1 block text-xs font-medium text-ink-3"
-                    >
-                      Target pharmacy
-                    </label>
-                    <select
-                      id="target-pharmacy"
-                      name="targetPharmacyId"
-                      defaultValue=""
-                      className={INPUT_CLASS}
-                    >
-                      <option value="">All pharmacies (global)</option>
-                      {pharmacyFacilities.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="rounded-[var(--radius-sm)] border border-warn/30 bg-warn-surface/35 p-3">
-                    <label className="flex items-center gap-2 text-xs font-medium text-warn">
-                      <input
-                        id="prescribe-allergy-override"
-                        type="checkbox"
-                        name="allergyOverride"
-                        className="accent-accent"
-                      />
-                      override allergy block
-                    </label>
-                    <input
-                      name="allergyOverrideReason"
-                      placeholder="Override reason"
-                      className={`mt-2.5 ${INPUT_CLASS}`}
-                    />
-                  </div>
-                  <div className="pt-1">
-                    <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-on-brand transition-colors duration-150 hover:bg-accent-hover">
-                      Prescribe
-                    </SubmitButton>
-                  </div>
-                </div>
-              </form>
-
-              {/* Sign & Close Encounter Card */}
-              {/* The action existed with no control on any screen, so a visit could never be closed: every
-                  patient accumulated open in-progress encounters. Signing is what makes a note final. */}
-              <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
-                <div className="border-b border-line bg-band/60 px-5 py-3.5">
-                  <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                    Sign &amp; close encounter
-                  </h2>
-                </div>
-                <form action={finalizeEncounter} className="p-5">
-                  <input type="hidden" name="patientId" value={id} />
-                  <input type="hidden" name="encounterId" value={draft.id} />
-                  <p className="mb-4 text-xs leading-relaxed text-ink-3">
-                    Signing closes this visit. The note stays readable and can only be changed by an
-                    addendum — it cannot be edited after signing.
-                  </p>
-                  <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:border-accent-ink/50 hover:bg-hover">
-                    Sign and close encounter
-                  </SubmitButton>
-                </form>
-              </section>
-            </>
-          )}
-        </div>
-
-        {/* Right Column: Clinical Summary Rail */}
-        <aside className="space-y-4">
-          <Panel
-            title="Active problems"
-            rows={s.active_problems}
-            nameKey="code_display"
-          />
-          <Panel
-            title="Allergies"
-            rows={s.allergies}
-            nameKey="code_display"
-            tone="danger"
-          />
-          <Panel
-            title="Current medications"
-            rows={s.current_medications}
-            nameKey="code_display"
-          />
-          <Panel
-            title="Recent results"
-            rows={s.recent_results}
-            nameKey="code_display"
-          />
-
-          <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
-            <div className="flex items-center justify-between border-b border-line bg-band/60 px-4 py-3">
-              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                Specialist referrals · {patientReferrals.length}
-              </h2>
-              <Link
-                href="/worklist"
-                className="text-[11px] font-medium text-accent-ink underline-offset-2 hover:underline"
-              >
-                Worklist →
-              </Link>
-            </div>
-            <ul className="divide-y divide-line">
-              {patientReferrals.slice(0, 6).map((ref) => (
-                <li key={ref.id} className="space-y-1.5 px-4 py-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-ink">
-                      {ref.target_specialty}
-                    </span>
-                    <span
-                      className={`rounded-[var(--radius-sm)] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                        ref.priority === "stat"
-                          ? "border-danger/40 bg-danger-surface text-danger"
-                          : ref.priority === "urgent"
-                            ? "border-warn/40 bg-warn-surface text-warn"
-                            : "border-line-strong bg-sunken text-ink-3"
-                      }`}
-                    >
-                      {ref.priority}
-                    </span>
-                    <span className="ml-auto">
-                      <StatusBadge status={ref.status} />
-                    </span>
-                  </div>
-                  <p className="line-clamp-2 text-xs leading-relaxed text-ink-3">
-                    {ref.reason_text}
-                  </p>
-                </li>
-              ))}
-              {patientReferrals.length === 0 && (
-                <li className="px-4 py-3 text-xs text-ink-4">
-                  No specialist referrals recorded.
-                </li>
-              )}
-            </ul>
-          </section>
-
-          <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
-            <div className="border-b border-line bg-band/60 px-4 py-3">
-              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-3">
-                Encounter history · {visits.length}
-              </h2>
-            </div>
-            <ul className="divide-y divide-line">
-              {visits.slice(0, 8).map((v) => (
-                <li key={v.id} className="px-4 py-3 text-sm">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[10px] uppercase tracking-wide text-ink-3">
-                      {v.status}
-                    </span>
-                    <Link
-                      href={`/visits/${v.id}`}
-                      className="font-medium text-accent-ink underline-offset-4 hover:underline"
-                    >
-                      {v.reason ?? "View visit"}
-                    </Link>
-                    <span className="ml-auto font-mono text-[11px] tabular-nums text-ink-4">
-                      {v.period_start?.slice(0, 16).replace("T", " ")}
-                    </span>
-                  </div>
-                  {v.note && (
-                    <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-ink-3">
-                      {v.note}
-                    </p>
-                  )}
-                </li>
-              ))}
-              {visits.length === 0 && (
-                <li className="px-4 py-4 text-xs text-ink-4">
-                  No encounters yet.
-                </li>
-              )}
-            </ul>
-          </section>
-        </aside>
-      </div>
-
-      {/* Prescription Refill Requests */}
-      {activeFacility?.organization_id && (
-        <div className="mt-6">
-          <RefillRequestsPanel
-            facilityId={activeFacility.organization_id}
-            refills={patientRefills}
-            canReview={canReviewRefills}
-            onReviewAction={reviewPrescriptionRefill}
-          />
-        </div>
-      )}
-
-      {/* Chronic Care Plans */}
-      <div className="mt-6">
-        <CarePlansPanel plans={carePlans} updateCarePlanAction={updateCarePlan} />
-      </div>
-
-      {/* Immunizations & Patient Care Messaging */}
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <ImmunizationsPanel immunizations={immunizations} />
-        {activeFacility?.organization_id && (
-          <CareMessagesThread
-            messages={careMessages}
-            viewerKind="staff"
-            facilityName={facilityName}
-            sendMessageAction={sendCareMessage.bind(null, id)}
-            markReadAction={markCareMessagesRead.bind(null, id)}
-          />
-        )}
-      </div>
-
-      {/* Digital Medical Certificates */}
-      <div className="mt-6">
-        <CertificatesPanel
-          certificates={certificates}
-          revokeCertificateAction={revokeMedicalCertificate}
-        />
-      </div>
-
-      {/* Longitudinal Clinical Timeline */}
-      <SectionCard
-        title="Longitudinal clinical timeline"
-        titleId="longitudinal-timeline-heading"
-        description="Reverse-chronological feed of encounters, vitals, lab results, prescriptions, and active consent posture."
-        className="mt-6"
-      >
-        <PatientTimeline events={timelineEvents} />
-      </SectionCard>
+      <ChartSections
+        key={id + ":" + (activeFacility?.organization_id ?? "")}
+        sections={[
+          { id: "visit", label: "This visit", content: visitPanel },
+          { id: "history", label: "History", content: historyPanel },
+          { id: "care", label: "Ongoing care", content: carePanel },
+          { id: "documents", label: "Documents", content: documentsPanel },
+          { id: "messages", label: "Messages", content: messagesPanel },
+        ]}
+      />
     </div>
+  );
+}
+
+function VisitTask({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group/visit-task min-w-0 rounded-[var(--radius-md)] border border-line bg-raised open:lg:col-span-2">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-[var(--radius-md)] px-5 py-3 font-semibold text-ink hover:bg-hover [&::-webkit-details-marker]:hidden">
+        {title}
+        <ChevronDown
+          className="h-4 w-4 text-ink-3 group-open/visit-task:rotate-180"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="border-t border-line">{children}</div>
+    </details>
   );
 }
 
@@ -1650,6 +1964,7 @@ function Panel({
 
   return (
     <section
+      aria-label={title}
       className={`overflow-hidden rounded-[var(--radius-md)] border bg-raised shadow-[var(--lift-sm)] ${
         isDangerAlert ? "border-danger/35" : "border-line"
       }`}
@@ -1666,11 +1981,12 @@ function Panel({
             isDangerAlert ? "text-danger" : "text-ink-3"
           }`}
         >
-          {title} · {visible.length}
+          {title}
+          {Array.isArray(rows) ? ` · ${visible.length}` : ""}
         </h2>
       </div>
       <ul className="divide-y divide-line/60 px-4 py-1 text-sm text-ink-2">
-        {visible.slice(0, 8).map((r, i) => {
+        {visible.map((r, i) => {
           const isProvisional =
             r.is_provisional === true ||
             r.is_provisional === "true" ||
@@ -1695,15 +2011,7 @@ function Panel({
                 </span>
               )}
               {Boolean(r.interpretation) && (
-                <span
-                  className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                    ["L", "H", "LL", "HH", "A"].includes(String(r.interpretation))
-                      ? "bg-danger-surface text-danger"
-                      : "text-ink-4"
-                  }`}
-                >
-                  {String(r.interpretation)}
-                </span>
+                <ResultFlag flag={String(r.interpretation)} />
               )}
               {isProvisional && (
                 <span className="rounded border border-warn/40 bg-warn-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide text-warn">
@@ -1713,14 +2021,10 @@ function Panel({
             </li>
           );
         })}
-        {/* Never truncate silently: a list that hides four medications reads as a complete list. */}
-        {visible.length > 8 && (
-          <li className="py-2 text-xs text-ink-4">
-            and {visible.length - 8} more
-          </li>
-        )}
         {visible.length === 0 && (
-          <li className="py-3 text-xs text-ink-4">None.</li>
+          <li className="py-3 text-xs text-ink-4">
+            {Array.isArray(rows) ? "None recorded." : "Unavailable."}
+          </li>
         )}
       </ul>
     </section>

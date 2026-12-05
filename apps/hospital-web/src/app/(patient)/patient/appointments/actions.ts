@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { refusal } from "@/lib/errors";
+import { refusal, publicErrorCode } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export type AvailableSlot = {
@@ -77,13 +77,13 @@ export async function bookMyAppointment(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/appointments?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/appointments?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   const res = (data ?? null) as { booked?: boolean; reason?: string } | null;
   if (res && res.booked === false) {
     redirect(
-      `/patient/appointments?err=${encodeURIComponent(res.reason ?? "slot_taken")}`,
+      `/patient/appointments?err=${encodeURIComponent(publicErrorCode(res.reason ?? "slot_taken"))}`,
     );
   }
 
@@ -114,7 +114,7 @@ export async function cancelMyAppointment(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/appointments?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/appointments?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");

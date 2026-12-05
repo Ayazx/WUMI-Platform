@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { requireFacilityOrRedirect } from "@/lib/action-helpers";
@@ -17,7 +19,7 @@ export async function cancelOrder(formData: FormData) {
     p_service_request_id: serviceRequestId,
   });
   if (error) {
-    redirect(`/worklist?err=${encodeURIComponent(error.message)}`);
+    redirect(`/worklist?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/worklist");
@@ -52,7 +54,7 @@ export async function updateReferralStatus(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/worklist?err=${encodeURIComponent(error.message)}`);
+    redirect(`/worklist?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/worklist");

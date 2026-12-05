@@ -14,8 +14,8 @@ test("reception offers only the configured provider and records a pending verifi
   page,
 }) => {
   await page.goto("/reception");
-  await page.getByLabel("CNIC or card").fill(CNIC);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByLabel("National ID (CNIC) or Wumi App ID").fill(CNIC);
+  await page.getByRole("button", { name: "Find patient" }).click();
 
   const row = page.getByRole("row", { name: /Dev Patient/ });
   await expect(row).toBeVisible();
@@ -32,10 +32,10 @@ test("reception offers only the configured provider and records a pending verifi
   await verify.click();
 
   // Honest outcome: sent, not answered.
-  await expect(page.getByRole("status").first()).toContainText(/has not answered yet/i);
+  await expect(page.getByRole("status").filter({ hasText: /has not answered yet/i })).toBeVisible({ timeout: 30_000 });
   // BUG-18: CNIC is not persisted in the URL across redirects; re-run lookup to verify persisted pending badge.
-  await page.getByLabel("CNIC or card").fill(CNIC);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByLabel("National ID (CNIC) or Wumi App ID").fill(CNIC);
+  await page.getByRole("button", { name: "Find patient" }).click();
   await expect(
     page.getByRole("row", { name: /Dev Patient/ }).getByText(/pending/i),
   ).toBeVisible();
@@ -47,10 +47,11 @@ test("reception offers only the configured provider and records a pending verifi
  */
 test("a crafted ok=verified link cannot claim an event that does not exist", async ({ page }) => {
   await page.goto("/reception?ok=verified");
-  await page.getByLabel("CNIC or card").fill(CNIC);
-  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByLabel("National ID (CNIC) or Wumi App ID").fill(CNIC);
+  await page.getByRole("button", { name: "Find patient" }).click();
   await expect(page.getByText(/Identity verified and recorded/i)).toHaveCount(0);
   await expect(page.getByText(/The provider answered/i)).toHaveCount(0);
   const row = page.getByRole("row", { name: /Dev Patient/ });
+  await expect(row).toBeVisible();
   await expect(row.getByText(/verified by/i)).toHaveCount(0);
 });

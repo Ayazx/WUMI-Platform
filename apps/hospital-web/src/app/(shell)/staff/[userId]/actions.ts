@@ -1,5 +1,6 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -43,7 +44,7 @@ export async function approveStaffDetail(formData: FormData) {
     p_role: role,
   });
 
-  if (error) backToUser(targetUserId, { err: error.message });
+  if (error) backToUser(targetUserId, { err: publicErrorCode(error.message) });
 
   revalidatePath("/staff");
   revalidatePath(`/staff/${targetUserId}`);
@@ -76,7 +77,7 @@ export async function setStaffOverride(formData: FormData) {
   });
 
   if (verifyError) {
-    backToUser(targetUserId, { err: verifyError.message });
+    backToUser(targetUserId, { err: publicErrorCode(verifyError.message) });
   }
   if (verified !== true) {
     backToUser(targetUserId, { err: "reauth_failed" });
@@ -90,7 +91,7 @@ export async function setStaffOverride(formData: FormData) {
     p_reason: reason || null,
   });
 
-  if (error) backToUser(targetUserId, { err: error.message });
+  if (error) backToUser(targetUserId, { err: publicErrorCode(error.message) });
 
   revalidatePath("/staff");
   revalidatePath(`/staff/${targetUserId}`);
@@ -121,7 +122,7 @@ export async function clearStaffOverride(formData: FormData) {
   });
 
   if (verifyError) {
-    backToUser(targetUserId, { err: verifyError.message });
+    backToUser(targetUserId, { err: publicErrorCode(verifyError.message) });
   }
   if (verified !== true) {
     backToUser(targetUserId, { err: "reauth_failed" });
@@ -133,7 +134,7 @@ export async function clearStaffOverride(formData: FormData) {
     p_facility_id: facilityId || null,
   });
 
-  if (error) backToUser(targetUserId, { err: error.message });
+  if (error) backToUser(targetUserId, { err: publicErrorCode(error.message) });
 
   revalidatePath("/staff");
   revalidatePath(`/staff/${targetUserId}`);

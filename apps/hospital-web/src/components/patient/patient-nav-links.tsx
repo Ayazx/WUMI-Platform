@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -47,35 +47,35 @@ export type PatientNavGroup = {
 
 export const PATIENT_NAV_GROUPS: readonly PatientNavGroup[] = [
   {
-    heading: "Health",
+    heading: "My health",
     items: [
-      { key: "insights", href: "/patient", label: "Health Insights" },
-      { key: "card", href: "/patient/card", label: "Health Card & QR" },
-      { key: "records", href: "/patient/records", label: "Medical Timeline" },
-      { key: "reports", href: "/patient/reports", label: "Lab Reports" },
-      { key: "medications", href: "/patient/medications", label: "Medications & Info" },
+      { key: "insights", href: "/patient", label: "Health overview" },
+      { key: "card", href: "/patient/card", label: "Health card" },
+      { key: "records", href: "/patient/records", label: "My records" },
+      { key: "reports", href: "/patient/reports", label: "Lab reports" },
+      { key: "medications", href: "/patient/medications", label: "Medicines" },
     ],
   },
   {
-    heading: "Care & Billing",
+    heading: "Care and bills",
     items: [
       { key: "appointments", href: "/patient/appointments", label: "Appointments" },
-      { key: "messages", href: "/patient/messages", label: "Messages" },
-      { key: "family", href: "/patient/family", label: "Family & Dependents" },
-      { key: "billing", href: "/patient/billing", label: "Invoices & Receipts" },
+      { key: "messages", href: "/patient/messages", label: "Care team messages" },
+      { key: "family", href: "/patient/family", label: "Family and caregivers" },
+      { key: "billing", href: "/patient/billing", label: "Bills and receipts" },
     ],
   },
   {
-    heading: "Privacy & Account",
+    heading: "Privacy and account",
     items: [
-      { key: "consents", href: "/patient/consents", label: "Consents & Vault" },
+      { key: "consents", href: "/patient/consents", label: "Record sharing" },
       {
         key: "access-history",
         href: "/patient/access-history",
-        label: "Who Viewed My Record",
+        label: "Who viewed my record",
       },
-      { key: "profile", href: "/patient/profile", label: "Profile & Claim" },
-      { key: "security", href: "/patient/security", label: "Security & Sessions" },
+      { key: "profile", href: "/patient/profile", label: "My profile" },
+      { key: "security", href: "/patient/security", label: "Security and devices" },
     ],
   },
 ];
@@ -103,6 +103,7 @@ export function PatientNavLinks({
 }) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
 
   const isActive = (href: string) =>
     href === "/patient"
@@ -117,7 +118,7 @@ export function PatientNavLinks({
     <div className="space-y-4">
       {PATIENT_NAV_GROUPS.map((group) => (
         <div key={group.heading}>
-          <p className="mb-1.5 px-2.5 font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-4">
+          <p className="mb-1.5 px-2.5 text-xs font-medium text-ink-3">
             {group.heading}
           </p>
           <div className="flex flex-col gap-0.5">
@@ -166,23 +167,29 @@ export function PatientNavLinks({
   return (
     <>
       {/* Mobile compact toggle */}
-      <div className="lg:hidden">
+      <div className="lg:hidden" onKeyDown={(event) => {
+        if (event.key === "Escape" && mobileOpen) {
+          setMobileOpen(false);
+          menuTrigger.current?.focus();
+        }
+      }}>
         <button
+          ref={menuTrigger}
           type="button"
           onClick={() => setMobileOpen((prev) => !prev)}
           aria-expanded={mobileOpen}
-          aria-controls="patient-mobile-nav"
+          aria-controls={mobileOpen ? "patient-mobile-nav" : undefined}
           className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-sm font-medium text-ink shadow-[var(--lift-sm)] hover:bg-hover"
         >
-          <span className="flex items-center gap-2 truncate">
+          <span className="flex min-w-0 flex-wrap items-center gap-2">
             {(() => {
               const ActiveIcon = ICONS[activeItem.key];
               return <ActiveIcon className="h-4 w-4 text-accent-ink" aria-hidden="true" />;
             })()}
-            <span className="truncate">{activeItem.label}</span>
+            <span>Menu</span><span className="truncate text-ink-2">· {activeItem.label}</span>
             {pendingConsentCount > 0 && (
               <span className="rounded-full border border-warn/40 bg-warn-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-warn">
-                {pendingConsentCount} pending
+                {pendingConsentCount} access {pendingConsentCount === 1 ? "request" : "requests"}
               </span>
             )}
           </span>

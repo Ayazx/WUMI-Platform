@@ -1,3 +1,4 @@
+import styles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -125,7 +126,7 @@ export default async function InvoicePage({
           className="mb-3 inline-flex items-center gap-1.5 text-xs font-medium text-ink-3 transition-colors hover:text-ink"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Back to billing</span>
+          <span>Back to invoices</span>
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
@@ -147,19 +148,24 @@ export default async function InvoicePage({
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            {(isDraft || payable) && (
+              <a href={isDraft ? (invoice.lines.length ? "#issue-heading" : "#new-line-heading") : "#payment-entry"} className="rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg">
+                {isDraft ? (invoice.lines.length ? "Review and issue" : "Add a charge") : "Record payment"}
+              </a>
+            )}
             <Link
               href={`/billing/${invoice.id}/receipt`}
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
               <Printer className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Receipt →</span>
+              <span>{invoice.amount_paid > 0 ? "View receipt" : "View statement"}</span>
             </Link>
             <Link
               href={`/patients/${invoice.patient_id}`}
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
               <User className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Patient record →</span>
+              <span>Patient record</span>
             </Link>
           </div>
         </div>
@@ -178,17 +184,17 @@ export default async function InvoicePage({
         description={
           isDraft
             ? "Draft lines can still be added before issuing this invoice."
-            : "Issued line items are immutable."
+            : "Issued charges are final. Corrections require voiding the invoice and issuing a new one."
         }
         noPadding
         className="mb-8"
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div role="region" aria-label="Invoice charges" tabIndex={0} className="overflow-x-auto">
+          <table aria-label="Invoice charges" className={`${styles.table} w-full text-left text-sm`}>
             <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
               <tr>
                 {["Description", "Qty", "Unit", "Amount"].map((h) => (
-                  <th key={h} className="px-4 py-3 font-medium">
+                  <th scope="col" key={h} className="px-4 py-3 font-medium">
                     {h}
                   </th>
                 ))}
@@ -197,14 +203,14 @@ export default async function InvoicePage({
             <tbody className="divide-y divide-line">
               {invoice.lines.map((l) => (
                 <tr key={l.id} className="transition-colors hover:bg-hover/60">
-                  <td className="px-4 py-3 font-medium text-ink-2">{l.description}</td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-ink-3">
+                  <td data-wide="true" data-label="Description" className="px-4 py-3 font-medium text-ink-2">{l.description}</td>
+                  <td data-label="Quantity" className="px-4 py-3 font-mono tabular-nums text-ink-3">
                     {Number(l.quantity)}
                   </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-ink-3">
+                  <td data-label="Unit price" className="px-4 py-3 font-mono tabular-nums text-ink-3">
                     {formatMoney(l.unit_price, invoice.currency)}
                   </td>
-                  <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
+                  <td data-label="Amount" className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
                     {formatMoney(l.amount, invoice.currency)}
                   </td>
                 </tr>
@@ -214,8 +220,8 @@ export default async function InvoicePage({
                   <td colSpan={4}>
                     <EmptyState
                       icon={<FileText className="h-5 w-5" aria-hidden="true" />}
-                      title="No lines yet — add one below."
-                      description="Choose a service from the facility catalog to add the first charge."
+                      title="No charges recorded"
+                      description={isDraft ? "Choose a service below to add the first charge." : "This invoice has no recorded charges."}
                     />
                   </td>
                 </tr>
@@ -228,8 +234,8 @@ export default async function InvoicePage({
       {isDraft && (
         <div className="mb-8 grid gap-6 lg:grid-cols-2">
           <SectionCard
-            title="Add a line"
-            titleId="add-line-heading"
+            title="Add a charge"
+            titleId="new-line-heading" className="scroll-mt-24"
             description="Add a catalog service and quantity to this draft invoice."
           >
             <form action={addInvoiceLine} className="grid gap-4">
@@ -266,8 +272,8 @@ export default async function InvoicePage({
           </SectionCard>
 
           <SectionCard
-            title="Issue"
-            titleId="issue-heading"
+            title="Issue this invoice"
+            titleId="issue-heading" className="scroll-mt-24"
             description="Freeze line items and open this invoice for payment."
           >
             <form action={issueInvoice} className="flex h-full flex-col justify-between gap-4">
@@ -276,7 +282,7 @@ export default async function InvoicePage({
                 Issuing freezes the lines. Nothing can be added or edited afterwards — a mistake is
                 fixed with a void and a fresh invoice.
               </p>
-              <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+              <SubmitButton disabled={!invoice.lines.length} className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>Issue invoice</span>
               </SubmitButton>
@@ -287,16 +293,17 @@ export default async function InvoicePage({
 
       {payable && (
         <div className="mb-8 grid gap-6 lg:grid-cols-2">
-          <PaymentSubmitForm
+          <div id="payment-entry" className="scroll-mt-24"><PaymentSubmitForm
             invoiceId={invoice.id}
             outstanding={Number(invoice.outstanding)}
-          />
+          /></div>
 
-          <SectionCard
-            title="Void"
+          {Number(invoice.amount_paid) === 0 && <SectionCard
+            title="Correct an issued invoice"
             titleId="void-heading"
             description="Cancel this invoice if it was issued in error."
           >
+            <details><summary className="mb-3 cursor-pointer rounded-[var(--radius-sm)] px-2 py-2 text-sm text-danger">Void this invoice</summary>
             <form action={voidInvoice} className="grid gap-4">
               <input type="hidden" name="invoiceId" value={invoice.id} />
               <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
@@ -311,10 +318,11 @@ export default async function InvoicePage({
               <p className="text-xs text-ink-4">Only possible while no payment is recorded.</p>
               <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-4 py-2 text-sm font-semibold text-danger hover:bg-danger/20">
                 <Ban className="h-4 w-4" aria-hidden="true" />
-                <span>Void invoice</span>
+                <span>Confirm void invoice</span>
               </SubmitButton>
             </form>
-          </SectionCard>
+            </details>
+          </SectionCard>}
         </div>
       )}
 

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
+import { normalizeCardInput } from "@/lib/card-input";
+import { ModalSurface } from "@/components/ui/modal-surface";
 import {
   Camera,
   CameraOff,
@@ -10,7 +11,6 @@ import {
   QrCode,
   ScanLine,
   Search,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import {
@@ -45,17 +45,6 @@ const EMPTY_LOOKUP: ReceptionLookupState = {
   verifications: {},
 };
 
-function normalizeScannedValue(raw: string): string {
-  const trimmed = raw.trim();
-  if (!trimmed) return "";
-
-  // Support raw card_token, WMH- App ID, CNIC, or wumi://card/<token> / https://app.wumihealth.com/card/<token>
-  const uriMatch = trimmed.match(/(?:wumi:\/\/card\/|\/card\/)([A-Za-z0-9+/=_-]{6,})/i);
-  if (uriMatch?.[1]) return uriMatch[1];
-
-  return trimmed;
-}
-
 export function QrCardScanner({
   onTokenDetected,
   buttonLabel = "Scan QR Health Card",
@@ -71,12 +60,15 @@ export function QrCardScanner({
 
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const tokenInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraAttempt = useRef(0);
+  const lookupAttempt = useRef(0);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const lastDetectAtRef = useRef<number>(0);
 
   const stopCamera = useCallback(() => {
+    cameraAttempt.current += 1;
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -95,7 +87,9 @@ export function QrCardScanner({
 
   const closeModal = useCallback(() => {
     stopCamera();
+    lookupAttempt.current += 1;
     setOpen(false);
+    setManualValue("");
     setCameraError(null);
     setCameraStatus(null);
     setLookupState(EMPTY_LOOKUP);
@@ -106,11 +100,12 @@ export function QrCardScanner({
 
   const submitToken = useCallback(
     (rawValue: string) => {
-      const normalized = normalizeScannedValue(rawValue);
+      const normalized = normalizeCardInput(rawValue);
       if (!normalized) return;
 
+      stopCamera();
+      setCameraStatus(null);
       if (onTokenDetected) {
-        stopCamera();
         setOpen(false);
         setManualValue("");
         onTokenDetected(normalized);
@@ -123,16 +118,25 @@ export function QrCardScanner({
       // Standalone mode (e.g. from /worklist header): run zero-URL POST lookup inline
       const fd = new FormData();
       fd.set("q", normalized);
+      const attempt = ++lookupAttempt.current;
       startLookupTransition(async () => {
         const res = await lookupReceptionPatient(EMPTY_LOOKUP, fd);
-        setLookupState(res);
+        if (attempt === lookupAttempt.current) setLookupState(res);
       });
     },
     [onTokenDetected, stopCamera],
   );
 
   const startCamera = useCallback(async () => {
+    stopCamera();
+    const attempt = cameraAttempt.current;
     setCameraError(null);
+    const DetectorCtor = (window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }).BarcodeDetector;
+    if (!DetectorCtor) {
+      setCameraStatus("This browser cannot read QR codes with a camera. Use a USB scanner or enter the card details below.");
+      tokenInputRef.current?.focus();
+      return;
+    }
     setCameraStatus("Requesting camera access…");
 
     if (
@@ -152,6 +156,10 @@ export function QrCardScanner({
         video: { facingMode: { ideal: "environment" } },
         audio: false,
       });
+      if (attempt !== cameraAttempt.current) {
+        for (const track of stream.getTracks()) track.stop();
+        return;
+      }
       streamRef.current = stream;
       setCameraActive(true);
 
@@ -161,22 +169,12 @@ export function QrCardScanner({
         await video.play().catch(() => undefined);
       }
 
-      const DetectorCtor = (
-        window as unknown as { BarcodeDetector?: BarcodeDetectorCtor }
-      ).BarcodeDetector;
-
-      if (!DetectorCtor) {
-        setCameraStatus(
-          "Camera preview active. Browser QR decoding is unavailable here — use a USB scanner or paste the card token below.",
-        );
-        return;
-      }
-
-      setCameraStatus("Point camera at a patient Wumi QR Health Card…");
+      if (streamRef.current !== stream) return;
+      setCameraStatus("Point the camera at the QR code on the patient’s card.");
       const detector = new DetectorCtor({ formats: ["qr_code"] });
 
       const scanFrame = (ts: number) => {
-        if (!streamRef.current) return;
+        if (streamRef.current !== stream) return;
         const currentVideo = videoRef.current;
         if (
           currentVideo &&
@@ -190,7 +188,7 @@ export function QrCardScanner({
               const first = barcodes.find(
                 (b) => typeof b.rawValue === "string" && b.rawValue.trim().length > 0,
               );
-              if (first?.rawValue && streamRef.current) {
+              if (first?.rawValue && streamRef.current === stream) {
                 setManualValue(first.rawValue.trim());
                 submitToken(first.rawValue);
               }
@@ -202,6 +200,7 @@ export function QrCardScanner({
 
       rafRef.current = requestAnimationFrame(scanFrame);
     } catch {
+      if (attempt !== cameraAttempt.current) return;
       stopCamera();
       setCameraStatus(null);
       setCameraError(
@@ -212,22 +211,8 @@ export function QrCardScanner({
 
   useEffect(() => {
     if (!open) return;
-    const focusTimer = requestAnimationFrame(() => {
-      tokenInputRef.current?.focus();
-    });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeModal();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      cancelAnimationFrame(focusTimer);
-      window.removeEventListener("keydown", onKeyDown);
-      stopCamera();
-    };
-  }, [open, closeModal, stopCamera]);
+    return stopCamera;
+  }, [open, stopCamera]);
 
   const triggerClass =
     buttonVariant === "primary"
@@ -254,23 +239,14 @@ export function QrCardScanner({
         <span>{buttonLabel}</span>
       </button>
 
-      {open &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-sunken/80 p-4 backdrop-blur-sm"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                closeModal();
-              }
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="qr-scanner-modal-title"
-              className="wumi-popover-in w-full max-w-lg overflow-hidden rounded-[var(--radius-lg)] border border-line-strong bg-raised shadow-[var(--lift-md)]"
-            >
+      {open && (
+        <ModalSurface
+          label="Scan QR Health Card"
+          onClose={closeModal}
+          triggerRef={triggerRef}
+          initialFocusRef={tokenInputRef}
+          className="wumi-popover-in max-w-lg"
+        >
               {/* Header */}
               <div className="flex items-center justify-between gap-3 border-b border-line bg-band/70 px-5 py-4">
                 <div className="flex items-center gap-2.5">
@@ -285,7 +261,7 @@ export function QrCardScanner({
                       Scan QR Health Card
                     </h2>
                     <p className="font-mono text-[11px] text-ink-3">
-                      Zero-PHI opaque token · Camera or USB scanner
+                      Use the camera, a USB scanner, or enter the card details.
                     </p>
                   </div>
                 </div>
@@ -320,16 +296,11 @@ export function QrCardScanner({
                           aria-hidden="true"
                         />
                         <p className="text-xs font-medium text-ink-2">
-                          {typeof window !== "undefined" &&
-                          Boolean(
-                            (window as unknown as { BarcodeDetector?: unknown })
-                              .BarcodeDetector,
-                          )
-                            ? "Live browser QR camera ready"
-                            : "Live webcam preview ready (USB/manual input always active)"}
+                          Scan the QR code on the patient’s card.
                         </p>
                         <button
                           type="button"
+                          disabled={cameraStatus === "Requesting camera access…"}
                           onClick={startCamera}
                           className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:bg-hover"
                         >
@@ -346,7 +317,7 @@ export function QrCardScanner({
                         />
                         <button
                           type="button"
-                          onClick={stopCamera}
+                          onClick={() => { stopCamera(); setCameraStatus("Camera stopped."); }}
                           className="absolute right-3 top-3 inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised/90 px-2.5 py-1 text-xs font-medium text-ink shadow-[var(--lift-sm)] hover:bg-hover"
                         >
                           <CameraOff className="h-3.5 w-3.5" aria-hidden="true" />
@@ -383,7 +354,7 @@ export function QrCardScanner({
                       className="mb-1.5 flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3"
                     >
                       <Keyboard className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-                      <span>USB Barcode Scanner or Paste QR Token / App ID</span>
+                      <span>Card token, App ID or national ID (CNIC)</span>
                     </label>
                     <input
                       ref={tokenInputRef}
@@ -392,17 +363,15 @@ export function QrCardScanner({
                       type="text"
                       value={manualValue}
                       onChange={(e) => setManualValue(e.target.value)}
-                      placeholder="Scan QR card token, WMH- App ID, or 13-digit CNIC…"
+                      placeholder="Scan or enter the identifier"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       autoComplete="off"
                       className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3.5 py-2 font-mono text-sm text-ink placeholder:text-ink-4 outline-none transition-colors focus:border-accent-ink"
                     />
                   </div>
 
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-3">
-                      <ShieldCheck className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
-                      <span>Zero-PHI lookup · never placed in URLs</span>
-                    </span>
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -478,10 +447,8 @@ export function QrCardScanner({
                     </ul>
                   )}
               </div>
-            </div>
-          </div>,
-          document.body,
-        )}
+        </ModalSurface>
+      )}
     </>
   );
 }

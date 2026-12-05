@@ -6,7 +6,6 @@ import {
   type BookingSubject,
 } from "@/components/patient/appointment-booking-form";
 import {
-  formatTimestamp,
   readCachedPatientContext,
 } from "@/components/patient/patient-data";
 import {
@@ -14,6 +13,7 @@ import {
   parsePatientReferrals,
   type PatientReferralRow,
 } from "@/components/patient/patient-referrals-card";
+import { appointmentTime } from "@/components/patient/appointment-time";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -33,6 +33,7 @@ type AppointmentRow = {
   end_time: string | null;
   description: string | null;
   created_at: string;
+  timezone: string | null;
 };
 
 type AppointmentLabel = {
@@ -43,6 +44,24 @@ type AppointmentLabel = {
 };
 
 const CANCELLABLE = new Set(["booked", "pending", "arrived"]);
+
+function partitionAppointments(appointments: AppointmentRow[]) {
+  const now = Date.now();
+  const upcoming = appointments
+    .filter(
+      (a) =>
+        CANCELLABLE.has(a.status) &&
+        (!a.start_time || Date.parse(a.start_time) >= now),
+    )
+    .sort(
+      (a, b) =>
+        (a.start_time ? Date.parse(a.start_time) : Infinity) -
+        (b.start_time ? Date.parse(b.start_time) : Infinity),
+    );
+  const past = appointments.filter((a) => !upcoming.some((u) => u.id === a.id));
+
+  return { upcoming, past };
+}
 
 export default async function PatientAppointmentsPage({
   searchParams,
@@ -59,34 +78,51 @@ export default async function PatientAppointmentsPage({
   let subjects: BookingSubject[] = [];
   let providers: BookableProvider[] = [];
   let referrals: PatientReferralRow[] = [];
+  let bookingUnavailable = false;
+  let referralsUnavailable = false;
   let loadError: string | null = null;
 
+  let historyError = false;
   if (patient) {
-    const [apptsRes, subjectsRes, providersRes, referralsRes] = await Promise.all([
-      supabase
-        .from("appointments")
-        .select("id, status, start_time, end_time, description, created_at")
-        .eq("patient_id", patient.id)
-        .neq("status", "entered-in-error")
-        .order("start_time", { ascending: false, nullsFirst: false })
-        .limit(60),
-      supabase.rpc("api_list_booking_subjects"),
-      supabase.rpc("api_search_providers", {
-        p_query: "",
-        p_mode: "provider",
-        p_organization_id: null,
-        p_specialty_code: null,
-      }),
-      supabase.rpc("api_list_my_referrals").then(
-        (res) => (res.error ? { data: null } : res),
-        () => ({ data: null }),
-      ),
-    ]);
+    const now = new Date().toISOString();
+    const columns = "id, status, start_time, end_time, description, created_at, timezone";
+    const [apptsRes, historyRes, subjectsRes, providersRes, referralsRes] =
+      await Promise.all([
+        supabase
+          .from("appointments")
+          .select(columns)
+          .eq("patient_id", patient.id)
+          .in("status", ["booked", "pending", "arrived"])
+          .or(`start_time.gte.${now},start_time.is.null`)
+          .order("start_time", { ascending: true, nullsFirst: false }).limit(60),
+        supabase.from("appointments").select(columns)
+          .eq("patient_id", patient.id)
+          .or(`start_time.lt.${now},status.not.in.(booked,pending,arrived)`)
+          .neq("status", "entered-in-error")
+          .order("start_time", { ascending: false, nullsFirst: false })
+          .limit(60),
+        supabase.rpc("api_list_booking_subjects"),
+        supabase.rpc("api_search_providers", {
+          p_query: "",
+          p_mode: "provider",
+          p_organization_id: null,
+          p_specialty_code: null,
+        }),
+        supabase.rpc("api_list_my_referrals").then(
+          (res) => (res.error ? { data: null } : res),
+          () => ({ data: null }),
+        ),
+      ]);
 
+    bookingUnavailable = Boolean(subjectsRes.error || providersRes.error);
+    referralsUnavailable = referralsRes.data == null;
     referrals = parsePatientReferrals(referralsRes.data);
 
     if (apptsRes.error) loadError = apptsRes.error.message;
-    appointments = (apptsRes.data ?? []) as AppointmentRow[];
+    historyError = Boolean(historyRes.error);
+    appointments = [...new Map(
+      [...(apptsRes.data ?? []), ...(historyRes.data ?? [])].map((row) => [row.id, row as AppointmentRow])
+    ).values()];
     subjects = Array.isArray(subjectsRes.data)
       ? (subjectsRes.data as BookingSubject[])
       : [
@@ -113,34 +149,29 @@ export default async function PatientAppointmentsPage({
       const labelRes = await supabase.rpc("api_get_appointment_labels", {
         p_appointment_ids: appointments.map((a) => a.id),
       });
-      if (!labelRes.error && labelRes.data && typeof labelRes.data === "object") {
+      if (
+        !labelRes.error &&
+        labelRes.data &&
+        typeof labelRes.data === "object"
+      ) {
         labels = labelRes.data as Record<string, AppointmentLabel>;
       }
     }
   }
 
-  const nowIso = new Date().toISOString();
-  const upcoming = appointments.filter(
-    (a) =>
-      CANCELLABLE.has(a.status) &&
-      (!a.start_time || a.start_time >= nowIso),
-  );
-  const past = appointments.filter((a) => !upcoming.some((u) => u.id === a.id));
+  const { upcoming, past } = partitionAppointments(appointments);
 
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Scheduling"
         title="Appointments"
-        subtitle="Manage upcoming clinic visits, cancel appointments with one click, or book an open slot with participating clinicians."
+        subtitle="Choose a time with your clinic or review a visit you have already booked."
       />
 
       <div>
         {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
         {loadError && <Banner tone="warn">{refusal(loadError)}</Banner>}
-        {sp.ok === "booked" && (
-          <Banner>Your appointment has been booked and confirmed.</Banner>
-        )}
+        {sp.ok === "booked" && <Banner>Your appointment was booked.</Banner>}
         {sp.ok === "cancelled" && (
           <Banner>Your appointment has been cancelled.</Banner>
         )}
@@ -153,7 +184,7 @@ export default async function PatientAppointmentsPage({
             title="No patient record linked yet"
             description="Complete your profile or claim a walk-in clinic record to book and manage appointments."
             actionHref="/patient/profile"
-            actionLabel="Go to Profile & Claim"
+            actionLabel="Link my clinic record"
           />
         </SectionCard>
       ) : (
@@ -164,12 +195,14 @@ export default async function PatientAppointmentsPage({
               <SectionCard
                 title="Upcoming visits"
                 titleId="upcoming-visits-heading"
-                description={`${upcoming.length} confirmed ${
-                  upcoming.length === 1 ? "visit" : "visits"
-                } ahead.`}
+                description="Scheduled visits, with the closest date first. Times use the appointment’s time zone."
                 noPadding={upcoming.length === 0}
               >
-                {upcoming.length === 0 ? (
+                {loadError ? (
+                  <p className="text-sm text-ink-2">
+                    Upcoming visits could not be loaded.
+                  </p>
+                ) : upcoming.length === 0 ? (
                   <EmptyState
                     icon={<Calendar className="h-5 w-5" aria-hidden="true" />}
                     title="No upcoming appointments"
@@ -179,6 +212,8 @@ export default async function PatientAppointmentsPage({
                   <ul className="divide-y divide-line">
                     {upcoming.map((appt) => {
                       const lbl = labels[appt.id];
+                      const when = appointmentTime(appt.start_time, appt.timezone);
+                      const displayTime = when ? `${when.date} · ${when.time}` : "Time to be confirmed";
                       return (
                         <li
                           key={appt.id}
@@ -191,7 +226,8 @@ export default async function PatientAppointmentsPage({
                                 aria-hidden="true"
                               />
                               <p className="text-sm font-semibold text-ink">
-                                {lbl?.practitioner_label ?? "Assigned Clinician"}
+                                {lbl?.practitioner_label ??
+                                  "Assigned Clinician"}
                               </p>
                               <StatusBadge status={appt.status} />
                             </div>
@@ -201,94 +237,63 @@ export default async function PatientAppointmentsPage({
                               )}
                               {lbl?.facility_label && (
                                 <span className="inline-flex items-center gap-1">
-                                  <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <Building2
+                                    className="h-3.5 w-3.5"
+                                    aria-hidden="true"
+                                  />
                                   <span>{lbl.facility_label}</span>
                                 </span>
                               )}
                             </div>
                             <p className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-ink-2">
-                              <Clock className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
-                              <span>{formatTimestamp(appt.start_time)}</span>
+                              <Clock
+                                className="h-3.5 w-3.5 text-tide"
+                                aria-hidden="true"
+                              />
+                              <span>{displayTime}</span>
                             </p>
                             {appt.description && (
-                              <p className="text-xs text-ink-2">{appt.description}</p>
+                              <p className="text-xs text-ink-2">
+                                {appt.description}
+                              </p>
                             )}
                           </div>
 
-                          <form action={cancelMyAppointment}>
-                            <input
-                              type="hidden"
-                              name="appointmentId"
-                              value={appt.id}
-                            />
-                            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/20">
-                              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                              <span>Cancel</span>
-                            </SubmitButton>
-                          </form>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </SectionCard>
-            </MotionEnter>
-
-            {/* Past Appointments */}
-            <MotionEnter delayMs={80}>
-              <SectionCard
-                title="Past & cancelled visits"
-                titleId="past-visits-heading"
-                description="Historical appointments across your Wumi clinics."
-                noPadding={past.length === 0}
-              >
-                {past.length === 0 ? (
-                  <EmptyState
-                    icon={<Clock className="h-5 w-5" aria-hidden="true" />}
-                    title="No past appointments"
-                    description="Completed and cancelled appointments will remain listed here for reference."
-                  />
-                ) : (
-                  <ul className="divide-y divide-line">
-                    {past.map((appt) => {
-                      const lbl = labels[appt.id];
-                      return (
-                        <li
-                          key={appt.id}
-                          className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                        >
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-medium text-ink">
-                                {lbl?.practitioner_label ?? "Clinician visit"}
-                              </p>
-                              <StatusBadge status={appt.status} />
-                            </div>
-                            <p className="mt-0.5 text-xs text-ink-3">
-                              {[lbl?.practitioner_specialty, lbl?.facility_label]
-                                .filter(Boolean)
-                                .join(" · ") || appt.description || "Clinic appointment"}
+                          <details className="max-w-sm print:hidden">
+                            <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs text-ink-2">
+                              Cancel appointment
+                            </summary>
+                            <p className="my-2 text-sm text-ink">
+                              Cancel the visit with{" "}
+                              {lbl?.practitioner_label || "your clinician"}
+                              {appt.start_time
+                                ? " on " + displayTime
+                                : ""}
+                              ?
                             </p>
-                          </div>
-                          <span className="shrink-0 font-mono text-xs tabular-nums text-ink-3">
-                            {formatTimestamp(appt.start_time ?? appt.created_at)}
-                          </span>
+                            <form action={cancelMyAppointment}>
+                              <input
+                                type="hidden"
+                                name="appointmentId"
+                                value={appt.id}
+                              />
+                              <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/20">
+                                <XCircle
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                <span>Confirm cancellation</span>
+                              </SubmitButton>
+                            </form>
+                          </details>
                         </li>
                       );
                     })}
                   </ul>
                 )}
               </SectionCard>
-            </MotionEnter>
-            {/* Specialist Referrals */}
-            <MotionEnter delayMs={100}>
-              <PatientReferralsCard
-                referrals={referrals}
-                titleId="appointments-referrals-heading"
-              />
             </MotionEnter>
           </div>
-
           {/* Book Appointment Form */}
           <MotionEnter delayMs={120}>
             <SectionCard
@@ -296,9 +301,94 @@ export default async function PatientAppointmentsPage({
               titleId="book-appointment-heading"
               description="Live slot availability straight from each clinician's schedule."
             >
-              <AppointmentBookingForm subjects={subjects} providers={providers} />
+              {bookingUnavailable ? (
+                <Banner tone="warn">
+                  Booking options could not be loaded. Refresh this page to try
+                  again.
+                </Banner>
+              ) : (
+                <AppointmentBookingForm
+                  subjects={subjects}
+                  providers={providers}
+                />
+              )}
             </SectionCard>
           </MotionEnter>
+          <div className="space-y-6 lg:col-span-2">
+            <details className="rounded-[var(--radius-md)] border border-line bg-raised p-4">
+              <summary className="cursor-pointer font-semibold text-ink">
+                Past and cancelled visits
+                {historyError ? "" : " (" + past.length + ")"}
+              </summary>
+              {/* Past Appointments */}
+              <MotionEnter delayMs={80}>
+                <SectionCard
+                  title="Past & cancelled visits"
+                  titleId="past-visits-heading"
+                  description="Historical appointments across your Wumi clinics."
+                  noPadding={!historyError && past.length === 0}
+                >
+                  {historyError ? (
+                    <p className="text-sm text-ink-2">
+                      Previous visits could not be loaded.
+                    </p>
+                  ) : past.length === 0 ? (
+                    <EmptyState
+                      icon={<Clock className="h-5 w-5" aria-hidden="true" />}
+                      title="No past appointments"
+                      description="Completed and cancelled appointments will remain listed here for reference."
+                    />
+                  ) : (
+                    <ul className="divide-y divide-line">
+                      {past.map((appt) => {
+                        const lbl = labels[appt.id];
+                        const when = appointmentTime(appt.start_time || appt.end_time, appt.timezone);
+                        return (
+                          <li
+                            key={appt.id}
+                            className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                          >
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-medium text-ink">
+                                  {lbl?.practitioner_label ?? "Clinician visit"}
+                                </p>
+                                <StatusBadge status={appt.status} />
+                              </div>
+                              <p className="mt-0.5 text-xs text-ink-3">
+                                {[
+                                  lbl?.practitioner_specialty,
+                                  lbl?.facility_label,
+                                ]
+                                  .filter(Boolean)
+                                  .join(" · ") ||
+                                  appt.description ||
+                                  "Clinic appointment"}
+                              </p>
+                            </div>
+                            <span className="shrink-0 font-mono text-xs tabular-nums text-ink-3">
+                              {when ? `${when.date} · ${when.time}` : "Time unavailable"}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </SectionCard>
+              </MotionEnter>
+            </details>
+            {/* Specialist Referrals */}
+            <MotionEnter delayMs={100}>
+              {referralsUnavailable ? (
+                <Banner tone="warn">Referrals could not be loaded.</Banner>
+              ) : (
+                <PatientReferralsCard
+                  referrals={referrals}
+                  titleId="appointments-referrals-heading"
+                />
+              )}
+            </MotionEnter>
+          </div>
         </div>
       )}
     </div>

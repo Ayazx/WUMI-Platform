@@ -7,20 +7,20 @@ import { expect, test } from "@playwright/test";
  */
 test("rails ledger renders a truthful, readable ledger", async ({ page }) => {
   await page.goto("/rails");
-  await expect(page.getByRole("heading", { name: "Rails ledger" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Payments & settlements" })).toBeVisible();
 
   const headers = page.getByRole("columnheader");
   await expect(headers.filter({ hasText: "Accrued" })).toBeVisible();
   await expect(headers.filter({ hasText: "Invoice" })).toBeVisible();
-  await expect(headers.filter({ hasText: "Base" })).toBeVisible();
-  await expect(headers.filter({ hasText: "Take" })).toBeVisible();
+  await expect(headers.filter({ hasText: "Collected" })).toBeVisible();
+  await expect(headers.filter({ hasText: "Platform fee" })).toBeVisible();
   await expect(headers.filter({ hasText: "Status" })).toBeVisible();
 
   const rows = page.locator("tbody tr");
   const firstCells = rows.first().locator("td");
   // The empty state is itself one colSpan cell, not a data row.
   if ((await rows.count()) === 0 || (await firstCells.count()) === 1) {
-    await expect(page.getByText(/No take accrued yet/i)).toBeVisible();
+    await expect(page.getByText(/No platform fees recorded yet/i)).toBeVisible();
   } else {
     const status = await firstCells.last().innerText();
     expect(["accrued", "invoiced", "settled"]).toContain(status.trim().toLowerCase());

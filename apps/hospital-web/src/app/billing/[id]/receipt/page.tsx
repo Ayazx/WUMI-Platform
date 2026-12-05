@@ -3,6 +3,8 @@ import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { Banner } from "@/components/ui/banner";
+import styles from "./receipt.module.css";
+import { WumiLogo } from "@/components/brand/wumi-logo";
 import { PrintButton } from "@/components/print-button";
 import { formatMoney } from "@/lib/money.mjs";
 
@@ -76,17 +78,18 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
   const name = [person.given_name, person.family_name].filter(Boolean).join(" ");
 
   return (
-    <main className="mx-auto max-w-2xl bg-surface p-8 text-ink print:mx-0 print:max-w-none print:bg-surface print:p-0 print:text-ink">
+    <main className={`${styles.receipt} mx-auto max-w-2xl bg-surface p-4 text-ink sm:p-8 print:mx-0 print:max-w-none print:bg-surface print:p-0 print:text-ink`}>
       <div className="mb-6 flex items-center justify-between print:hidden">
         <a href={`/billing/${invoice.id}`} className="text-xs text-accent-ink underline">
-          ← Invoice
+          Back to invoice
         </a>
-        <PrintButton />
+        <PrintButton label={invoice.amount_paid > 0 ? "Print receipt" : "Print statement"} />
       </div>
 
       <header className="mb-6 border-b border-line pb-4 print:mb-4 print:border-ink print:pb-2">
-        <p className="text-xs uppercase tracking-[0.2em] text-accent-ink print:text-ink">
-          Wumi Health{facility.name ? ` · ${facility.name}` : ""}
+        <WumiLogo variant="full" size="sm" monochrome />
+        <p className="mt-2 text-xs uppercase tracking-[0.2em] text-accent-ink print:text-ink">
+          {facility.name}
         </p>
         <h1 className="mt-1 text-xl font-semibold print:text-base">
           {invoice.amount_paid > 0 ? "Receipt" : "Statement"} {invoice.number}
@@ -105,13 +108,13 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         <p className="font-mono text-xs text-ink-3 print:text-ink">{person.app_id ?? ""}</p>
       </section>
 
-      <table className="mb-6 w-full border-collapse text-left text-sm print:mb-4 print:text-xs">
+      <table aria-label="Invoice line items" className="mb-6 w-full border-collapse text-left text-sm print:mb-4 print:text-xs">
         <thead className="border-b border-line text-xs uppercase tracking-wide text-ink-4 print:border-ink print:text-ink">
           <tr>
-            <th className="py-2 pr-2 font-medium print:py-1">Item</th>
-            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Qty</th>
-            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Unit</th>
-            <th className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Amount</th>
+            <th scope="col" className="py-2 pr-2 font-medium print:py-1">Item</th>
+            <th scope="col" className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Qty</th>
+            <th scope="col" className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Unit</th>
+            <th scope="col" className="py-2 pl-2 text-right font-medium whitespace-nowrap print:py-1">Amount</th>
           </tr>
         </thead>
         <tbody>
@@ -143,7 +146,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           </dd>
         </div>
         <div className="flex justify-between gap-3">
-          <dt className="text-ink-3 print:text-ink">Paid</dt>
+          <dt className="text-ink-3 print:text-ink">Amount received</dt>
           <dd className="tabular-nums whitespace-nowrap">
             {formatMoney(invoice.amount_paid, invoice.currency)}
           </dd>
@@ -170,7 +173,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 className="flex items-baseline justify-between gap-3 border-b border-line/60 py-1 print:border-ink/40"
               >
                 <span className="min-w-0 break-words text-ink-2 print:text-ink">
-                  {when(p.received_at)} · {p.method}
+                  {when(p.received_at)} · {p.method.replaceAll("_", " ")}
                   {p.reference ? ` · ${p.reference}` : ""}
                 </span>
                 <span className="shrink-0 tabular-nums whitespace-nowrap">
@@ -183,8 +186,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       </section>
 
       <p className="mt-8 text-xs text-ink-4 print:mt-4 print:text-[10px] print:text-ink">
-        Printed from the invoice as recorded. Correcting a payment or voiding the invoice changes
-        what this receipt shows.
+        Amounts reflect payments recorded for this invoice.
       </p>
     </main>
   );

@@ -1,8 +1,9 @@
 "use server";
 
-import { redirect } from "next/navigation";
+import { finishSignIn } from "@/lib/auth/finish-sign-in";
+
 import { refusal } from "@/lib/errors";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createAuthSupabase } from "@/lib/supabase/server";
 
 export type MfaState = { error: string | null };
 
@@ -13,7 +14,7 @@ export async function verifyTotp(
   const code = String(formData.get("code") ?? "").replace(/\D/g, "");
   if (code.length !== 6) return { error: "Enter the 6-digit code." };
 
-  const supabase = await createServerSupabase();
+  const supabase = await createAuthSupabase();
 
   const { data: list, error: listError } =
     await supabase.auth.mfa.listFactors();
@@ -28,5 +29,5 @@ export async function verifyTotp(
   });
   if (error) return { error: "That code is not valid. Try the next one." };
 
-  redirect("/");
+  return finishSignIn("/");
 }

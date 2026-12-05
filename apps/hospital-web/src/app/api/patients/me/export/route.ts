@@ -1,18 +1,20 @@
 import { connection, NextResponse } from "next/server";
-import { refusal, refusalHttpStatus } from "@/lib/errors";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { refusal, refusalHttpStatus, publicErrorCode } from "@/lib/errors";
+import { isFhirBundle } from "@/lib/record-export";
+import { apiSession } from "@/lib/auth/api-session";
 
 /**
  * GET /api/patients/me/export — dynamic patient-initiated FHIR R4 health record export.
  *
  * Uses `connection()` so Next.js 16 never prerenders or caches PHI responses.
  * Verifies the authenticated caller, resolves their own patient ID, and delegates
- * to `api_export_fhir_bundle` (with fallback to `api_export_patient_record`).
+ * to the audited FHIR bundle export.
  */
 export async function GET() {
   await connection();
 
-  const supabase = await createServerSupabase();
+  const { supabase, denial } = await apiSession();
+  if (denial) return denial;
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -44,7 +46,7 @@ export async function GET() {
       {
         data: null,
         error: {
-          code: patientError.message,
+          code: publicErrorCode(patientError.message),
           message: refusal(patientError.message),
         },
       },
@@ -69,36 +71,15 @@ export async function GET() {
     );
   }
 
-  let bundle: unknown = null;
-  const fhirRes = await supabase.rpc("api_export_fhir_bundle", {
-    p_patient_id: patientId,
-    p_organization_id: null,
+  const { data: bundle, error: exportError } = await supabase.rpc("api_export_fhir_bundle", {
+    p_patient_id: patientId, p_organization_id: null,
   });
-
-  if (fhirRes.error) {
-    const fallbackRes = await supabase.rpc("api_export_patient_record", {
-      p_patient_id: patientId,
+  if (exportError || !isFhirBundle(bundle)) {
+    const code = publicErrorCode(exportError?.message ?? "record_export_unavailable");
+    return NextResponse.json({ data: null, error: { code, message: refusal(code) } }, {
+      status: exportError ? refusalHttpStatus(code) : 502, headers: { "Cache-Control": "private, no-store" },
     });
-    if (fallbackRes.error) {
-      return NextResponse.json(
-        {
-          data: null,
-          error: {
-            code: fhirRes.error.message,
-            message: refusal(fhirRes.error.message),
-          },
-        },
-        {
-          status: refusalHttpStatus(fhirRes.error.message),
-          headers: { "cache-control": "no-store" },
-        },
-      );
-    }
-    bundle = fallbackRes.data ?? {};
-  } else {
-    bundle = fhirRes.data ?? {};
   }
-
   return new Response(JSON.stringify(bundle, null, 2), {
     status: 200,
     headers: {

@@ -1,0 +1,6 @@
+@media screen and (max-width: 48rem) {
+  /* Focused controls stay readable without automatic input zoom on iOS. */
+  #patient-main :is(input:not([type="hidden"], [type="checkbox"], [type="radio"], [type="button"], [type="submit"], [type="range"], [type="color"]), select, textarea) {
+    font-size: max(1rem, 16px);
+  }
+}

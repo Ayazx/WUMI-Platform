@@ -1,6 +1,11 @@
+import { ABNORMAL_FLAGS, CRITICAL_FLAGS, ResultFlag } from "@/components/ui/result-flag";
+import Link from "next/link";
+import { canEditSavedResult, isLabObservationList, resolveOrderReport, savedRange, savedResultValue, type LabObservation, type LabOrder } from "@/lib/lab-report";
+import "./report-print.css";
+import { readReportAlertStatus } from "@/lib/notification-actions";
+import { WumiLogo } from "@/components/brand/wumi-logo";
 import {
   AlertTriangle,
-  CheckCircle2,
   Clock,
   FileText,
   FlaskConical,
@@ -23,6 +28,7 @@ import {
   type FlaggedAnalyte,
 } from "@/components/critical-ack-banner";
 import { refusal } from "@/lib/errors";
+import { authoritativeRange } from "@/lib/lab-observations.mjs";
 import {
   holdLabOrder,
   rejectLabOrder,
@@ -31,21 +37,6 @@ import {
 } from "./actions";
 
 export const instant = false;
-
-type OrderDetail = {
-  id: string;
-  patient_app_id: string;
-  code_system: string;
-  code_code: string;
-  code_display: string;
-  priority: string;
-  status: string;
-  authored_on?: string | null;
-  reason: string | null;
-  patient_age: number | null;
-  patient_sex: string | null;
-  diagnostic_report_id: string | null;
-};
 
 type Component = {
   component_system: string;
@@ -62,17 +53,6 @@ type Range = {
   normal_high: number | null;
 };
 
-type Draft = {
-  code: string;
-  code_display: string | null;
-  value_quantity: number | null;
-  value_codeable_system?: string | null;
-  value_codeable_code?: string | null;
-  value_codeable_display?: string | null;
-  unit: string | null;
-  interpretation: string | null;
-};
-
 type ValueSetOption = {
   loinc_code: string;
   answer_system: string;
@@ -84,7 +64,7 @@ type ValueSetOption = {
 function priorityBadgeClass(priority: string): string {
   const normalized = priority.toLowerCase();
   if (normalized === "stat" || normalized === "urgent") {
-    return "border-danger/40 bg-danger-surface text-danger";
+    return "border-warn/40 bg-warn-surface text-warn";
   }
   if (normalized === "asap") {
     return "border-warn/40 bg-warn-surface text-warn";
@@ -92,8 +72,7 @@ function priorityBadgeClass(priority: string): string {
   return "border-line-strong bg-raised text-ink-3";
 }
 
-const CRITICAL_FLAGS = new Set(["LL", "HH", "CRIT", "AA"]);
-const ABNORMAL_FLAGS = new Set(["L", "H", "A"]);
+
 
 type TatTone = "danger" | "warn" | "default";
 
@@ -147,26 +126,12 @@ function tatBadgeClass(tone: TatTone): string {
   return "border-line-strong bg-raised text-ink-2";
 }
 
-function flagBadgeClass(flag: string): string {
-  const upper = flag.toUpperCase();
-  if (CRITICAL_FLAGS.has(upper)) {
-    return "border-danger/45 bg-danger-surface text-danger";
-  }
-  if (ABNORMAL_FLAGS.has(upper)) {
-    return "border-warn/45 bg-warn-surface text-warn";
-  }
-  if (upper === "N") {
-    return "border-success/35 bg-success-surface text-success";
-  }
-  return "border-line-strong bg-raised text-ink-3";
-}
-
 export default async function LabResultPage({
   params,
   searchParams,
 }: {
   params: Promise<{ orderId: string }>;
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; view?: string; notice?: string }>;
 }) {
   const { orderId } = await params;
   const sp = await searchParams;
@@ -188,7 +153,7 @@ export default async function LabResultPage({
       </div>
     );
   }
-  const order = (detail.data ?? null) as OrderDetail | null;
+  const order = (detail.data ?? null) as LabOrder | null;
   if (!order) {
     return (
       <div>
@@ -211,7 +176,13 @@ export default async function LabResultPage({
     );
   }
 
-  const reportId = String(order.diagnostic_report_id ?? "");
+  if (order.id !== orderId || typeof order.patient_app_id !== "string" ||
+      typeof order.priority !== "string" || typeof order.status !== "string") {
+    return <div><PageHeader title="Order unavailable" backHref="/lab" backLabel="Lab inbox" />
+      <Banner tone="danger">{refusal("report_data_unavailable")}</Banner></div>;
+  }
+  const report = await resolveOrderReport(supabase, order, orderId);
+  const reportId = report.id;
 
   const [components, draft] = await Promise.all([
     supabase
@@ -224,16 +195,16 @@ export default async function LabResultPage({
       ? supabase.rpc("api_get_lab_result_draft", {
           p_diagnostic_report_id: reportId,
         })
-      : Promise.resolve({ data: [] as Draft[] }),
+      : Promise.resolve({ data: [] as LabObservation[], error: null }),
   ]);
 
-  const rows = (components.data ?? []) as Component[];
+  const rows = (Array.isArray(components.data) ? components.data : []) as Component[];
 
   // Reference ranges come from the seeded catalog, which is explicitly a
   // LAB-CONFIRMABLE PREFILL and NOT authoritative (DF-48). Showing it is the point: a tech entering
   // a haemoglobin must see what normal looks like. Sending it with the value is what lets the
   // database flag the result, which it can only do when it has a range to compare against.
-  const { data: rangeRows } = rows.length
+  const { data: rangeRows, error: rangeError } = rows.length
     ? await supabase
         .from("analyte_reference_catalog")
         .select("loinc_code, unit, sex, normal_low, normal_high")
@@ -241,19 +212,19 @@ export default async function LabResultPage({
           "loinc_code",
           rows.map((r) => r.component_code),
         )
-    : { data: [] as Range[] };
+    : { data: [] as Range[], error: null };
   const catalog = (rangeRows ?? []) as Range[];
-  const rangeFor = (code: string) =>
-    catalog.find((r) => r.loinc_code === code && r.sex === order.patient_sex) ??
-    catalog.find((r) => r.loinc_code === code && r.sex === "both") ??
-    catalog.find((r) => r.loinc_code === code) ??
-    null;
+  const rangeFor = (code: string, unit: string | null) => {
+    const range = authoritativeRange(catalog, code, order.patient_sex, unit);
+    return range && (range.low != null || range.high != null) ? range : null;
+  };
 
   const names = new Map<string, string>();
+  let catalogError = rangeError?.message;
   const valueSets = new Map<string, ValueSetOption[]>();
   if (rows.length > 0) {
     const componentCodes = rows.map((r) => r.component_code);
-    const [{ data: codes }, { data: vsRows }] = await Promise.all([
+    const [{ data: codes, error: codeError }, { data: vsRows, error: optionsError }] = await Promise.all([
       supabase
         .from("codes")
         .select("code, display")
@@ -268,6 +239,7 @@ export default async function LabResultPage({
         .in("loinc_code", componentCodes)
         .order("display_order"),
     ]);
+    catalogError ??= codeError?.message ?? optionsError?.message;
     for (const c of (codes ?? []) as { code: string; display: string }[]) {
       names.set(c.code, c.display);
     }
@@ -277,62 +249,31 @@ export default async function LabResultPage({
       valueSets.set(vs.loinc_code, list);
     }
   }
-  const entered = new Map(
-    ((draft.data ?? []) as Draft[]).map((d) => [d.code, d]),
-  );
-  const released = order.status === "completed";
-  const orderTat = formatOrderTat(order.authored_on, order.priority);
+  const saved = isLabObservationList(draft.data) ? draft.data : [];
+  const released = report.final || order.status === "completed";
+  const active = order.status === "active" && !released;
+  const resultError = report.error ?? draft.error?.message ?? (!isLabObservationList(draft.data) ? "report_data_unavailable" : null)
+    ?? (active && sp.view !== "review" ? components.error?.message ?? (!Array.isArray(components.data) ? "report_data_unavailable" : null) ?? catalogError : null);
+  const reviewing = active && sp.view === "review";
+  const editResults = active && !reviewing;
+  const orderTat = active ? formatOrderTat(order.authored_on, order.priority) : null;
+  const backHref = released ? "/lab?view=history" : "/lab?view=progress";
 
-  const flaggedAnalytes: FlaggedAnalyte[] = [];
-  const seenCodes = new Set<string>();
-  for (const c of rows) {
-    seenCodes.add(c.component_code);
-    const prior = entered.get(c.component_code);
-    const flag = (prior?.interpretation ?? "").trim().toUpperCase();
-    if (!CRITICAL_FLAGS.has(flag) && !ABNORMAL_FLAGS.has(flag)) continue;
-    const range = rangeFor(c.component_code);
-    const unit = prior?.unit ?? c.default_unit ?? "";
-    const value =
-      prior?.value_codeable_display ??
-      (prior?.value_quantity != null ? String(prior.value_quantity) : "—");
-    const reference = range
-      ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
-      : "—";
-    flaggedAnalytes.push({
-      code: c.component_code,
-      name: names.get(c.component_code) ?? prior?.code_display ?? c.component_code,
-      value,
-      unit,
-      flag,
-      reference,
-    });
-  }
-  for (const [code, prior] of entered.entries()) {
-    if (seenCodes.has(code)) continue;
-    const flag = (prior.interpretation ?? "").trim().toUpperCase();
-    if (!CRITICAL_FLAGS.has(flag) && !ABNORMAL_FLAGS.has(flag)) continue;
-    const range = rangeFor(code);
-    flaggedAnalytes.push({
-      code,
-      name: prior.code_display ?? names.get(code) ?? code,
-      value:
-        prior.value_codeable_display ??
-        (prior.value_quantity != null ? String(prior.value_quantity) : "—"),
-      unit: prior.unit ?? "",
-      flag,
-      reference: range
-        ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
-        : "—",
-    });
-  }
+  const flaggedAnalytes: FlaggedAnalyte[] = saved.flatMap((result) => {
+    const flag = (result.interpretation ?? "").trim().toUpperCase();
+    if (result.status === "entered-in-error" || (!CRITICAL_FLAGS.has(flag) && !ABNORMAL_FLAGS.has(flag))) return [];
+    const code = result.code || result.code_display || "Uncoded observation";
+    return [{
+      code, name: result.code_display ?? names.get(code) ?? code, value: savedResultValue(result),
+      unit: result.unit ?? "", flag, reference: savedRange(result),
+      critical: CRITICAL_FLAGS.has(flag) || (flag === "A" && result.interpretation_overridden === true),
+    }];
+  });
+  const criticalCount = flaggedAnalytes.filter(a => a.critical).length;
+  const abnormalCount = flaggedAnalytes.length - criticalCount;
 
-  const criticalCount = flaggedAnalytes.filter((a) =>
-    CRITICAL_FLAGS.has(a.flag),
-  ).length;
-  const abnormalCount = flaggedAnalytes.filter((a) =>
-    ABNORMAL_FLAGS.has(a.flag),
-  ).length;
-
+  const alertStatus = released && criticalCount > 0 && reportId && !resultError
+    ? await readReportAlertStatus(reportId) : "unavailable";
   const demographics = [
     order.patient_app_id,
     order.patient_age != null ? `${order.patient_age}y` : null,
@@ -342,10 +283,14 @@ export default async function LabResultPage({
     .join(" · ");
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${released || reviewing ? "lab-report-sheet" : ""}`}>
+      <div className="hidden print:block">
+        <WumiLogo variant="full" size="md" />
+        {reportId && <p className="mt-2 break-all text-xs text-ink-2">Report reference {reportId}</p>}
+      </div>
       <PageHeader
-        backHref="/lab"
-        backLabel="Lab inbox"
+        backHref={backHref}
+        backLabel="Back to lab orders"
         kicker={`Lab Order · LOINC ${order.code_code}`}
         title={order.code_display}
         subtitle={demographics}
@@ -361,7 +306,7 @@ export default async function LabResultPage({
                 className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums ${tatBadgeClass(orderTat.tone)}`}
               >
                 <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                <span>TAT {orderTat.label}</span>
+                <span>Time since order {orderTat.label}</span>
               </span>
             )}
             {criticalCount > 0 ? (
@@ -382,29 +327,28 @@ export default async function LabResultPage({
               </span>
             ) : null}
             <StatusBadge status={released ? "signed" : order.status} />
-            <PrintButton label="Print lab report" />
+            {(released || reviewing) && !resultError && <PrintButton label={released ? "Print lab report" : "Print provisional results"} />}
           </div>
         }
       />
 
       {/* The database owns release state; this label only restates it. Unsigned results are never
           presented as final, even after they have been saved and are readable. */}
-      {!released && entered.size > 0 && (
+      {!released && (
         <div className="flex items-start gap-3 rounded-[var(--radius-md)] border border-warn/45 bg-warn-surface px-4 py-3 text-warn shadow-[var(--lift-sm)]">
           <ShieldAlert
             className="mt-0.5 h-4 w-4 shrink-0"
             aria-hidden="true"
           />
           <p className="text-xs font-semibold uppercase tracking-[0.06em] leading-relaxed">
-            Provisional — saved, not yet released to the patient or ordering
-            clinician
+            {active || order.status === "on-hold" ? "Saved results are provisional. Signing and releasing the report marks them final." : "This order has no released report."}
           </p>
         </div>
       )}
 
-      {(sp.err || sp.ok) && (
-        <Banner tone={sp.err ? "danger" : "success"}>
-          {sp.err ? refusal(sp.err) : `Saved ${sp.ok} result(s).`}
+      {(sp.err || sp.ok || sp.notice === "already_final") && (
+        <Banner tone={sp.err ? "danger" : sp.notice ? "warn" : "success"}>
+          {sp.err ? refusal(sp.err) : sp.notice === "already_final" ? "This report was already released." : sp.ok === "0" ? "No result values changed." : (/^\d+$/.test(sp.ok ?? "") ? `Saved ${sp.ok} result${sp.ok === "1" ? "" : "s"} to the draft.` : "Draft results saved.")}
         </Banner>
       )}
 
@@ -425,158 +369,127 @@ export default async function LabResultPage({
         </div>
       )}
 
-      {flaggedAnalytes.length > 0 && (
+      {!resultError && flaggedAnalytes.length > 0 && (
         <CriticalAckBanner
           orderId={orderId}
           flaggedAnalytes={flaggedAnalytes}
+          released={released}
+          reportId={reportId}
+          alertStatus={alertStatus}
         />
       )}
 
       <SectionCard
-        title="Analyte results"
+        title={released ? "Released results" : editResults ? "Enter results" : "Saved results"}
         titleId="analyte-results-heading"
-        description="Enter numeric values or select coded findings. Reference ranges are prefilled from the catalog for lab confirmation."
+        description={released ? "This signed report is read-only." : editResults
+          ? "Enter a value for each measurement you have. Save your draft before reviewing it."
+          : "Review the saved values, units, and flags below."}
         noPadding
       >
-        {rows.length === 0 ? (
-          <EmptyState
-            icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
-            title="No analyte map for this panel"
-            description="No analyte map for this panel, so there is nothing to enter yet."
-          />
-        ) : (
+        {resultError ? <div className="p-4"><Banner tone="danger">Results could not be loaded. {refusal(resultError)}</Banner>
+          <Link href={`/lab/${orderId}`} className="text-sm font-semibold text-accent-ink underline">Try again</Link></div>
+          : editResults && rows.length > 0 ? (
           <form action={saveResults}>
             <input type="hidden" name="orderId" value={orderId} />
             <input type="hidden" name="reportId" value={reportId} />
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-band/50 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-3">
-                  <tr>
-                    <th className="px-4 py-3 font-semibold">Analyte</th>
-                    <th className="px-4 py-3 font-semibold">Value</th>
-                    <th className="px-4 py-3 font-semibold">Unit</th>
-                    <th className="px-4 py-3 font-semibold">Reference</th>
-                    <th className="px-4 py-3 font-semibold">Flag</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-line">
-                  {rows.map((c) => {
-                    const prior = entered.get(c.component_code);
-                    const unit = prior?.unit ?? c.default_unit ?? "";
-                    const range = rangeFor(c.component_code);
-                    const options = valueSets.get(c.component_code) ?? [];
-                    const priorCoded =
-                      prior?.value_codeable_system && prior?.value_codeable_code
-                        ? `${prior.value_codeable_system}|${prior.value_codeable_code}|${prior.value_codeable_display ?? ""}`
-                        : "";
-                    const flag = prior?.interpretation ?? "";
-                    const upperFlag = flag.trim().toUpperCase();
-                    const rowToneClass = CRITICAL_FLAGS.has(upperFlag)
-                      ? "bg-danger-surface/10 hover:bg-danger-surface/20"
-                      : ABNORMAL_FLAGS.has(upperFlag)
-                        ? "bg-warn-surface/10 hover:bg-warn-surface/20"
-                        : "hover:bg-hover/50";
-                    return (
-                      <tr
-                        key={c.component_code}
-                        className={`transition-colors ${rowToneClass}`}
-                      >
-                        <td className="px-4 py-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-ink">
-                              {names.get(c.component_code) ?? c.component_code}
-                            </span>
-                            <span className="font-mono text-xs text-ink-4">
-                              {c.component_code}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5">
-                          {options.length > 0 ? (
-                            <select
-                              aria-label={`Value for ${c.component_code}`}
-                              name={`c:|${c.component_system}|${c.component_code}|${encodeURIComponent(
-                                names.get(c.component_code) ?? c.component_code,
-                              )}`}
-                              defaultValue={priorCoded}
-                              className="w-44 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 text-sm text-ink"
-                            >
-                              <option value="">Select…</option>
-                              {options.map((opt) => (
-                                <option
-                                  key={`${opt.answer_system}|${opt.answer_code}`}
-                                  value={`${opt.answer_system}|${opt.answer_code}|${opt.answer_display}`}
-                                >
-                                  {opt.answer_display}
-                                </option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input
-                              aria-label={`Value for ${c.component_code}`}
-                              // The field name is an untrusted transport key: code, display and unit.
-                              // The server re-reads the reference range and display from the database,
-                              // so editing this hidden key cannot change a result's abnormal flag.
-                              name={`v:|${c.component_system}|${c.component_code}|${encodeURIComponent(
-                                names.get(c.component_code) ?? c.component_code,
-                              )}|${unit}|${range?.normal_low ?? ""}|${range?.normal_high ?? ""}`}
-                              defaultValue={prior?.value_quantity ?? ""}
-                              inputMode="decimal"
-                              className="w-32 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 font-mono text-sm text-ink tabular-nums"
-                            />
-                          )}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs text-ink-3">
-                          {unit || "—"}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
-                          {range
-                            ? `${range.normal_low ?? "—"}–${range.normal_high ?? "—"} ${range.unit ?? ""}`.trim()
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-3">
-                          {flag ? (
-                            <span
-                              className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${flagBadgeClass(flag)}`}
-                            >
-                              {flag}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-ink-4">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+            <div className="divide-y divide-line">
+              {rows.map((c) => {
+                const code = c.component_code;
+                const name = names.get(code) ?? code;
+                const matches = saved.filter(result => result.code === code && (!result.code_system || result.code_system === c.component_system));
+                const prior = matches[0];
+                const unit = prior?.unit ?? c.default_unit ?? "";
+                const range = rangeFor(code, unit);
+                const options = valueSets.get(code) ?? [];
+                const fieldId = `lab-value-${code}`;
+
+                const priorOption = options.find(opt => opt.answer_system === prior?.value_codeable_system && opt.answer_code === prior?.value_codeable_code);
+                if (prior && (matches.length > 1 || !canEditSavedResult(prior, options.length ? "coded" : "quantity") || (options.length && !priorOption))) {
+                  return <div key={code} className="space-y-2 p-4"><p className="font-semibold text-ink">{name}</p>
+                    {matches.map((result, index) => <p key={result.id ?? index} className="text-sm text-ink-2">Saved result · {savedResultValue(result)} {result.unit}</p>)}
+                    <p className="text-sm text-ink-3">Review the saved observation in its original format.</p></div>;
+                }
+                return (
+                  <div key={code} className="grid gap-3 p-4 sm:grid-cols-3 sm:items-center">
+                    <label htmlFor={fieldId} className="break-words font-semibold text-ink">{name}
+                      <span className="block font-mono text-xs font-normal text-ink-3">{code}</span>
+                    </label>
+                    <div className="flex min-w-0 flex-wrap items-center gap-2">
+                      {options.length > 0 ? (
+                        <select id={fieldId} aria-label={`Value for ${code} (${name})`}
+                          name={`c:|${c.component_system}|${code}|${encodeURIComponent(name)}`}
+                          defaultValue={priorOption ? `${priorOption.answer_system}|${priorOption.answer_code}|${priorOption.answer_display}` : ""} aria-describedby={`lab-context-${code}`}
+                          className="w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink">
+                          <option value="">Select a finding</option>
+                          {options.map((opt) => <option key={`${opt.answer_system}|${opt.answer_code}`}
+                            value={`${opt.answer_system}|${opt.answer_code}|${opt.answer_display}`}>{opt.answer_display}</option>)}
+                        </select>
+                      ) : (
+                        <input id={fieldId} aria-label={`Value for ${code} (${name})`}
+                          name={`v:|${c.component_system}|${code}|${encodeURIComponent(name)}|${unit}|${range?.low ?? ""}|${range?.high ?? ""}`}
+                          defaultValue={prior?.value_quantity ?? ""} inputMode="decimal" aria-describedby={`lab-context-${code}`}
+                          className="min-w-0 max-w-full flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 font-mono text-sm tabular-nums text-ink" />
+                      )}
+                      {unit && <span className="text-sm text-ink-2">{unit}</span>}
+                    </div>
+                    <div id={`lab-context-${code}`} className="space-y-1 text-sm text-ink-2">
+                      <p>{prior ? `Saved range · ${savedRange(prior)}` : range ? `Catalog range ${range.low ?? "—"}–${range.high ?? "—"} ${range.unit ?? ""}` : "Reference range unavailable"}</p>
+                      {prior?.interpretation && <p>Saved flag <ResultFlag flag={prior.interpretation} /></p>}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <div className="print:hidden flex flex-wrap items-center justify-between gap-3 border-t border-line bg-band/40 px-5 py-3.5">
-              <p className="text-xs text-ink-3">
-                Saved results stay provisional until signed and released below.
-              </p>
-              <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold hover:bg-accent-hover">
-                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Save results</span>
-              </SubmitButton>
+            <div className="flex flex-wrap items-center gap-4 border-t border-line p-4 print:hidden">
+              <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg">Save draft results</SubmitButton>
+              {reportId && saved.length > 0 && <Link className="text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}?view=review`}>Review saved results</Link>}
             </div>
           </form>
+        ) : saved.length === 0 ? (
+          <EmptyState icon={<FlaskConical aria-hidden="true" />} title={editResults ? "No measurements configured for this panel" : "No saved results available"}
+            description={editResults ? "Check the order and panel setup with your laboratory lead." : "This report has no saved values available to display."} />
+        ) : (
+          <dl className="divide-y divide-line">
+            {saved.map((result, index) => {
+              return (
+                <div key={result.id ?? index} className="grid gap-2 p-4 sm:grid-cols-3 sm:items-center">
+                  <dt className="min-w-0 break-words font-semibold text-ink">{result.code_display ?? names.get(result.code ?? "") ?? result.code ?? "Uncoded observation"}
+                    <span className="block font-mono text-xs font-normal text-ink-3">{result.code}</span>
+                  </dt>
+                  <dd className="min-w-0 break-words font-mono text-sm font-semibold tabular-nums text-ink">
+                    {savedResultValue(result)} {result.unit}
+                  </dd>
+                  <dd className="space-y-1 text-sm text-ink-2">
+                    <p>{savedRange(result)}</p>
+                    {result.note && <p className="whitespace-pre-wrap">{result.note}</p>}
+                    {result.status === "entered-in-error" && <p>Entered in error</p>}
+                    {result.interpretation && <ResultFlag flag={result.interpretation} critical={result.interpretation === "A" && result.interpretation_overridden === true} />}
+                  </dd>
+                </div>
+              );
+            })}
+          </dl>
         )}
       </SectionCard>
 
-      {!released && rows.length > 0 && reportId && (
+      {editResults && !resultError && !rows.length && reportId && saved.length > 0 &&
+        <Link className="print:hidden text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}?view=review`}>Review saved results</Link>}
+      {reviewing && <Link className="print:hidden text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}`}>Return to result entry</Link>}
+      {reviewing && !resultError && saved.some(result => result.status !== "entered-in-error") && reportId && (
         <SectionCard
           title="Sign and release report"
           titleId="sign-release-heading"
-          description="Releasing publishes the report to the patient and the ordering clinician. Abnormal values are flagged by the database, not by this screen."
+          description="Confirm your password to release these saved results to the patient and ordering clinician."
           className="print:hidden"
         >
           <form action={releaseReport} className="max-w-xl">
             <input type="hidden" name="orderId" value={orderId} />
             <input type="hidden" name="reportId" value={reportId} />
             <div className="flex flex-wrap items-center gap-3">
-              <div className="relative flex-1 min-w-[220px]">
-                <PasswordInput
+              <div className="min-w-0 basis-56 flex-1">
+                <label htmlFor="release-password" className="mb-1 block text-sm text-ink-2">Your password</label>
+                <PasswordInput id="release-password"
                   name="stepupPassword"
                   required
                   placeholder="your password"
@@ -596,15 +509,15 @@ export default async function LabResultPage({
         </SectionCard>
       )}
 
-      {!released && (order.status === "active" || order.status === "on-hold") && (
+      {!resultError && !released && (order.status === "active" || order.status === "on-hold") && (
         <SectionCard
           title="Order actions"
           titleId="order-actions-heading"
-          description="Place this order on hold while awaiting specimen clarification, or reject it with a clinical reason to notify the ordering clinician."
+          description={active ? "Hold this order while awaiting clarification, or reject it with a clinical reason." : "The order is on hold. You may reject it with a clinical reason."}
           className="print:hidden"
         >
           <div className="space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-band/40 px-4 py-3">
+            {active && <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-band/40 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-ink">Hold order</p>
                 <p className="mt-0.5 text-xs text-ink-3">
@@ -619,7 +532,7 @@ export default async function LabResultPage({
                   <span>Put on hold</span>
                 </SubmitButton>
               </form>
-            </div>
+            </div>}
 
             <form
               action={rejectLabOrder}
@@ -645,7 +558,7 @@ export default async function LabResultPage({
                   minLength={10}
                   placeholder="Specimen hemolyzed / insufficient volume — please recollect"
                   aria-label="Rejection reason"
-                  className="min-w-[240px] flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4"
+                  className="min-w-0 basis-56 flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4"
                 />
                 <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-4 py-2 text-xs font-semibold text-danger hover:bg-hover">
                   <XCircle className="h-3.5 w-3.5" aria-hidden="true" />

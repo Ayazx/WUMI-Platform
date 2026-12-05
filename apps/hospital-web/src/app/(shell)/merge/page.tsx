@@ -1,3 +1,4 @@
+import { ReviewForm } from "@/components/ui/review-form";
 import { AlertTriangle, GitMerge, ShieldAlert } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -32,6 +33,7 @@ export default async function MergePage({
 
   const { data: allowed, error } = await supabase.rpc("api_has_permission", {
     p_permission: "patient.merge",
+    p_facility_id: facility.organization_id,
   });
 
   if (error) {
@@ -42,7 +44,7 @@ export default async function MergePage({
     return (
       <div>
         <PageHeader
-          kicker="Identity Governance · ADR-0012"
+          kicker="Patient records"
           title="Merging records is not open to you"
           backHref="/"
           backLabel="Back to the overview"
@@ -63,7 +65,7 @@ export default async function MergePage({
   return (
     <div>
       <PageHeader
-        kicker="Identity Governance · ADR-0012"
+        kicker="Patient records"
         title="Merge two records for one person"
         subtitle={`${facility.name} · Join duplicate patient charts by relationship without deleting clinical history.`}
       />
@@ -78,9 +80,8 @@ export default async function MergePage({
       <div className="mb-6 flex max-w-2xl items-start gap-3 rounded-[var(--radius-md)] border border-warn/35 bg-warn-surface px-4 py-3.5 text-sm leading-relaxed text-warn">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <p className="min-w-0">
-          Nothing is deleted and no visit moves. The duplicate keeps its own rows, and the surviving
-          chart shows them. The other way round is one column, so an administrator can separate the
-          two again if this turns out to be two people.
+          The record you keep will show visits and identifiers from both charts. The clinical
+          history of each record is preserved.
         </p>
       </div>
 
@@ -90,9 +91,20 @@ export default async function MergePage({
         description="Provide both patient App IDs and the verified reason they represent the same person."
         className="max-w-2xl"
       >
-        <form action={mergeRecords} className="grid gap-4">
+        <ReviewForm
+          action={mergeRecords}
+          title="Review patient record merge"
+          description="Check both App IDs before linking these records. Staff will use the record marked to keep."
+          confirmLabel="Confirm merge"
+          fields={[
+            ["survivorAppId", "Record to keep"],
+            ["duplicateAppId", "Record to merge"],
+            ["reason", "Reason"],
+          ]}
+          className="grid gap-4"
+        >
           <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
-            Surviving record (app id)
+            Record to keep (App ID)
             <input
               name="survivorAppId"
               required
@@ -101,7 +113,7 @@ export default async function MergePage({
             />
           </label>
           <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
-            Duplicate to merge into it (app id)
+            Record to merge (App ID)
             <input
               name="duplicateAppId"
               required
@@ -110,7 +122,7 @@ export default async function MergePage({
             />
           </label>
           <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
-            Why are these one person?
+            How did you confirm these records belong to one person?
             <textarea
               name="reason"
               required
@@ -121,9 +133,9 @@ export default async function MergePage({
           </label>
           <SubmitButton className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
             <GitMerge className="h-4 w-4" aria-hidden="true" />
-            <span>Merge duplicate</span>
+            <span>Review merge</span>
           </SubmitButton>
-        </form>
+        </ReviewForm>
       </SectionCard>
     </div>
   );

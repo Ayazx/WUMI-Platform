@@ -14,14 +14,17 @@ export function CnicReveal({
 
   if (!full) {
     return (
-      <span className="font-mono text-sm tabular-nums text-ink-3">Not linked</span>
+      <span className="font-mono text-sm tabular-nums text-ink-3">
+        Not linked
+      </span>
     );
   }
 
   return (
     <div className="inline-flex items-center gap-2">
       <span className="font-mono text-sm font-medium tabular-nums text-ink">
-        {revealed ? full : masked}
+        <span className="print:hidden">{revealed ? full : masked}</span>
+        <span className="hidden print:inline">{masked}</span>
       </span>
       <button
         type="button"

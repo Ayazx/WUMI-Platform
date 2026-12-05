@@ -16,11 +16,12 @@ async function checkPasswordInput(scope: Locator, label: RegExp) {
 
 test("timeline filters narrow the event list and All restores it", async ({ page }) => {
   await openRoute(page, chart, "Dev Patient");
+  await page.getByRole("tab", { name: "History" }).click();
   const timeline = page.getByRole("region", { name: /timeline/i });
   const events = timeline.getByRole("listitem");
   await expect(events.first()).toBeVisible();
   const all = await events.allTextContents();
-  const labs = events.filter({ hasText: /lab|diagnostic report/i });
+  const labs = events.filter({ has: page.getByText("Lab", { exact: true }) });
   const labEvents = await labs.allTextContents();
   expect(labEvents.length).toBeGreaterThan(0);
   expect(labEvents.length).toBeLessThan(all.length);
@@ -38,12 +39,12 @@ for (const theme of themes) {
   test(`denied chart keeps consent and break-glass dialog accessible (${theme})`, async ({ page }) => {
     const patientId = newRestrictedChart();
     await openRoute(page, "/patients/" + patientId, /record is not open/i, theme);
-    const trigger = page.getByRole("button", { name: /break.glass|emergency access/i });
+    const trigger = page.getByRole("button", { name: "Request patient permission" });
     await expect(trigger).toBeVisible();
     await trigger.click();
-    const dialog = page.getByRole("dialog", { name: /consent|break.glass|emergency access/i });
+    const dialog = page.getByRole("dialog", { name: "Patient record access" });
     await expect(dialog).toBeVisible();
-    await expect(dialog).toContainText(/consent/i);
+    await expect(dialog.getByRole("tab", { name: "Request permission" })).toHaveAttribute("aria-selected", "true");
     await scanAA(page);
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
@@ -57,17 +58,18 @@ test("emergency access requires a reason and fresh authentication and records th
   const patientId = newRestrictedChart();
   const grants = () => seedQuery("SELECT count(*) FROM public.break_glass_grants WHERE patient_id=:'id';", { id: patientId });
   await openRoute(page, "/patients/" + patientId, /record is not open/i);
-  const trigger = page.getByRole("button", { name: /break.glass|emergency access/i });
+  const trigger = page.getByRole("button", { name: "Request patient permission" });
   await expect(trigger).toBeVisible();
   await trigger.click();
   const dialog = page.getByRole("dialog");
+  await dialog.getByRole("tab", { name: "Emergency access" }).click();
   const reason = dialog.getByLabel(/reason|justification/i);
   const password = dialog.getByLabel(/password/i);
   const submit = dialog.getByRole("button", { name: /confirm|grant|activate|request access/i });
   await expect(reason).toBeVisible();
   await expect(password).toHaveAttribute("type", "password");
   await password.fill(seedPassword);
-  await submit.click();
+  await expect(submit).toBeDisabled();
   await expect(dialog).toBeVisible();
   expect(grants()).toBe("0");
   await reason.fill("Synthetic emergency access QA verification");
@@ -80,7 +82,9 @@ test("emergency access requires a reason and fresh authentication and records th
   await expect(dialog).toBeHidden();
   await expect.poll(grants).toBe("1");
   await page.reload();
-  await expect(page.getByRole("heading", { name: /recent results/i })).toBeVisible();
+  await page.getByRole("tab", { name: "History" }).click();
+  const history = page.getByRole("tabpanel", { name: "History" });
+  await expect(history.getByRole("heading", { name: "Recent results" })).toBeVisible();
 });
 
 test.describe("Dispensing", () => {
@@ -101,17 +105,20 @@ test.describe("Dispensing", () => {
       { label, seed: "ed000000-0000-0000-0000-0000000000" + seed });
       expect(id).toMatch(/^[a-f0-9-]{36}$/);
       await openRoute(page, "/pharmacy", "Pharmacy inbox");
-      const row = page.getByRole("row").filter({ has: page.locator(`input[name="requestId"][value="${id}"]`) });
-      await row.getByRole("button", { name: "Accept" }).click();
+      const row = page.getByRole("listitem").filter({ has: page.locator(`input[name="requestId"][value="${id}"]`) });
+      await row.getByRole("button", { name: "Claim prescription" }).click();
       await expect(page.getByRole("status")).toContainText(/claimed/i);
       if (scenario === "contraindicated") {
-        const blocked = page.getByRole("row").filter({ has: page.getByText(label, { exact: true }) });
-        await expect(blocked.getByText(/blocked.*contact prescriber/i)).toBeVisible();
+        const blocked = page.getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) });
+        await expect(blocked.getByText("Dispensing blocked", { exact: true })).toBeVisible();
+        await expect(blocked.getByText(/contact the prescriber/i)).toBeVisible();
         await expect(blocked.getByRole("button", { name: "Dispense" })).toHaveCount(0);
         return;
       }
 
       const form = row.locator(`form[id="dispense-${id}"]`);
+      const unit = form.getByLabel("Dispense unit");
+      await unit.selectOption("tablet");
       const password = await checkPasswordInput(form, /password to dispense/i);
       const reasons = page.locator(`select[form="dispense-${id}"][name^="ack:"]`);
       await expect(reasons.first()).toBeVisible();
@@ -128,8 +135,12 @@ test.describe("Dispensing", () => {
       await dispense.click();
       await expect(page.getByRole("status")).toContainText(/password.*not accepted/i);
       await expect(form).toBeVisible();
+      expect(seedQuery("SELECT count(*) FROM public.medication_dispenses WHERE medication_request_id=:'id';", { id })).toBe("0");
+      // A rejected action reloads the form. This prescription has no established dispense unit.
+      await unit.selectOption("tablet");
       await acknowledge();
       await password.fill(seedPassword);
+      expect(await form.evaluate((element) => (element as HTMLFormElement).checkValidity())).toBe(true);
       await dispense.click();
       await expect(page.getByRole("status")).toContainText(/dispensed/i);
       await page.reload();
@@ -149,10 +160,11 @@ test.describe("Critical results", () => {
         'active', intent, code_system, code_code, 'QA critical lipid panel', fulfillment_actor,
         accepted_by, accepted_by_org, now(), visibility_scope
       FROM public.service_requests WHERE id='5a000000-0000-0000-0000-0000000000a3' RETURNING id;`);
-    await openRoute(page, "/lab/" + order, "Analyte results");
+    await openRoute(page, "/lab/" + order, "Enter results");
     await page.getByLabel("Value for 2571-8").fill("700");
-    await page.getByRole("button", { name: "Save results" }).click();
+    await page.getByRole("button", { name: "Save draft results" }).click();
     await expect(page.getByRole("status")).toContainText(/saved 1 result/i);
+    await page.getByRole("link", { name: "Review saved results" }).click();
     const form = page.locator("form").filter({ has: page.getByRole("button", { name: "Sign and release" }) });
     const report = await form.locator('input[name="reportId"]').inputValue();
     // The lab fixture supplies a reviewed critical flag on this test's own provisional result.
@@ -160,7 +172,7 @@ test.describe("Critical results", () => {
       WHERE diagnostic_report_id=:'report' AND code_code='2571-8' AND status='preliminary' RETURNING interpretation;`,
     { report })).toBe("HH");
     await page.reload();
-    await expect(page.getByText("HH", { exact: true })).toBeVisible();
+    await expect(page.getByText("Critically high (HH)", { exact: true })).toBeVisible();
     const password = await checkPasswordInput(form, /password to sign/i);
     await password.fill("incorrect-test-input");
     await form.getByRole("button", { name: "Sign and release" }).click();
@@ -169,6 +181,10 @@ test.describe("Critical results", () => {
     await password.fill(seedPassword);
     await form.getByRole("button", { name: "Sign and release" }).click();
     await expect(page.getByRole("status")).toContainText(/report released/i);
+
+    await openRoute(page, "/lab/" + order, "Released results");
+    await expect(page.getByRole("button", { name: "Save draft results" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sign and release" })).toHaveCount(0);
 
     // Multiple releases can coexist in this inbox. Give only our generated notification a
     // distinct fixture title, leaving its recipient, resource, read state and action untouched.
@@ -192,7 +208,7 @@ test.describe("Critical results", () => {
       await doctor.reload();
       await doctor.getByRole("button", { name: /notifications/i }).click();
       await expect(alert).toContainText(/acknowledged/i);
-      await expect(alert.getByRole("button", { name: /^acknowledge$/i })).toHaveCount(0);
+      await expect(alert.getByRole("button", { name: /acknowledge critical result/i })).toHaveCount(0);
     } finally {
       await context.close();
     }

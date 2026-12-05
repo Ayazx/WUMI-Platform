@@ -1,3 +1,5 @@
+import { ResultFlag } from "@/components/ui/result-flag";
+import Link from "next/link";
 import {
   CheckCircle2,
   FileText,
@@ -52,25 +54,20 @@ type Visit = {
 };
 
 const stamp = (iso: string | null) =>
-  iso ? iso.slice(0, 16).replace("T", " ") : "—";
-
-function flagBadgeClass(flag: string): string {
-  const upper = flag.toUpperCase();
-  if (["L", "H", "LL", "HH", "A", "AA", "CRIT"].includes(upper)) {
-    return "border-danger/40 bg-danger-surface text-danger";
-  }
-  if (upper === "N") {
-    return "border-success/35 bg-success-surface text-success";
-  }
-  return "border-line-strong bg-raised text-ink-3";
-}
+  iso && Number.isFinite(Date.parse(iso))
+    ? new Intl.DateTimeFormat("en-GB", {
+        dateStyle: "medium",
+        timeStyle: "short",
+        timeZone: "UTC",
+      }).format(new Date(iso)) + " UTC"
+    : "—";
 
 export default async function VisitPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; from?: string }>;
 }) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabase();
@@ -93,6 +90,8 @@ export default async function VisitPage({
     return (
       <div>
         <PageHeader
+          backHref="/worklist"
+          backLabel="Back to clinical work"
           kicker="Clinical Record · Single Visit"
           title="This visit cannot be shown"
         />
@@ -120,18 +119,45 @@ export default async function VisitPage({
   const visit = data as Visit;
   const observations = visit.observations ?? [];
   const addenda = visit.addenda ?? [];
+  const isSigned = visit.status === "finished" || visit.status === "signed";
+  const cameFromChart = sp.from === "chart" && Boolean(visit.patient_id);
 
   return (
     <div className="space-y-6">
-      {/* One visit, and only one: a clinician reading this must not think they are seeing the
-          chart, and there is deliberately no link to the record — it would refuse (G-84). */}
       <PageHeader
-        kicker="Clinical Record · Single Visit"
-        title="One visit"
-        subtitle="This is a single visit — its note, observations and addenda. It is not the patient's whole chart: other visits, results and prescriptions are not shown here."
+        backHref={
+          cameFromChart
+            ? `/patients/${encodeURIComponent(visit.patient_id)}`
+            : "/worklist"
+        }
+        backLabel={
+          cameFromChart ? "Back to patient chart" : "Back to clinical work"
+        }
+        title={
+          isSigned
+            ? "Signed visit"
+            : visit.status === "in-progress"
+              ? "Visit in progress"
+              : "Visit details"
+        }
+        subtitle={
+          isSigned
+            ? "The signed note and any later addenda are shown below."
+            : "Visit note, observations, and recorded changes."
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <StatusBadge status={visit.status} />
+            {visit.is_author && visit.status === "in-progress" && (
+              <Link
+                href={`/patients/${encodeURIComponent(visit.patient_id)}?visit=${encodeURIComponent(visit.id)}`}
+                className="rounded-[var(--radius-sm)] bg-accent px-3 py-2 text-sm font-semibold text-accent-fg"
+              >
+                Continue visit
+              </Link>
+            )}
+            {!isSigned && visit.status !== "in-progress" && (
+              <StatusBadge status={visit.status} />
+            )}
             <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-raised px-2.5 py-1 text-xs text-ink-3">
               {visit.is_author ? (
                 <CheckCircle2
@@ -160,7 +186,9 @@ export default async function VisitPage({
       <SectionCard
         title="Visit summary"
         titleId="visit-summary-heading"
-        description={visit.class ? `Encounter class: ${visit.class}` : undefined}
+        description={
+          visit.class ? `Encounter class: ${visit.class}` : undefined
+        }
         action={
           <span className="font-mono text-xs tabular-nums text-ink-3">
             {stamp(visit.period_start)} → {stamp(visit.period_end)}
@@ -188,10 +216,7 @@ export default async function VisitPage({
 
         <div className="mt-5 border-t border-line pt-4">
           <div className="flex items-center gap-1.5">
-            <FileText
-              className="h-3.5 w-3.5 text-ink-4"
-              aria-hidden="true"
-            />
+            <FileText className="h-3.5 w-3.5 text-ink-4" aria-hidden="true" />
             <h3 className="font-mono text-[10px] font-semibold uppercase tracking-[0.08em] text-ink-4">
               Clinical note
             </h3>
@@ -229,13 +254,7 @@ export default async function VisitPage({
                     {o.value_unit ? ` ${o.value_unit}` : ""}
                   </span>
                 )}
-                {o.interpretation && (
-                  <span
-                    className={`inline-flex items-center rounded-[var(--radius-sm)] border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${flagBadgeClass(String(o.interpretation))}`}
-                  >
-                    {o.interpretation}
-                  </span>
-                )}
+                {o.interpretation && <ResultFlag flag={o.interpretation} />}
                 <span className="ml-auto font-mono text-xs tabular-nums text-ink-4">
                   {stamp(o.effective_time)}
                 </span>
@@ -272,11 +291,11 @@ export default async function VisitPage({
         )}
       </SectionCard>
 
-      {visit.is_author ? (
+      {visit.is_author && isSigned ? (
         <SectionCard
-          title="Append addendum"
+          title="Add a signed-note addendum"
           titleId="add-addendum-heading"
-          description="An addendum is appended to this visit. The original note is never rewritten."
+          description="Your addendum will appear below the signed note with its own timestamp."
           className="max-w-2xl"
         >
           <form action={addAddendum}>
@@ -290,22 +309,12 @@ export default async function VisitPage({
             <textarea
               id="text"
               name="text"
+              required
               rows={4}
               placeholder="What changed, and why"
               className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4"
             />
-            {visit.status === "in-progress" && (
-              <div className="mt-3 flex items-start gap-2 rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-3 py-2 text-xs text-warn">
-                <ShieldAlert
-                  className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                  aria-hidden="true"
-                />
-                <span>
-                  This visit is not signed yet. Addenda apply to a signed visit,
-                  so saving now will be refused — edit the note instead.
-                </span>
-              </div>
-            )}
+
             <div className="mt-4">
               <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold hover:bg-accent-hover">
                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
@@ -318,8 +327,9 @@ export default async function VisitPage({
         <div className="flex max-w-2xl items-center gap-2.5 rounded-[var(--radius-md)] border border-line bg-raised px-4 py-3 text-sm text-ink-3">
           <Lock className="h-4 w-4 shrink-0 text-ink-4" aria-hidden="true" />
           <span>
-            Read-only: only the clinician who recorded this visit can add an
-            addendum.
+            {visit.status === "in-progress"
+              ? "Visit notes are edited in the open patient chart."
+              : "Only the clinician who recorded the signed visit can add an addendum."}
           </span>
         </div>
       )}

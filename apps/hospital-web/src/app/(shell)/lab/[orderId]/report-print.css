@@ -1,0 +1,14 @@
+@page laboratory-report {
+  size: A4 portrait;
+  margin: 14mm;
+}
+
+@media print {
+  html:has(.lab-report-sheet) {
+    page: laboratory-report;
+  }
+
+  .lab-report-sheet dl > div {
+    break-inside: avoid;
+  }
+}

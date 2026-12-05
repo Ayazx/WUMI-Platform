@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -32,7 +34,7 @@ export async function setSharingPosture(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/consents?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");
@@ -55,30 +57,48 @@ export async function approveConsentRequest(formData: FormData) {
     redirect("/patient/consents?err=invalid_argument");
   }
 
+  if (formData.get("approval") !== "requested") {
+    if (
+      (accessLevelRaw !== "read_only" && accessLevelRaw !== "read_write") ||
+      !["0", "7", "30", "90"].includes(expiryDaysRaw)
+    ) {
+      redirect("/patient/consents?err=invalid_argument");
+    }
+    const expiresAt = expiryIsoFromDays(expiryDaysRaw);
+    const restrictions = await supabase.rpc("api_update_consent_scope", {
+      p_consent_id: consentId,
+      p_access_level: accessLevelRaw,
+      p_expires_at: expiresAt,
+      p_clear_expiry: expiryDaysRaw === "0",
+    });
+    if (restrictions.error) {
+      redirect("/patient/consents?err=pending_scope_unavailable");
+    }
+    const checked = await supabase
+      .from("consents")
+      .select("access_level, expires_at")
+      .eq("id", consentId)
+      .eq("status", "proposed")
+      .maybeSingle();
+    if (
+      checked.error ||
+      !checked.data ||
+      checked.data.access_level !== accessLevelRaw ||
+      (expiresAt === null
+        ? checked.data.expires_at !== null
+        : Date.parse(checked.data.expires_at) !== Date.parse(expiresAt))
+    ) {
+      redirect("/patient/consents?err=pending_scope_unavailable");
+    }
+  }
+  // The approval RPC activates the existing proposed row without altering its terms.
   const approveRes = await supabase.rpc("api_approve_consent_request", {
     p_consent_id: consentId,
   });
-
-  if (approveRes.error) {
+  if (approveRes.error)
     redirect(
-      `/patient/consents?err=${encodeURIComponent(approveRes.error.message)}`,
+      `/patient/consents?err=${encodeURIComponent(publicErrorCode(approveRes.error.message))}`,
     );
-  }
-
-  const accessLevel =
-    accessLevelRaw === "read_only" || accessLevelRaw === "read_write"
-      ? accessLevelRaw
-      : null;
-  const expiresAt = expiryIsoFromDays(expiryDaysRaw);
-
-  if (accessLevel || expiresAt) {
-    await supabase.rpc("api_update_consent_scope", {
-      p_consent_id: consentId,
-      p_access_level: accessLevel,
-      p_expires_at: expiresAt,
-      p_clear_expiry: false,
-    });
-  }
 
   revalidatePath("/patient");
   revalidatePath("/patient/consents");
@@ -103,7 +123,7 @@ export async function declineConsentRequest(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/consents?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");
@@ -153,7 +173,7 @@ export async function grantScopedConsent(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/consents?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");
@@ -191,7 +211,7 @@ export async function updateConsentScope(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/consents?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");
@@ -217,7 +237,7 @@ export async function revokeSingleConsent(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/consents?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");
@@ -247,12 +267,11 @@ export async function revokeAllConsents(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/consents?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   const res = (data ?? {}) as { revoked?: number; requests_rejected?: number };
-  const total =
-    Number(res.revoked ?? 0) + Number(res.requests_rejected ?? 0);
+  const total = Number(res.revoked ?? 0) + Number(res.requests_rejected ?? 0);
 
   revalidatePath("/patient");
   revalidatePath("/patient/consents");

@@ -8,25 +8,25 @@
 :root {
   color-scheme: dark;
 
-  --surface-base: #09181b;
-  --surface-band: #0c2124;
-  --surface-raised: #0f2429;
-  --surface-sunken: #061114;
+  --surface-base: #0b0d0e;
+  --surface-band: #0b272a;
+  --surface-raised: #121517;
+  --surface-sunken: #0c1517;
   --surface-hover: #132c31;
 
-  --border: rgba(245, 246, 250, 0.10);
-  --border-strong: rgba(245, 246, 250, 0.20);
+  --border: rgba(211, 238, 234, 0.17);
+  --border-strong: rgba(205, 242, 241, 0.31);
 
-  --text-primary: #f5f6fa;
-  --text-secondary: #d7e3e5;
-  --text-muted: #93a9ac;
+  --text-primary: #f4f8f5;
+  --text-secondary: #d2e0d9;
+  --text-muted: #93a8a0;
   --text-subtle: #7e9699;
 
   --accent: #c7ff2e;
-  --accent-hover: #a7e302;
-  --accent-fg: #041e23;
-  --accent-text: #c7ff2e;
-  --accent-surface: rgba(199, 255, 46, 0.11);
+  --accent-hover: #d6ff5c;
+  --accent-fg: #0a0c05;
+  --accent-text: #00cec9;
+  --accent-surface: rgba(0, 206, 201, 0.12);
 
   --tide: #00cec9;
 
@@ -40,13 +40,21 @@
   --lift-sm: 0 0 0 1px rgba(231, 255, 242, 0.07), 0 1px 2px rgba(2, 12, 15, 0.5);
   --lift-md: 0 0 0 1px rgba(231, 255, 242, 0.08), 0 10px 28px -12px rgba(2, 12, 15, 0.7);
 
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 
   --ease-out-expo: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-standard: cubic-bezier(0.2, 0, 0, 1);
   --ring: var(--accent-text);
+  --shell-glass: rgba(11, 13, 14, 0.92);
+  --site-signal: #c7ff2e;
+  --site-signal-hover: #d6ff5c;
+  --site-signal-ink: #0a0c05;
+  --site-aurora: url("/brand/site-aurora-dark.webp");
+  --site-hero: #091a1d;
+  --qr-ink: #000000;
+  --qr-paper: #ffffff;
 
   --brand-mark-w: #3db597;
   --brand-mark-dot: #e8f4f6;
@@ -56,6 +64,7 @@
 
 [data-theme="light"] {
   color-scheme: light;
+  --shell-glass: rgba(247,247,241,.94);
 
   --surface-base: #f7f7f1;
   --surface-band: #f1f8dd;
@@ -95,8 +104,12 @@
   --auth-guilloche: repeating-linear-gradient(135deg, transparent 0 6px, rgba(13, 20, 16, 0.055) 6px 7px);
 }
 
-[data-theme="sky"] {
+[data-theme="sky"],
+[data-theme="light"] .wumi-auth {
   color-scheme: light;
+  --shell-glass: rgba(242,250,252,.94);
+  --site-aurora: url("/brand/site-aurora-light.webp");
+  --site-hero: #e4f4f4;
 
   --surface-base: #f2fafc;
   --surface-band: #e1f6f7;
@@ -104,19 +117,20 @@
   --surface-sunken: #e8f4f6;
   --surface-hover: #d8eff2;
 
-  --border: rgba(18, 49, 58, 0.12);
-  --border-strong: rgba(18, 49, 58, 0.22);
+  --border: rgba(18, 49, 58, 0.17);
+  --border-strong: rgba(18, 49, 58, 0.32);
 
   --text-primary: #12313a;
   --text-secondary: #244852;
   --text-muted: #48656c;
   --text-subtle: #516d73;
 
-  --accent: #0d5c70;
-  --accent-hover: #0a4a5b;
-  --accent-fg: #ffffff;
-  --accent-text: #0a4a5b;
-  --accent-surface: rgba(13, 92, 112, 0.10);
+  --accent: var(--site-signal);
+  --accent-hover: var(--site-signal-hover);
+  --accent-fg: var(--site-signal-ink);
+  --accent-text: #0a6f6d;
+  --accent-surface: rgba(10, 111, 109, 0.10);
+  --ring: #0d5c70;
 
   --tide: #0a6f6d;
 
@@ -138,6 +152,7 @@
 
 [data-theme="navy"] {
   color-scheme: dark;
+  --shell-glass: rgba(10,24,34,.94);
 
   --surface-base: #0a1822;
   --surface-band: #0f2230;
@@ -224,11 +239,7 @@ body {
   font-feature-settings: "tnum" 1;
 }
 
-/* Guarantee WCAG AAA contrast on every solid accent CTA across all routes,
- * including routes still carrying `bg-accent text-ink`:
- * Lagoon Ink dark: #041e23 on #c7ff2e (14.6:1).
- * Clinic Paper light: #f7f7f1 on #0a0a0a (18.4:1).
- */
+/* Keep the matching foreground on solid actions in each clinical theme. */
 button.bg-accent,
 a.bg-accent,
 .bg-accent {
@@ -236,9 +247,69 @@ a.bg-accent,
   color: var(--accent-fg) !important;
 }
 
+/* The public website uses Geist, a graphite or ice canvas, a tide focus ring
+ * and a lime action. Clinic Paper and Navy remain optional workstation themes. */
+::selection { background: var(--site-signal); color: var(--site-signal-ink); }
+.wumi-shell-header, .wumi-auth-header {
+  background: var(--shell-glass);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+.wumi-shell-header :is(button, a, select) { min-height: 44px; }
+.wumi-shell-header button[aria-haspopup="dialog"] { min-width: 44px; }
+.wumi-auth {
+  background-color: var(--surface-base);
+  color: var(--text-primary);
+}
+.wumi-auth-stage {
+  background: var(--site-hero) var(--site-aurora) center / cover no-repeat;
+}
+.wumi-auth h1, .wumi-auth h2, .wumi-shell main h1 {
+  font-weight: 550;
+  letter-spacing: -.031em;
+  text-wrap: balance;
+}
+@media screen {
+  .wumi-shell main h1 { font-size: clamp(1.625rem, 2.4vw, 2.5rem); line-height: 1.12; }
+}
+.wumi-auth h1 { font-size: clamp(1.65rem, 2.5vw, 2.25rem); line-height: 1.1; }
+.wumi-auth button[type="submit"].bg-accent {
+  min-height: 48px;
+  border-radius: 999px;
+  font-size: .9375rem;
+  font-weight: 570;
+  background-color: var(--accent);
+  color: var(--accent-fg);
+}
+.wumi-auth button[type="submit"].bg-accent:hover:enabled {
+  background-color: var(--accent-hover);
+}
+.wumi-shell nav a[aria-current="page"] { box-shadow: inset 2px 0 0 var(--tide); }
+.wumi-site-wordmark { height: auto; width: 72px; }
+.wumi-skip-link {
+  position: fixed;
+  inset: 8px auto auto 12px;
+  z-index: 60;
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  color: var(--site-signal-ink);
+  background: var(--site-signal);
+  transform: translateY(calc(-100% - 24px));
+}
+.wumi-skip-link:focus-visible { transform: translateY(0); }
+@media (forced-colors: active) {
+  .wumi-shell nav a[aria-current="page"] { outline: 1px solid LinkText; }
+}
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+  .wumi-logo-full { filter: brightness(0); }
+}
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .wumi-logo-full { filter: brightness(0) invert(1); }
+}
+
 /* Theme picker swatches — defined here so components stay free of raw colour literals. */
 .theme-swatch-dark {
-  background: linear-gradient(135deg, #09181b 55%, #c7ff2e 55%);
+  background: linear-gradient(135deg, #0b0d0e 55%, #c7ff2e 55%);
 }
 
 .theme-swatch-light {
@@ -246,7 +317,7 @@ a.bg-accent,
 }
 
 .theme-swatch-sky {
-  background: linear-gradient(135deg, #f2fafc 55%, #126e84 55%);
+  background: linear-gradient(135deg, #f2fafc 55%, #0a6f6d 55%);
 }
 
 .theme-swatch-navy {
@@ -258,7 +329,6 @@ a.bg-accent,
  */
 .wumi-logo-full {
   filter: brightness(0) invert(1);
-  transition: filter 220ms var(--ease-standard);
 }
 
 [data-theme="light"] .wumi-logo-full,
@@ -341,7 +411,7 @@ a.bg-accent,
 }
 
 .wumi-popover-in {
-  animation: wumi-popover-in 200ms var(--ease-out-expo) both;
+  animation: wumi-popover-in 260ms var(--ease-out-expo) both;
 }
 
 .wumi-sheen {
@@ -372,6 +442,11 @@ a.bg-accent,
   );
 }
 
+/* Field boundaries need to remain distinguishable on both the raised card and input fill. */
+:where(input, textarea, select).border-line-strong:where(:not(:focus-visible, :disabled, [aria-invalid="true"])) {
+  border-color: var(--text-subtle);
+}
+
 /* Keyboard users must always see where they are (WCAG 2.2 AA). */
 :focus-visible {
   outline: 2px solid var(--ring);
@@ -382,9 +457,15 @@ a.bg-accent,
   *,
   *::before,
   *::after {
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .wumi-enter, .wumi-popover-in, .wumi-bar-rise, .wumi-line-draw {
+    animation: none !important;
   }
 
   .wumi-sheen::after {
@@ -431,6 +512,7 @@ a.bg-accent,
     filter: brightness(0) !important;
   }
 
+  dialog,
   nav,
   aside[data-shell-sidebar],
   .print\:hidden {

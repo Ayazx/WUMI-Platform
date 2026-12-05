@@ -6,6 +6,7 @@ import {
   readDashboardCapabilities,
   resolveOrganizationId,
   visibleLinks,
+  workstationDestinations,
 } from "../src/lib/dashboard-nav.ts";
 
 const all = (value) => Object.fromEntries(CAPABILITY_KEYS.map((key) => [key, value]));
@@ -224,4 +225,16 @@ test("G-18 capability cache: bounded maxEntries evicts oldest and missing userId
   await readDashboardCapabilities(supabase, "org-2", { userId: null, cache });
   await readDashboardCapabilities(supabase, "org-2", { userId: "", cache });
   assert.equal(calls, 5);
+});
+
+
+test("workstation and search share the same capability-filtered destinations", () => {
+  const ordinary = workstationDestinations({ lab: true }, [facility("clinic", "lab_technician")]);
+  assert.equal(ordinary.find((item) => item.key === "lab").label, "Lab orders");
+  assert.ok(ordinary.some((item) => item.key === "analytics"));
+  assert.ok(!ordinary.some((item) => ["pharmacy", "billing", "platform"].includes(item.key)));
+  assert.equal(ordinary.find((item) => item.key === "staff").label, "Accept staff invitation");
+  const administrator = workstationDestinations(null, [facility("clinic", "super_admin")]);
+  assert.ok(administrator.some((item) => item.key === "platform"));
+  assert.equal(administrator.find((item) => item.key === "staff").label, "Staff & invitations");
 });

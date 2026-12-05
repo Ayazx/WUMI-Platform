@@ -1,25 +1,14 @@
-import {
-  KeyRound,
-  Lock,
-  ShieldAlert,
-  ShieldCheck,
-  Trash2,
-  UserCheck,
-  UserX,
-} from "lucide-react";
+import tableStyles from "@/components/ui/desk-table.module.css";
+import { ReviewForm } from "@/components/ui/review-form";
+import { KeyRound, ShieldAlert, ShieldCheck, Trash2, UserCheck, UserX } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
-import { PasswordInput } from "@/components/ui/password-input";
 import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
-import {
-  readFacilities,
-  selectedFacility,
-  selectedFacilityDetail,
-} from "@/lib/facility-context";
+import { readFacilities, selectedFacility, selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { approveStaffDetail, clearStaffOverride, setStaffOverride } from "./actions";
 
@@ -149,13 +138,11 @@ export default async function StaffDetailPage({
     );
   }
 
-  const [
-    { data: usersData, error: usersError },
-    { data: catalogData, error: catalogError },
-  ] = await Promise.all([
-    supabase.rpc("api_list_admin_users"),
-    supabase.rpc("api_get_permission_catalog"),
-  ]);
+  const [{ data: usersData, error: usersError }, { data: catalogData, error: catalogError }] =
+    await Promise.all([
+      supabase.rpc("api_list_admin_users"),
+      supabase.rpc("api_get_permission_catalog"),
+    ]);
 
   const users = parseArray<AdminUserRow>(usersData);
   const catalog = parseCatalog(catalogData);
@@ -192,9 +179,7 @@ export default async function StaffDetailPage({
 
   const effectiveRole = user.role ?? user.requested_role ?? null;
   const roleDefaultPermissions = effectiveRole
-    ? catalog.role_permissions
-        .filter((rp) => rp.role === effectiveRole)
-        .map((rp) => rp.permission)
+    ? catalog.role_permissions.filter((rp) => rp.role === effectiveRole).map((rp) => rp.permission)
     : [];
 
   const defaultApproveRole =
@@ -232,15 +217,11 @@ export default async function StaffDetailPage({
           </Banner>
         )}
         {sp.err && sp.err !== "reauth_failed" && <Banner tone="warn">{refusal(sp.err)}</Banner>}
-        {sp.ok === "approved" && (
-          <Banner>Staff member approved and role assigned.</Banner>
-        )}
+        {sp.ok === "approved" && <Banner>Staff member approved and role assigned.</Banner>}
         {sp.ok === "override_set" && (
           <Banner>Permission override applied and recorded in the audit log.</Banner>
         )}
-        {sp.ok === "override_cleared" && (
-          <Banner>Permission override cleared.</Banner>
-        )}
+        {sp.ok === "override_cleared" && <Banner>Permission override cleared.</Banner>}
         {usersError && <Banner tone="warn">{refusal(usersError.message)}</Banner>}
         {catalogError && <Banner tone="warn">{refusal(catalogError.message)}</Banner>}
       </div>
@@ -314,9 +295,7 @@ export default async function StaffDetailPage({
               >
                 <span>{s.display}</span>
                 {s.is_primary && (
-                  <span className="font-mono text-[10px] uppercase tracking-[0.06em]">
-                    Primary
-                  </span>
+                  <span className="font-mono text-[10px] uppercase tracking-[0.06em]">Primary</span>
                 )}
               </span>
             ))}
@@ -324,11 +303,39 @@ export default async function StaffDetailPage({
         </SectionCard>
       )}
 
+      <SectionCard
+        title={
+          effectiveRole
+            ? `Default permissions for ${effectiveRole.replace(/_/g, " ")}`
+            : "Role default permissions"
+        }
+        titleId="role-defaults-heading"
+        description="Baseline permissions granted automatically by this account's assigned role before overrides."
+      >
+        {roleDefaultPermissions.length === 0 ? (
+          <p className="text-sm text-ink-3">
+            No baseline permissions are mapped to this role in the current permission catalog.
+          </p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {roleDefaultPermissions.map((perm) => (
+              <span
+                key={perm}
+                title={permissionDescriptions.get(perm) || undefined}
+                className="inline-flex items-center rounded-[var(--radius-sm)] border border-line bg-sunken px-2.5 py-1 font-mono text-xs text-ink-2"
+              >
+                {perm}
+              </span>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
       <div className="grid gap-6 lg:grid-cols-2">
         <SectionCard
           title={`Active permission overrides · ${overrides.length}`}
           titleId="active-overrides-heading"
-          description="Explicit grants or denies layered on top of this staff member's role defaults. Deny overrides take precedence."
+          description="Individual changes to this person’s role. A removal takes precedence over a grant."
           noPadding
         >
           {overrides.length === 0 ? (
@@ -338,8 +345,13 @@ export default async function StaffDetailPage({
               description="This account currently inherits only the default permissions of its assigned role."
             />
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
+            <div
+              className="overflow-x-auto"
+              tabIndex={0}
+              role="region"
+              aria-label="Scrollable table"
+            >
+              <table className={`${tableStyles.table} w-full border-collapse text-left text-sm`}>
                 <caption className="sr-only">Active permission overrides</caption>
                 <thead>
                   <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
@@ -370,13 +382,13 @@ export default async function StaffDetailPage({
                         key={`${ov.permission}-${ov.facility_id ?? "global"}-${idx}`}
                         className="align-top transition-colors hover:bg-hover/60"
                       >
-                        <td className="px-5 py-3">
+                        <td data-label="Permission" data-wide className="px-5 py-3">
                           <div className="font-mono text-xs font-semibold text-ink">
                             {ov.permission}
                           </div>
                           {desc && <div className="mt-0.5 text-xs text-ink-3">{desc}</div>}
                         </td>
-                        <td className="px-5 py-3">
+                        <td data-label="Effect" className="px-5 py-3">
                           <span
                             className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${
                               isDeny
@@ -392,29 +404,27 @@ export default async function StaffDetailPage({
                             {ov.effect}
                           </span>
                         </td>
-                        <td className="px-5 py-3 text-xs text-ink-2">{scopeLabel}</td>
-                        <td className="px-5 py-3 text-right">
-                          <form action={clearStaffOverride} className="inline-flex items-center gap-2">
+                        <td data-label="Scope" className="px-5 py-3 text-xs text-ink-2">
+                          {scopeLabel}
+                        </td>
+                        <td data-label="Action" data-wide className="px-5 py-3 text-right">
+                          <ReviewForm
+                            action={clearStaffOverride}
+                            title="Remove individual permission change"
+                            description={`Restore the role default for ${user.display_name || user.email}. Scope: ${scopeLabel}.`}
+                            confirmLabel="Restore role default"
+                            password
+                            fields={[["permission", "Permission"]]}
+                            className="inline-flex items-center gap-2"
+                          >
                             <input type="hidden" name="targetUserId" value={user.id} />
                             <input type="hidden" name="permission" value={ov.permission} />
-                            <input
-                              type="hidden"
-                              name="facilityId"
-                              value={ov.facility_id ?? ""}
-                            />
-                            <PasswordInput
-                              name="stepupPassword"
-                              required
-                              autoComplete="current-password"
-                              placeholder="Password"
-                              aria-label={`Confirm password to clear ${ov.permission}`}
-                              className="h-7 w-32 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 text-xs text-ink"
-                            />
+                            <input type="hidden" name="facilityId" value={ov.facility_id ?? ""} />
                             <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-danger/40 hover:bg-danger-surface hover:text-danger">
                               <Trash2 className="h-3 w-3" aria-hidden="true" />
-                              <span>Clear</span>
+                              <span>Restore role default</span>
                             </SubmitButton>
-                          </form>
+                          </ReviewForm>
                         </td>
                       </tr>
                     );
@@ -434,7 +444,19 @@ export default async function StaffDetailPage({
               : "Step-up password required. Changes are logged in the security audit trail."
           }
         >
-          <form action={setStaffOverride} className="space-y-4">
+          <ReviewForm
+            action={setStaffOverride}
+            title="Review permission change"
+            description={`Review the access change for ${user.display_name || user.email} at ${activeFacilityName ?? "all facilities in scope"} before confirming with your password.`}
+            confirmLabel="Save permission change"
+            password
+            fields={[
+              ["permission", "Permission"],
+              ["effect", "Change"],
+              ["reason", "Reason"],
+            ]}
+            className="space-y-4"
+          >
             <input type="hidden" name="targetUserId" value={user.id} />
             <input type="hidden" name="facilityId" value={activeFacilityId ?? ""} />
 
@@ -464,8 +486,8 @@ export default async function StaffDetailPage({
               <label className="block text-sm">
                 <span className="mb-1.5 block text-xs font-medium text-ink-2">Effect</span>
                 <select name="effect" defaultValue="grant" className={INPUT_CLASS}>
-                  <option value="grant">Grant permission</option>
-                  <option value="deny">Deny permission</option>
+                  <option value="grant">Add access</option>
+                  <option value="deny">Remove access</option>
                 </select>
               </label>
 
@@ -480,67 +502,15 @@ export default async function StaffDetailPage({
               </label>
             </div>
 
-            <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 p-3.5">
-              <div className="text-sm">
-                <label
-                  htmlFor="staff-stepup-password"
-                  className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-ink-2"
-                >
-                  <Lock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-                  <span>Confirm with your password (step-up)</span>
-                </label>
-                <PasswordInput
-                  id="staff-stepup-password"
-                  name="stepupPassword"
-                  required
-                  autoComplete="current-password"
-                  placeholder="Enter your account password"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <p className="mt-1.5 text-xs text-ink-3">
-                Permission overrides are high-privilege security actions and require fresh password
-                verification.
-              </p>
-            </div>
-
             <div className="flex items-center justify-end">
               <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
                 <KeyRound className="h-4 w-4" aria-hidden="true" />
-                <span>Apply override</span>
+                <span>Review permission change</span>
               </SubmitButton>
             </div>
-          </form>
+          </ReviewForm>
         </SectionCard>
       </div>
-
-      <SectionCard
-        title={
-          effectiveRole
-            ? `Default permissions for ${effectiveRole.replace(/_/g, " ")}`
-            : "Role default permissions"
-        }
-        titleId="role-defaults-heading"
-        description="Baseline permissions granted automatically by this account's assigned role before overrides."
-      >
-        {roleDefaultPermissions.length === 0 ? (
-          <p className="text-sm text-ink-3">
-            No baseline permissions are mapped to this role in the current permission catalog.
-          </p>
-        ) : (
-          <div className="flex flex-wrap gap-2">
-            {roleDefaultPermissions.map((perm) => (
-              <span
-                key={perm}
-                title={permissionDescriptions.get(perm) || undefined}
-                className="inline-flex items-center rounded-[var(--radius-sm)] border border-line bg-sunken px-2.5 py-1 font-mono text-xs text-ink-2"
-              >
-                {perm}
-              </span>
-            ))}
-          </div>
-        )}
-      </SectionCard>
     </div>
   );
 }

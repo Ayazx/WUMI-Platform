@@ -43,13 +43,13 @@ async function signIn(email) {
   });
   const page = await context.newPage();
   await page.goto(`${BASE}/login`);
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
   const code = execFileSync("node", ["scripts/dev-totp.mjs", email], { encoding: "utf8" }).trim();
   await page.getByPlaceholder("000000").fill(code);
-  await page.getByRole("button", { name: "Verify" }).click();
+  await page.getByRole("button", { name: "Verify code" }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
   return page;
 }
@@ -64,8 +64,8 @@ console.log(`demo → ${BASE}, screenshots in ${OUT}`);
 const nurse = await signIn("nurse@wumihealth.dev");
 await shot(nurse, "overview");
 await nurse.goto(`${BASE}/reception`);
-await nurse.getByLabel("CNIC or card").fill(CNIC);
-await nurse.getByRole("button", { name: "Search" }).click();
+await nurse.getByLabel("National ID (CNIC) or Wumi App ID").fill(CNIC);
+await nurse.getByRole("button", { name: "Find patient" }).click();
 await nurse.getByText("WMH-", { exact: false }).first().waitFor();
 await shot(nurse, "reception-found");
 
@@ -138,9 +138,9 @@ await shot(pharmacy, "pharmacy-dispensed");
 // ── the money ─────────────────────────────────────────────────────────────────
 const cashier = await signIn("clinic.admin@wumihealth.dev");
 await cashier.goto(`${BASE}/queue`);
-const arrived = cashier.locator("tr", { has: cashier.getByRole("button", { name: "Bill" }) }).first();
+const arrived = cashier.locator("tr", { has: cashier.getByRole("button", { name: "Open billing" }) }).first();
 must((await arrived.count()) > 0, "no arrived appointment to bill");
-await arrived.getByRole("button", { name: "Bill" }).click();
+await arrived.getByRole("button", { name: "Open billing" }).click();
 // The bill action lands on the invoice it just created, so the demo follows the URL rather than
 // guessing which invoice is newest.
 await cashier.waitForURL(/\/billing\/[0-9a-f-]{36}$/, { timeout: 20_000 });

@@ -1,3 +1,4 @@
+import { testOrigin } from "./support/local-server";
 import { expect, test, type Browser } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
@@ -18,7 +19,7 @@ async function signIn(browser: Browser, email: string) {
   });
   const page = await context.newPage();
   await page.goto("/login");
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
@@ -26,7 +27,7 @@ async function signIn(browser: Browser, email: string) {
     encoding: "utf8",
   });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   return { context, page };
 }
@@ -34,9 +35,9 @@ async function signIn(browser: Browser, email: string) {
 test.setTimeout(180_000);
 
 for (const [email, label] of [
-  ["clinic.admin@wumihealth.dev", "Billing"],
-  ["doctor@wumihealth.dev", "Worklist"],
-  ["lab.tech@wumihealth.dev", "Lab"],
+  ["clinic.admin@wumihealth.dev", "Invoices"],
+  ["doctor@wumihealth.dev", "My clinical work"],
+  ["lab.tech@wumihealth.dev", "Lab orders"],
 ] as const) {
   const short = email.split("@")[0];
 
@@ -47,13 +48,12 @@ for (const [email, label] of [
       const nav = page.getByRole("navigation", { name: "Main" });
       await expect(nav).toBeVisible();
       const link = nav.getByRole("link", { name: label, exact: true });
-      if (await link.count()) {
-        await link.focus();
-        const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
-        expect(focused).toBe(label);
-        await page.keyboard.press("Enter");
-        await expect(page).not.toHaveURL(/\/$/);
-      }
+      await expect(link).toBeVisible();
+      await link.focus();
+      const focused = await page.evaluate(() => document.activeElement?.textContent?.trim());
+      expect(focused).toBe(label);
+      await page.keyboard.press("Enter");
+      await expect(page).not.toHaveURL(/\/$/);
 
       await page.setViewportSize({ width: 390, height: 844 });
       for (const route of ["/", "/queue", "/sessions"]) {
@@ -121,7 +121,7 @@ test("facility switch clears patient-scoped context and sets the chosen org", as
     try {
       await context.addCookies([
         "wumi_patient_id", "wumi_encounter_id", "wumi_invoice_id", "wumi_inbox_selection",
-      ].map((name) => ({ name, value: "stale-context", url: "http://127.0.0.1:3100" })));
+      ].map((name) => ({ name, value: "stale-context", url: testOrigin })));
       await page.goto("/");
       await expect(page.getByRole("button", { name: "Switch facility" })).toBeVisible();
       await page.locator("#active-facility").selectOption(otherOrg);

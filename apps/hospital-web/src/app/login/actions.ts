@@ -1,9 +1,11 @@
 "use server";
 
+import { finishSignIn } from "@/lib/auth/finish-sign-in";
+
 import { redirect } from "next/navigation";
 import { serverClaims } from "@/lib/auth/claims";
 import { refusal } from "@/lib/errors";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createAuthSupabase } from "@/lib/supabase/server";
 
 export type SignInState = { error: string | null };
 
@@ -16,7 +18,7 @@ export async function signIn(
 
   if (!email || !password) return { error: "Email and password are required." };
 
-  const supabase = await createServerSupabase();
+  const supabase = await createAuthSupabase();
   const { error } = await supabase.auth.signInWithPassword({
     email,
     password,
@@ -44,8 +46,8 @@ export async function signIn(
 
   // Patients without a staff MFA factor land directly in the patient portal.
   if (!hasVerifiedTotp && claims.role === "patient") {
-    redirect("/patient");
+    return finishSignIn("/patient");
   }
 
-  redirect("/");
+  return finishSignIn("/");
 }

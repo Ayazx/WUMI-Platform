@@ -1,14 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { signInPatient } from "./support/staff";
+import { seedQuery } from "./support/seed";
 
 const FAMILY_PATH = "/patient/family";
 const THEMES = ["dark", "light", "sky", "navy"] as const;
-
-const SEEDED_DEPENDENT = "Amina Patient";
-const DEPENDENT_GIVEN = "Zainab";
-const DEPENDENT_FAMILY = "Test";
-const DEPENDENT_FULL = `${DEPENDENT_GIVEN} ${DEPENDENT_FAMILY}`;
 
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -45,18 +41,29 @@ test.describe("Family proxy care", () => {
   test("patient sees seeded dependent, adds a child dependent, checks 4-theme axe, and removes only the new link", async ({
     page,
   }) => {
+    const seeded = JSON.parse(seedQuery(`SELECT json_build_object(
+      'name', concat_ws(' ', p.given_name, p.family_name), 'birthDate', p.birth_date, 'appId', p.app_id)
+      FROM public.patients p
+      JOIN public.patient_relationships r ON r.patient_id = p.id
+      JOIN auth.users u ON u.id = r.proxy_user_id
+      WHERE p.id = 'c9000000-0000-0000-0000-000000000001'
+        AND u.email = 'patient@wumihealth.dev' AND r.status = 'active'
+      LIMIT 1`)) as { name: string; birthDate: string; appId: string };
+    const given = "Zainab";
+    const family = `Test${Date.now()}`;
+    const fullName = `${given} ${family}`;
     await signInPatient(page);
     await page.goto(FAMILY_PATH);
-    await expect(page.getByRole("heading", { name: "Family & Dependents" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Family and caregivers" })).toBeVisible();
 
     const dependentsRegion = page.getByRole("region", { name: "Dependents I manage" });
     const seededCard = dependentsRegion
       .getByRole("listitem")
-      .filter({ hasText: SEEDED_DEPENDENT })
+      .filter({ hasText: seeded.name })
       .first();
-    await expect(seededCard.getByRole("heading", { name: SEEDED_DEPENDENT })).toBeVisible();
-    await expect(seededCard.getByText(/^WMH-/).first()).toBeVisible();
-    await expect(seededCard.getByText("2021-05-14")).toBeVisible();
+    await expect(seededCard.getByRole("heading", { name: seeded.name })).toBeVisible();
+    await expect(seededCard.getByText(seeded.appId, { exact: true })).toBeVisible();
+    await expect(seededCard.getByText(seeded.birthDate, { exact: true })).toBeVisible();
 
     const cardsBefore = await dependentsRegion.getByRole("listitem").count();
 
@@ -64,8 +71,8 @@ test.describe("Family proxy care", () => {
     const dialog = page.getByRole("dialog", { name: "Add family dependent" });
     await expect(dialog).toBeVisible();
 
-    await dialog.getByLabel("Given name").fill(DEPENDENT_GIVEN);
-    await dialog.getByLabel("Family name").fill(DEPENDENT_FAMILY);
+    await dialog.getByLabel("Given name").fill(given);
+    await dialog.getByLabel("Family name").fill(family);
     await dialog.getByLabel("Gender").selectOption("female");
     await dialog.getByLabel("Birth date").fill("2022-03-15");
     await dialog.getByLabel("Relationship to you").selectOption("child");
@@ -74,16 +81,17 @@ test.describe("Family proxy care", () => {
 
     const card = dependentsRegion
       .getByRole("listitem")
-      .filter({ hasText: DEPENDENT_FULL })
+      .filter({ hasText: fullName })
       .first();
-    await expect(card.getByRole("heading", { name: DEPENDENT_FULL })).toBeVisible();
+    await expect(card.getByRole("heading", { name: fullName })).toBeVisible();
     await expect(card.getByText(/^WMH-/).first()).toBeVisible();
     await expect(card.getByText("2022-03-15")).toBeVisible();
 
     await expectNoAxeViolationsAcrossThemes(page, "patient family (dependents)");
 
-    await card.getByRole("button", { name: `Remove link to ${DEPENDENT_FULL}` }).click();
+    await card.getByText("Remove dependent link", { exact: true }).click();
+    await card.getByRole("button", { name: `Remove link to ${fullName}` }).click();
     await expect(dependentsRegion.getByRole("listitem")).toHaveCount(cardsBefore);
-    await expect(seededCard.getByRole("heading", { name: SEEDED_DEPENDENT })).toBeVisible();
+    await expect(seededCard.getByRole("heading", { name: seeded.name })).toBeVisible();
   });
 });

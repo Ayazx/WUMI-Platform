@@ -1,3 +1,4 @@
+import styles from "./workspace.module.css";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MotionEnter } from "@/components/motion/motion-enter";
@@ -5,13 +6,15 @@ import { Banner } from "@/components/ui/banner";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { refusal } from "@/lib/errors";
 import {
-  ActionGrid,
   KpiGrid,
   WorkspaceAnalyticsPulse,
   WorkspaceHeader,
   WorkspaceListSection,
+  QueueRow,
+  ActionGrid,
+  orderPriority,
   extractRoleDailyBarData,
-  type ActionCardItem,
+  facilityDayOrdinal,
   type KpiItem,
 } from "./workspace-ui";
 
@@ -37,20 +40,23 @@ export async function PharmacistWorkspace({
   aal?: string | null;
 }) {
   const [{ data, error }, analyticsRes] = await Promise.all([
-    supabase.rpc("api_get_pharmacy_inbox", {}),
+    supabase.rpc("api_get_pharmacy_inbox", { p_limit: 50, p_offset: 0 }),
     supabase.rpc("api_get_role_analytics", {
       p_organization_id: facility.id,
       p_role_view: "pharmacy",
-      p_days: 14,
+      p_days: 90,
     }),
   ]);
   const rows = (data ?? []) as PrescriptionRow[];
 
   const unclaimed = rows.filter((r) => !r.accepted).length;
-  const readyToDispense = rows.filter(
+  const claimedForReview = rows.filter(
     (r) => r.accepted && r.status === "active",
   ).length;
-  const topScripts = rows.slice(0, 6);
+  const topScripts = [...rows].sort((a, b) =>
+    orderPriority(a.priority) - orderPriority(b.priority) ||
+    (a.authored_on || "").localeCompare(b.authored_on || ""),
+  ).slice(0, 6);
   const pulseData = !analyticsRes.error
     ? extractRoleDailyBarData(analyticsRes.data, "dispensed", "routed")
     : [];
@@ -58,69 +64,83 @@ export async function PharmacistWorkspace({
   const kpis: KpiItem[] = [
     {
       label: "Unclaimed prescriptions",
-      value: unclaimed,
+      value: error ? "Unavailable" : unclaimed,
       detail: "Drug names masked until claimed",
-      href: "/pharmacy",
       tone: unclaimed > 0 ? "warn" : "default",
     },
     {
-      label: "Claimed ready to dispense",
-      value: readyToDispense,
-      detail: "Active scripts awaiting safety check & dispense",
-      href: "/pharmacy",
+      label: "Claimed prescriptions",
+      value: error ? "Unavailable" : claimedForReview,
+      detail: "Active prescriptions to review",
       tone: "accent",
     },
     {
-      label: "Total in inbox",
-      value: rows.length,
-      detail: "Prescriptions routed to this dispensary",
-      href: "/pharmacy",
+      label: rows.length === 50 ? "Inbox snapshot" : "Total in inbox",
+      value: error ? "Unavailable" : rows.length,
+      detail: rows.length === 50 ? "Counts cover the first 50 routed prescriptions" : "Prescriptions routed to this dispensary",
     },
   ];
 
-  const actions: ActionCardItem[] = [
-    {
-      href: "/pharmacy",
-      title: "Open Pharmacy Inbox",
-      description:
-        "Claim masked prescriptions, review fail-closed safety checks, and dispense.",
-      emphasis: "primary",
-    },
-    {
-      href: "/dashboard?view=pharmacy",
-      title: "Open Analytics Dashboard",
-      description:
-        "Inspect 14-day dispense throughput, clinical safety holds, overrides, and turnaround.",
-    },
-  ];
 
   return (
-    <div>
+    <div className={styles.layout}>
       <MotionEnter delayMs={0}>
         <WorkspaceHeader
-          eyebrow="Dispensary Workbench"
+          eyebrow="Pharmacy"
           title={facility.name}
-          subtitle="Pre-claim drug masking, clinical safety checks, and step-up dispensing."
+          subtitle="Review prescriptions and the next steps for each order."
           email={email}
           role="pharmacist"
           aal={aal}
           timezone={facility.timezone}
+          primaryAction={{ label: "Review prescriptions", href: "/pharmacy" }}
           analyticsHref="/dashboard?view=pharmacy"
         />
       </MotionEnter>
 
-      {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
+      <KpiGrid items={kpis} />
 
-      <MotionEnter delayMs={50}>
-        <KpiGrid items={kpis} />
+      {error && (
+        <Banner tone="danger">
+          {refusal(error.message)} <Link href="/pharmacy" className="font-medium underline">Open pharmacy inbox</Link>
+        </Banner>
+      )}
+
+      {!error && (
+        <MotionEnter className={styles.work}>
+          <WorkspaceListSection
+            title="Prescription queue"
+            count={rows.length}
+            emptyMessage="No prescriptions are routed to this pharmacy right now."
+          >
+            {topScripts.map((script) => (
+              <QueueRow
+                key={script.id}
+                title={script.accepted ? "Claimed prescription" : "Prescription to claim"}
+                detail={[script.patient_app_id, script.pharmacy_display_category, !script.accepted && "Medicine name hidden until claimed"].filter(Boolean).join(" · ")}
+                priority={script.priority}
+                state={<StatusBadge status={script.status} />}
+                href="/pharmacy"
+                action={script.accepted ? "Open for review" : "Open to claim"}
+              />
+            ))}
+          </WorkspaceListSection>
+        </MotionEnter>
+      )}
+
+      <MotionEnter className={styles.tools}>
+        <ActionGrid heading="Pharmacy actions" items={[
+          { href: "/pharmacy?view=refills", title: "Refill requests", description: "Review requests routed to this facility." },
+        ]} />
       </MotionEnter>
 
       {pulseData.length > 0 && (
-        <MotionEnter delayMs={90}>
+        <MotionEnter delayMs={80}>
           <WorkspaceAnalyticsPulse
-            title="14-Day Dispensary Throughput"
+            title="Prescriptions received and dispensed"
+            endDay={facilityDayOrdinal(facility.timezone)}
             description="Completed dispenses compared against prescriptions routed to this dispensary."
-            ariaLabel="14-day pharmacy dispenses vs routed prescriptions chart"
+            ariaLabel="pharmacy dispenses vs routed prescriptions chart"
             dashboardHref="/dashboard?view=pharmacy"
             data={pulseData}
             series={[
@@ -131,55 +151,7 @@ export async function PharmacistWorkspace({
         </MotionEnter>
       )}
 
-      <MotionEnter delayMs={130}>
-        <ActionGrid heading="Dispensary actions" items={actions} />
-      </MotionEnter>
-
-      <MotionEnter delayMs={170}>
-        <WorkspaceListSection
-          title="Prescription queue"
-          count={topScripts.length}
-          actionHref="/pharmacy"
-          actionLabel="Open Pharmacy Inbox"
-          emptyMessage="No prescriptions are routed to this pharmacy right now."
-        >
-          {topScripts.map((script) => (
-            <li
-              key={script.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-hover/40"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs text-ink-2">
-                    {script.patient_app_id}
-                  </span>
-                  <span className="text-xs font-medium uppercase tracking-wide text-warn">
-                    {script.priority}
-                  </span>
-                  <StatusBadge
-                    status={script.accepted ? "claimed" : script.status}
-                  />
-                </div>
-                <p className="mt-0.5 truncate text-xs text-ink-3">
-                  {script.pharmacy_display_category ?? "General category"}
-                  {!script.accepted && (
-                    <span className="text-ink-3">
-                      {" "}
-                      · Drug masked until claimed
-                    </span>
-                  )}
-                </p>
-              </div>
-              <Link
-                href="/pharmacy"
-                className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-surface"
-              >
-                {script.accepted ? "Review & dispense →" : "Claim script →"}
-              </Link>
-            </li>
-          ))}
-        </WorkspaceListSection>
-      </MotionEnter>
+      {analyticsRes.error && <p role="status" className="mt-6 text-sm text-ink-3">Activity trends are unavailable.</p>}
     </div>
   );
 }

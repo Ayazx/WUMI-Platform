@@ -1,7 +1,7 @@
 "use server";
 
 import { isUnreachable, refusal } from "@/lib/errors";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createAuthSupabase } from "@/lib/supabase/server";
 
 export type ForgotPasswordState = {
   submitted: boolean;
@@ -21,7 +21,7 @@ export async function requestPasswordReset(
     return { submitted: false, error: "Enter a valid email address." };
   }
 
-  const supabase = await createServerSupabase();
+  const supabase = await createAuthSupabase();
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
     redirectTo: `${APP_URL}/login/reset-password`,
   });

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { refusal } from "@/lib/errors";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createAuthSupabase } from "@/lib/supabase/server";
 
 export type RegisterState = {
   error: string | null;
@@ -31,7 +31,7 @@ export async function registerPatient(
     return { error: "Password must be at least 12 characters long." };
   }
 
-  const supabase = await createServerSupabase();
+  const supabase = await createAuthSupabase();
   const { data, error } = await supabase.auth.signUp({
     email,
     password,

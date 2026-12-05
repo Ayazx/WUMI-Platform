@@ -1,3 +1,4 @@
+import { PatientSections } from "@/components/patient/patient-sections";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -109,52 +110,59 @@ export default async function PatientMedicationsPage({
   let selfFacts: MedicalFactItem[] = [];
   let refills: PrescriptionRefillItem[] = [];
   let adherence: MedicationAdherenceSummary | null = null;
+  let historyUnavailable = false;
+  let informationUnavailable = false;
+  let refillDataUnavailable = false;
   let loadError: string | null = null;
 
   if (patient) {
-    const [rxRes, dispRes, medInfoRes, refillsRes, adherenceRes] = await Promise.all([
-      supabase
-        .from("medication_requests")
-        .select(
-          "id, status, medication_code_display, medication_code_code, dose_quantity, dose_unit, route, frequency, duration_days, dispense_quantity, refills_allowed, authored_on",
-        )
-        .eq("patient_id", patient.id)
-        .neq("status", "entered-in-error")
-        .order("authored_on", { ascending: false })
-        .limit(50),
-      supabase
-        .from("medication_dispenses")
-        .select(
-          "id, medication_request_id, status, quantity_value, quantity_unit, handed_over_at, created_at",
-        )
-        .eq("patient_id", patient.id)
-        .neq("status", "entered-in-error")
-        .order("handed_over_at", { ascending: false, nullsFirst: false })
-        .order("created_at", { ascending: false })
-        .limit(50),
-      supabase.rpc("api_get_my_medical_info"),
-      supabase
-        .rpc("api_list_prescription_refills", {
-          p_patient_id: null,
-          p_facility_id: null,
-          p_status: null,
-        })
-        .then(
-          (res) => (res.error ? { data: [] } : res),
-          () => ({ data: [] }),
-        ),
-      supabase
-        .rpc("api_get_medication_adherence_summary", {
-          p_patient_id: null,
-          p_days: 30,
-        })
-        .then(
-          (res) => (res.error ? { data: null } : res),
-          () => ({ data: null }),
-        ),
-    ]);
+    const [rxRes, dispRes, medInfoRes, refillsRes, adherenceRes] =
+      await Promise.all([
+        supabase
+          .from("medication_requests")
+          .select(
+            "id, status, medication_code_display, medication_code_code, dose_quantity, dose_unit, route, frequency, duration_days, dispense_quantity, refills_allowed, authored_on",
+          )
+          .eq("patient_id", patient.id)
+          .neq("status", "entered-in-error")
+          .order("authored_on", { ascending: false })
+          .limit(50),
+        supabase
+          .from("medication_dispenses")
+          .select(
+            "id, medication_request_id, status, quantity_value, quantity_unit, handed_over_at, created_at",
+          )
+          .eq("patient_id", patient.id)
+          .neq("status", "entered-in-error")
+          .order("handed_over_at", { ascending: false, nullsFirst: false })
+          .order("created_at", { ascending: false })
+          .limit(50),
+        supabase.rpc("api_get_my_medical_info"),
+        supabase
+          .rpc("api_list_prescription_refills", {
+            p_patient_id: null,
+            p_facility_id: null,
+            p_status: null,
+          })
+          .then(
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
+          ),
+        supabase
+          .rpc("api_get_medication_adherence_summary", {
+            p_patient_id: null,
+            p_days: 30,
+          })
+          .then(
+            (res) => (res.error ? { data: null } : res),
+            () => ({ data: null }),
+          ),
+      ]);
 
     if (rxRes.error) loadError = rxRes.error.message;
+    historyUnavailable = Boolean(dispRes.error);
+    informationUnavailable = Boolean(medInfoRes.error);
+    refillDataUnavailable = refillsRes.data == null;
     prescriptions = (rxRes.data ?? []) as MedicationRequestRow[];
     dispenses = (dispRes.data ?? []) as MedicationDispenseRow[];
 
@@ -162,9 +170,7 @@ export default async function PatientMedicationsPage({
     providerFacts = Array.isArray(medInfo.provider_recorded)
       ? medInfo.provider_recorded
       : [];
-    selfFacts = Array.isArray(medInfo.added_by_you)
-      ? medInfo.added_by_you
-      : [];
+    selfFacts = Array.isArray(medInfo.added_by_you) ? medInfo.added_by_you : [];
 
     refills = Array.isArray(refillsRes.data)
       ? (refillsRes.data as PrescriptionRefillItem[])
@@ -181,6 +187,7 @@ export default async function PatientMedicationsPage({
     name: rx.medication_code_display || rx.medication_code_code || "Medication",
     doseSummary: formatDosage(rx),
     refillsAllowed: rx.refills_allowed,
+    issued: formatTimestamp(rx.authored_on).slice(0, 10),
   }));
   const pastRx = prescriptions.filter((r) => r.status !== "active");
   const rxNameById = new Map<string, string>();
@@ -194,9 +201,8 @@ export default async function PatientMedicationsPage({
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Medications & Clinical Profile"
-        title="Medications & Info"
-        subtitle="Review clinician-prescribed medications, pharmacy dispenses, provider-confirmed medical history, and manage your self-reported allergies, conditions, or OTC notes."
+        title="My medicines"
+        subtitle="See what you have been prescribed, track doses and request refills."
       />
 
       <div>
@@ -220,382 +226,428 @@ export default async function PatientMedicationsPage({
             title="No patient record linked yet"
             description="Complete your profile or claim a walk-in clinic record to view prescriptions and manage your allergies and conditions."
             actionHref="/patient/profile"
-            actionLabel="Go to Profile & Claim"
+            actionLabel="Link my clinic record"
           />
         </SectionCard>
       ) : (
-        <>
-          {/* Medication Adherence & Prescription Refill Requests */}
-          <PatientRefillsAndAdherence
-            activeMedications={activeMedications}
-            refills={refills}
-            adherence={adherence}
-          />
-
-          {/* Active & Past Clinician Prescriptions */}
-          <MotionEnter>
-            <SectionCard
-              title="Active prescriptions"
-              titleId="active-rx-heading"
-              description={`${activeRx.length} active clinician-authored ${
-                activeRx.length === 1 ? "medication" : "medications"
-              }.`}
-              noPadding={activeRx.length === 0}
-            >
-              {activeRx.length === 0 ? (
-                <EmptyState
-                  icon={<Pill className="h-5 w-5" aria-hidden="true" />}
-                  title="No active prescriptions"
-                  description="Prescriptions signed by clinicians during your visits will appear here automatically."
-                />
-              ) : (
-                <ul className="divide-y divide-line">
-                  {activeRx.map((rx) => (
-                    <li
-                      key={rx.id}
-                      className="flex flex-wrap items-start justify-between gap-3 py-3.5 first:pt-0 last:pb-0"
+        <PatientSections
+          label="Medicine sections"
+          initialSection={
+            ["added", "updated", "deleted"].includes(sp.ok ?? "")
+              ? "information"
+              : "current"
+          }
+          sections={[
+            {
+              key: "current",
+              label: "Current medicines",
+              content: (
+                <>
+                  <PatientRefillsAndAdherence
+                    activeMedications={activeMedications}
+                    refills={refills}
+                    adherence={adherence}
+                    refillsUnavailable={refillDataUnavailable}
+                    medicationUnavailable={Boolean(loadError)}
+                  />
+                </>
+              ),
+            },
+            {
+              key: "history",
+              label: "Medicine history",
+              content: (
+                <div className="grid gap-6 lg:grid-cols-2">
+                  {/* Past Medications */}
+                  <MotionEnter delayMs={60}>
+                    <SectionCard
+                      title="Past prescriptions"
+                      titleId="past-rx-heading"
+                      description="Completed, stopped, or cancelled orders."
+                      noPadding={pastRx.length === 0}
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-semibold text-ink">
-                            {rx.medication_code_display ||
-                              rx.medication_code_code ||
-                              "Medication"}
-                          </p>
-                          <StatusBadge status={rx.status} />
-                        </div>
-                        <p className="mt-1 text-xs text-ink-2">
-                          {formatDosage(rx)}
+                      {loadError ? (
+                        <p className="text-sm">
+                          Previous prescriptions could not be loaded.
                         </p>
-                      </div>
-                      <div className="text-right font-mono text-xs tabular-nums text-ink-3">
-                        <p>{formatTimestamp(rx.authored_on).slice(0, 10)}</p>
-                        {rx.refills_allowed != null && (
-                          <p className="mt-0.5 text-[11px] text-ink-4">
-                            Refills allowed: {rx.refills_allowed}
-                          </p>
-                        )}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </SectionCard>
-          </MotionEnter>
-
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Past Medications */}
-            <MotionEnter delayMs={60}>
-              <SectionCard
-                title="Past prescriptions"
-                titleId="past-rx-heading"
-                description="Completed, stopped, or cancelled orders."
-                noPadding={pastRx.length === 0}
-              >
-                {pastRx.length === 0 ? (
-                  <EmptyState
-                    icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />}
-                    title="No past prescriptions"
-                    description="Completed courses and historical prescriptions will be archived here."
-                  />
-                ) : (
-                  <ul className="divide-y divide-line">
-                    {pastRx.map((rx) => (
-                      <li
-                        key={rx.id}
-                        className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium text-ink">
-                              {rx.medication_code_display ||
-                                rx.medication_code_code ||
-                                "Medication"}
-                            </p>
-                            <StatusBadge status={rx.status} />
-                          </div>
-                          <p className="mt-0.5 text-xs text-ink-3">
-                            {formatDosage(rx)}
-                          </p>
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-3">
-                          {formatTimestamp(rx.authored_on).slice(0, 10)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SectionCard>
-            </MotionEnter>
-
-            {/* Pharmacy Dispense History */}
-            <MotionEnter delayMs={100}>
-              <SectionCard
-                title="Pharmacy dispense history"
-                titleId="dispenses-heading"
-                description="Verified hand-overs recorded by participating pharmacies."
-                noPadding={dispenses.length === 0}
-              >
-                {dispenses.length === 0 ? (
-                  <EmptyState
-                    icon={<Pill className="h-5 w-5" aria-hidden="true" />}
-                    title="No pharmacy dispenses recorded"
-                    description="When a participating pharmacy dispenses a prescription, quantity and timestamp appear here."
-                  />
-                ) : (
-                  <ul className="divide-y divide-line">
-                    {dispenses.map((d) => (
-                      <li
-                        key={d.id}
-                        className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                      >
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <p className="text-sm font-medium text-ink">
-                              {(d.medication_request_id &&
-                                rxNameById.get(d.medication_request_id)) ||
-                                "Dispensed medication"}
-                            </p>
-                            <StatusBadge status={d.status} />
-                          </div>
-                          {d.quantity_value != null && (
-                            <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-3">
-                              Qty: {d.quantity_value} {d.quantity_unit ?? "units"}
-                            </p>
-                          )}
-                        </div>
-                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-3">
-                          {formatTimestamp(d.handed_over_at ?? d.created_at).slice(0, 10)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SectionCard>
-            </MotionEnter>
-          </div>
-
-          {/* Medical Info: Provider-Recorded vs Self-Asserted */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            {/* Clinician-Recorded Facts */}
-            <MotionEnter delayMs={140}>
-              <SectionCard
-                title="Clinician-recorded allergies & conditions"
-                titleId="provider-facts-heading"
-                description="Verified entries documented during clinical encounters (read-only)."
-                noPadding={providerFacts.length === 0}
-              >
-                {providerFacts.length === 0 ? (
-                  <EmptyState
-                    icon={<Stethoscope className="h-5 w-5" aria-hidden="true" />}
-                    title="No clinician-recorded medical facts"
-                    description="Allergies and diagnoses documented by your clinicians will appear here with full provenance."
-                  />
-                ) : (
-                  <ul className="divide-y divide-line">
-                    {providerFacts.map((fact) => (
-                      <li key={fact.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                                fact.kind === "allergy"
-                                  ? "border-danger/35 bg-danger-surface text-danger"
-                                  : "border-tide/35 bg-sunken text-tide"
-                              }`}
+                      ) : pastRx.length === 0 ? (
+                        <EmptyState
+                          icon={
+                            <CheckCircle2
+                              className="h-5 w-5"
+                              aria-hidden="true"
+                            />
+                          }
+                          title="No past prescriptions"
+                          description="Completed courses and historical prescriptions will be archived here."
+                        />
+                      ) : (
+                        <ul className="divide-y divide-line">
+                          {pastRx.map((rx) => (
+                            <li
+                              key={rx.id}
+                              className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
                             >
-                              {fact.kind === "allergy" ? (
-                                <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                              ) : (
-                                <HeartPulse className="h-3 w-3" aria-hidden="true" />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-sm font-medium text-ink">
+                                    {rx.medication_code_display ||
+                                      rx.medication_code_code ||
+                                      "Medication"}
+                                  </p>
+                                  <StatusBadge status={rx.status} />
+                                </div>
+                                <p className="mt-0.5 text-xs text-ink-3">
+                                  {formatDosage(rx)}
+                                </p>
+                              </div>
+                              <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-3">
+                                {formatTimestamp(rx.authored_on).slice(0, 10)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </SectionCard>
+                  </MotionEnter>
+
+                  {/* Pharmacy Dispense History */}
+                  <MotionEnter delayMs={100}>
+                    <SectionCard
+                      title="Medicines collected from a pharmacy"
+                      titleId="dispenses-heading"
+                      description="Verified hand-overs recorded by participating pharmacies."
+                      noPadding={dispenses.length === 0}
+                    >
+                      {historyUnavailable ? (
+                        <p className="text-sm">
+                          Collection history could not be loaded.
+                        </p>
+                      ) : dispenses.length === 0 ? (
+                        <EmptyState
+                          icon={<Pill className="h-5 w-5" aria-hidden="true" />}
+                          title="No pharmacy dispenses recorded"
+                          description="When a participating pharmacy dispenses a prescription, quantity and timestamp appear here."
+                        />
+                      ) : (
+                        <ul className="divide-y divide-line">
+                          {dispenses.map((d) => (
+                            <li
+                              key={d.id}
+                              className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            >
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <p className="text-sm font-medium text-ink">
+                                    {(d.medication_request_id &&
+                                      rxNameById.get(
+                                        d.medication_request_id,
+                                      )) ||
+                                      "Dispensed medication"}
+                                  </p>
+                                  <StatusBadge status={d.status} />
+                                </div>
+                                {d.quantity_value != null && (
+                                  <p className="mt-0.5 font-mono text-xs tabular-nums text-ink-3">
+                                    Qty: {d.quantity_value}{" "}
+                                    {d.quantity_unit ?? "units"}
+                                  </p>
+                                )}
+                              </div>
+                              <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-3">
+                                {formatTimestamp(
+                                  d.handed_over_at ?? d.created_at,
+                                ).slice(0, 10)}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </SectionCard>
+                  </MotionEnter>
+                </div>
+              ),
+            },
+            {
+              key: "information",
+              label: "Allergies & health information",
+              content: informationUnavailable ? (
+                <Banner tone="warn">
+                  Your allergies and medical information could not be loaded.
+                  Refresh this page to try again.
+                </Banner>
+              ) : (
+                <div className="grid gap-6 lg:grid-cols-2">
+                  {/* Clinician-Recorded Facts */}
+                  <MotionEnter delayMs={140}>
+                    <SectionCard
+                      title="Clinician-recorded allergies & conditions"
+                      titleId="provider-facts-heading"
+                      description="Verified entries documented during clinical encounters (read-only)."
+                      noPadding={providerFacts.length === 0}
+                    >
+                      {providerFacts.length === 0 ? (
+                        <EmptyState
+                          icon={
+                            <Stethoscope
+                              className="h-5 w-5"
+                              aria-hidden="true"
+                            />
+                          }
+                          title="No clinician-recorded medical facts"
+                          description="Allergies and diagnoses documented by your clinicians will appear here with full provenance."
+                        />
+                      ) : (
+                        <ul className="divide-y divide-line">
+                          {providerFacts.map((fact) => (
+                            <li
+                              key={fact.id}
+                              className="space-y-1 py-3 first:pt-0 last:pb-0"
+                            >
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                      fact.kind === "allergy"
+                                        ? "border-danger/35 bg-danger-surface text-danger"
+                                        : "border-tide/35 bg-sunken text-tide"
+                                    }`}
+                                  >
+                                    {fact.kind === "allergy" ? (
+                                      <AlertTriangle
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                      />
+                                    ) : (
+                                      <HeartPulse
+                                        className="h-3 w-3"
+                                        aria-hidden="true"
+                                      />
+                                    )}
+                                    <span>{fact.kind}</span>
+                                  </span>
+                                  <span className="text-sm font-semibold text-ink">
+                                    {fact.code_display ||
+                                      fact.note ||
+                                      "Recorded fact"}
+                                  </span>
+                                </div>
+                                {fact.clinical_status && (
+                                  <StatusBadge status={fact.clinical_status} />
+                                )}
+                              </div>
+                              {fact.note && fact.code_display && (
+                                <p className="text-xs text-ink-2">
+                                  {fact.note}
+                                </p>
                               )}
-                              <span>{fact.kind}</span>
-                            </span>
-                            <span className="text-sm font-semibold text-ink">
-                              {fact.code_display || fact.note || "Recorded fact"}
-                            </span>
-                          </div>
-                          {fact.clinical_status && (
-                            <StatusBadge status={fact.clinical_status} />
-                          )}
-                        </div>
-                        {fact.note && fact.code_display && (
-                          <p className="text-xs text-ink-2">{fact.note}</p>
-                        )}
-                        {fact.provenance && (
-                          <p className="font-mono text-[11px] text-ink-3">
-                            Recorded by{" "}
-                            {[
-                              fact.provenance.actor_name,
-                              fact.provenance.facility_name,
-                            ]
-                              .filter(Boolean)
-                              .join(" · ") || "Clinician"}
-                          </p>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SectionCard>
-            </MotionEnter>
+                              {fact.provenance && (
+                                <p className="font-mono text-[11px] text-ink-3">
+                                  Recorded by{" "}
+                                  {[
+                                    fact.provenance.actor_name,
+                                    fact.provenance.facility_name,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ") || "Clinician"}
+                                </p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </SectionCard>
+                  </MotionEnter>
 
-            {/* Patient-Asserted CRUD */}
-            <MotionEnter delayMs={180}>
-              <SectionCard
-                title="Added by you (allergies, conditions & OTC notes)"
-                titleId="self-facts-heading"
-                description="Share self-reported allergies, chronic conditions, or over-the-counter medicines with your care team."
-              >
-                <form
-                  action={addAssertedFact}
-                  className="mb-5 space-y-3 rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-4"
-                >
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div>
-                      <label
-                        htmlFor="factKind"
-                        className="mb-1 block text-xs font-medium text-ink-2"
-                      >
-                        Category
-                      </label>
-                      <select id="factKind" name="kind" className={INPUT_CLASS}>
-                        <option value="allergy">Allergy</option>
-                        <option value="condition">Condition / OTC Note</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label
-                        htmlFor="factStatus"
-                        className="mb-1 block text-xs font-medium text-ink-2"
-                      >
-                        Status
-                      </label>
-                      <select
-                        id="factStatus"
-                        name="clinicalStatus"
-                        className={INPUT_CLASS}
-                      >
-                        <option value="active">Active</option>
-                        <option value="inactive">Inactive</option>
-                        <option value="resolved">Resolved</option>
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="factDisplay"
-                      className="mb-1 block text-xs font-medium text-ink-2"
+                  {/* Patient-Asserted CRUD */}
+                  <MotionEnter delayMs={180}>
+                    <SectionCard
+                      title="Reported by you"
+                      titleId="self-facts-heading"
+                      description="Share self-reported allergies, chronic conditions, or over-the-counter medicines with your care team."
                     >
-                      Name (e.g. Penicillin allergy, Type 2 Diabetes, Vitamin D3 OTC)
-                    </label>
-                    <input
-                      id="factDisplay"
-                      name="display"
-                      type="text"
-                      required
-                      placeholder="Enter allergy, condition, or OTC medication"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="factNote"
-                      className="mb-1 block text-xs font-medium text-ink-2"
-                    >
-                      Reaction or notes (optional)
-                    </label>
-                    <input
-                      id="factNote"
-                      name="note"
-                      type="text"
-                      placeholder="e.g. Mild rash; taking 1000 IU daily"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div className="flex justify-end">
-                    <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
-                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Add to my info</span>
-                    </SubmitButton>
-                  </div>
-                </form>
-
-                {selfFacts.length === 0 ? (
-                  <p className="text-center text-xs text-ink-3">
-                    You haven&apos;t added any self-reported entries yet.
-                  </p>
-                ) : (
-                  <ul className="space-y-3">
-                    {selfFacts.map((fact) => (
-                      <li
-                        key={fact.id}
-                        className="rounded-[var(--radius-sm)] border border-line bg-sunken/40 p-3.5"
+                      <form
+                        action={addAssertedFact}
+                        className="mb-5 space-y-3 rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-4"
                       >
-                        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                                fact.kind === "allergy"
-                                  ? "border-danger/35 bg-danger-surface text-danger"
-                                  : "border-tide/35 bg-surface text-tide"
-                              }`}
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div>
+                            <label
+                              htmlFor="factKind"
+                              className="mb-1 block text-xs font-medium text-ink-2"
                             >
-                              {fact.kind}
-                            </span>
-                            <span className="text-sm font-semibold text-ink">
-                              {fact.code_display || fact.note || "Self-reported entry"}
-                            </span>
+                              Category
+                            </label>
+                            <select
+                              id="factKind"
+                              name="kind"
+                              className={INPUT_CLASS}
+                            >
+                              <option value="allergy">Allergy</option>
+                              <option value="condition">
+                                Condition / OTC Note
+                              </option>
+                            </select>
                           </div>
-                          <form action={deleteAssertedFact}>
-                            <input type="hidden" name="kind" value={fact.kind} />
-                            <input type="hidden" name="id" value={fact.id} />
-                            <SubmitButton
-                              aria-label="Remove self-reported entry"
-                              className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-danger/20"
+                          <div>
+                            <label
+                              htmlFor="factStatus"
+                              className="mb-1 block text-xs font-medium text-ink-2"
                             >
-                              <Trash2 className="h-3 w-3" aria-hidden="true" />
-                              <span>Remove</span>
-                            </SubmitButton>
-                          </form>
+                              Status
+                            </label>
+                            <select
+                              id="factStatus"
+                              name="clinicalStatus"
+                              className={INPUT_CLASS}
+                            >
+                              <option value="active">Active</option>
+                              <option value="inactive">Inactive</option>
+                              <option value="resolved">Resolved</option>
+                            </select>
+                          </div>
                         </div>
-
-                        <form
-                          action={updateAssertedFact}
-                          className="grid gap-2 sm:grid-cols-[120px_minmax(0,1fr)_auto]"
-                        >
-                          <input type="hidden" name="kind" value={fact.kind} />
-                          <input type="hidden" name="id" value={fact.id} />
-                          <select
-                            name="clinicalStatus"
-                            aria-label="Entry status"
-                            defaultValue={fact.clinical_status ?? "active"}
-                            className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink"
+                        <div>
+                          <label
+                            htmlFor="factDisplay"
+                            className="mb-1 block text-xs font-medium text-ink-2"
                           >
-                            <option value="active">Active</option>
-                            <option value="inactive">Inactive</option>
-                            <option value="resolved">Resolved</option>
-                          </select>
+                            Name (e.g. Penicillin allergy, Type 2 Diabetes,
+                            Vitamin D3 OTC)
+                          </label>
                           <input
+                            id="factDisplay"
+                            name="display"
                             type="text"
-                            name="note"
-                            aria-label="Entry note"
-                            defaultValue={fact.note ?? ""}
-                            placeholder="Update note…"
-                            className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+                            required
+                            placeholder="Enter allergy, condition, or OTC medication"
+                            className={INPUT_CLASS}
                           />
-                          <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-hover">
-                            Save
+                        </div>
+                        <div>
+                          <label
+                            htmlFor="factNote"
+                            className="mb-1 block text-xs font-medium text-ink-2"
+                          >
+                            Reaction or notes (optional)
+                          </label>
+                          <input
+                            id="factNote"
+                            name="note"
+                            type="text"
+                            placeholder="e.g. Mild rash; taking 1000 IU daily"
+                            className={INPUT_CLASS}
+                          />
+                        </div>
+                        <div className="flex justify-end">
+                          <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
+                            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>Add to my info</span>
                           </SubmitButton>
-                        </form>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </SectionCard>
-            </MotionEnter>
-          </div>
-        </>
+                        </div>
+                      </form>
+
+                      {selfFacts.length === 0 ? (
+                        <p className="text-center text-xs text-ink-3">
+                          You haven&apos;t added any self-reported entries yet.
+                        </p>
+                      ) : (
+                        <ul className="space-y-3">
+                          {selfFacts.map((fact) => (
+                            <li
+                              key={fact.id}
+                              className="rounded-[var(--radius-sm)] border border-line bg-sunken/40 p-3.5"
+                            >
+                              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                      fact.kind === "allergy"
+                                        ? "border-danger/35 bg-danger-surface text-danger"
+                                        : "border-tide/35 bg-surface text-tide"
+                                    }`}
+                                  >
+                                    {fact.kind}
+                                  </span>
+                                  <span className="text-sm font-semibold text-ink">
+                                    {fact.code_display ||
+                                      fact.note ||
+                                      "Self-reported entry"}
+                                  </span>
+                                </div>
+                                <form action={deleteAssertedFact}>
+                                  <input
+                                    type="hidden"
+                                    name="kind"
+                                    value={fact.kind}
+                                  />
+                                  <input
+                                    type="hidden"
+                                    name="id"
+                                    value={fact.id}
+                                  />
+                                  <SubmitButton
+                                    aria-label="Remove self-reported entry"
+                                    className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-danger/20"
+                                  >
+                                    <Trash2
+                                      className="h-3 w-3"
+                                      aria-hidden="true"
+                                    />
+                                    <span>Remove</span>
+                                  </SubmitButton>
+                                </form>
+                              </div>
+
+                              <form
+                                action={updateAssertedFact}
+                                className="grid gap-2 sm:grid-cols-[120px_minmax(0,1fr)_auto]"
+                              >
+                                <input
+                                  type="hidden"
+                                  name="kind"
+                                  value={fact.kind}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="id"
+                                  value={fact.id}
+                                />
+                                <select
+                                  name="clinicalStatus"
+                                  aria-label="Entry status"
+                                  defaultValue={
+                                    fact.clinical_status ?? "active"
+                                  }
+                                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-1.5 text-xs text-ink"
+                                >
+                                  <option value="active">Active</option>
+                                  <option value="inactive">Inactive</option>
+                                  <option value="resolved">Resolved</option>
+                                </select>
+                                <input
+                                  type="text"
+                                  name="note"
+                                  aria-label="Entry note"
+                                  defaultValue={fact.note ?? ""}
+                                  placeholder="Update note…"
+                                  className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs text-ink"
+                                />
+                                <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-hover">
+                                  Save
+                                </SubmitButton>
+                              </form>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </SectionCard>
+                  </MotionEnter>
+                </div>
+              ),
+            },
+          ]}
+        />
       )}
     </div>
   );

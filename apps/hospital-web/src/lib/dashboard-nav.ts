@@ -48,25 +48,35 @@ const ANALYTICS_CAPABILITY_KEYS: readonly CapabilityKey[] = [
   "operations",
 ];
 
-export const NAV_LINKS: readonly NavLink[] = [
-  { key: "overview", href: "/", label: "Overview" },
-  { key: "analytics", href: "/dashboard", label: "Analytics" },
-  { key: "reception", href: "/reception", label: "Reception" },
-  { key: "queue", href: "/queue", label: "Queue" },
-  { key: "schedule", href: "/schedule", label: "Schedule" },
-  { key: "worklist", href: "/worklist", label: "Worklist" },
-  { key: "billing", href: "/billing", label: "Billing" },
-  { key: "rails", href: "/rails", label: "Rails" },
-  { key: "lab", href: "/lab", label: "Lab" },
-  { key: "pharmacy", href: "/pharmacy", label: "Pharmacy" },
-  { key: "merge", href: "/merge", label: "Merge" },
-  { key: "operations", href: "/operations", label: "Operations" },
-  { key: "sessions", href: "/sessions", label: "Sessions" },
-  { key: "outbox", href: "/outbox", label: "Offline queue" },
+export const WORKSTATION_GROUPS = ["Workspace", "Front desk", "Clinical care", "Billing", "Administration", "Account"] as const;
+export type WorkstationDestination = {
+  key: string;
+  href: string;
+  label: string;
+  section: (typeof WORKSTATION_GROUPS)[number];
+  keywords: string;
+};
+type DeskLink = NavLink & WorkstationDestination;
+
+export const NAV_LINKS: readonly DeskLink[] = [
+  { key: "overview", href: "/", label: "My workspace", section: "Workspace", keywords: "home overview dashboard" },
+  { key: "analytics", href: "/dashboard", label: "Analytics", section: "Workspace", keywords: "charts metrics timeframe performance" },
+  { key: "reception", href: "/reception", label: "Find a patient", section: "Front desk", keywords: "lookup reception registration CNIC QR" },
+  { key: "queue", href: "/queue", label: "Waiting room", section: "Front desk", keywords: "queue arrivals check in" },
+  { key: "schedule", href: "/schedule", label: "Appointments", section: "Front desk", keywords: "schedule booking calendar" },
+  { key: "worklist", href: "/worklist", label: "My clinical work", section: "Clinical care", keywords: "worklist orders open visits drafts" },
+  { key: "billing", href: "/billing", label: "Invoices", section: "Billing", keywords: "billing balances receipts" },
+  { key: "rails", href: "/rails", label: "Payments & settlements", section: "Billing", keywords: "rails ledger batches collections" },
+  { key: "lab", href: "/lab", label: "Lab orders", section: "Clinical care", keywords: "laboratory diagnostics reports" },
+  { key: "pharmacy", href: "/pharmacy", label: "Pharmacy", section: "Clinical care", keywords: "dispense prescriptions refill" },
+  { key: "merge", href: "/merge", label: "Duplicate records", section: "Administration", keywords: "merge patients" },
+  { key: "operations", href: "/operations", label: "Access reviews & operations", section: "Administration", keywords: "break-glass emergency incidents" },
+  { key: "sessions", href: "/sessions", label: "Signed-in devices", section: "Account", keywords: "sessions security" },
+  { key: "outbox", href: "/outbox", label: "Sync status", section: "Account", keywords: "outbox offline synchronization" },
 ];
 
 /** Unknown, missing or non-boolean capabilities hide their link. No capability set means no links. */
-export function visibleLinks(capabilities: Capabilities | null): readonly NavLink[] {
+export function visibleLinks(capabilities: Capabilities | null): readonly DeskLink[] {
   if (!capabilities) return [];
   const hasAnalytics = ANALYTICS_CAPABILITY_KEYS.some(
     (cap) => capabilities[cap] === true,
@@ -79,6 +89,21 @@ export function visibleLinks(capabilities: Capabilities | null): readonly NavLin
 
 /** ADR-0016 C-7 — exact contract of public.api_get_my_facilities() (migration …0188). */
 export type FacilityRow = { organization_id: string; name: string; role: string };
+
+/** Account-level destinations use the same audience as the underlying pages. */
+export function workstationDestinations(capabilities: Capabilities | null, facilities: readonly FacilityRow[]): WorkstationDestination[] {
+  const canManageStaff = facilities.some((f) => ["clinic_admin", "hospital_admin", "lab_admin", "super_admin"].includes(f.role));
+  const items: WorkstationDestination[] = [...visibleLinks(capabilities)];
+  items.push(
+    { key: "verify", href: "/verify", label: "Verify a certificate", section: "Administration", keywords: "WMC QR medical certificate verification" },
+    { key: "staff", href: "/staff", label: canManageStaff ? "Staff & invitations" : "Accept staff invitation", section: canManageStaff ? "Administration" : "Account", keywords: "staff roles invites permissions" },
+    { key: "onboarding", href: "/onboarding/register-organization", label: "Register an organization", section: "Account", keywords: "onboarding new clinic hospital" },
+  );
+  if (facilities.some((f) => f.role === "super_admin")) {
+    items.push({ key: "platform", href: "/platform", label: "Organization approvals", section: "Administration", keywords: "platform governance verification" });
+  }
+  return items;
+}
 
 export type FacilitiesResult = {
   facilities: FacilityRow[];

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import "./patient-forms.css";
 import { PatientShell } from "@/components/patient-shell";
 
 export default function PatientPortalLayout({

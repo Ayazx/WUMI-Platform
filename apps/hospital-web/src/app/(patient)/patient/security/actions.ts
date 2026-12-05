@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -17,7 +19,7 @@ async function revokeTargets(sessionIds: string[] | null) {
   if (targets === null) {
     const { data, error } = await supabase.rpc("api_list_my_sessions");
     if (error) {
-      redirect(`/patient/security?err=${encodeURIComponent(error.message)}`);
+      redirect(`/patient/security?err=${encodeURIComponent(publicErrorCode(error.message))}`);
     }
     targets = ((data ?? []) as { session_id: string; is_current: boolean }[])
       .filter((s) => !s.is_current)
@@ -31,7 +33,7 @@ async function revokeTargets(sessionIds: string[] | null) {
       p_session_id: id,
     });
     if (error) {
-      redirect(`/patient/security?err=${encodeURIComponent(error.message)}`);
+      redirect(`/patient/security?err=${encodeURIComponent(publicErrorCode(error.message))}`);
     }
     revoked += Number((data as Revoked | null)?.revoked ?? 0);
   }
@@ -85,7 +87,7 @@ export async function changePatientPassword(formData: FormData) {
   });
 
   if (updateErr) {
-    redirect(`/patient/security?err=${encodeURIComponent(updateErr.message)}`);
+    redirect(`/patient/security?err=${encodeURIComponent(publicErrorCode(updateErr.message))}`);
   }
 
   revalidatePath("/patient/security");

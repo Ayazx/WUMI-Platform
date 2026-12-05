@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { useActionState, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -10,6 +10,9 @@ import {
   SearchCheck,
   UserPlus,
 } from "lucide-react";
+import { PrintButton } from "@/components/print-button";
+import { WumiLogo } from "@/components/brand/wumi-logo";
+import { QrCardScanner } from "@/components/qr-card-scanner";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import {
@@ -25,14 +28,39 @@ const INPUT_CLASS =
 const LABEL_CLASS =
   "grid gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3";
 
+const blankFields = { givenName: "", familyName: "", birthDate: "", cnic: "", gender: "", phone: "", email: "" };
+
 export function RegisterForm() {
-  const [state, formAction] = useActionState(submitPatientRegistration, initialState);
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
+  const [session, setSession] = useState(0);
+  return <RegistrationSession key={session} onNew={() => setSession((value) => value + 1)} />;
+}
 
-  const resetForNext = () => {
-    setRequestId(crypto.randomUUID());
-  };
+function RegistrationSession({ onNew }: { onNew: () => void }) {
+  const [fields, setFields] = useState(blankFields);
+  const [reviewedFields, setReviewedFields] = useState("");
+  const requestId = useRef("");
+  const [state, formAction, pending] = useActionState(async (previous: RegisterActionState, data: FormData) => {
+    requestId.current ||= crypto.randomUUID();
+    data.set("requestId", requestId.current);
+    const sent = JSON.stringify(Object.keys(blankFields).map((key) => String(data.get(key) ?? "")));
+    const result = await submitPatientRegistration(previous, data);
+    setReviewedFields(sent);
+    return result;
+  }, initialState);
+  const reviewIsCurrent = reviewedFields === JSON.stringify(Object.values(fields));
+  const dupes = reviewIsCurrent ? state.dupes : null;
+  const finished = state.status === "registered" || state.status === "already_active";
 
+  function field(name: keyof typeof blankFields) {
+    return {
+      name,
+      value: fields[name],
+      onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+        const value = event.currentTarget.value;
+        setFields((current) => ({ ...current, [name]: value }));
+      },
+    };
+  }
   return (
     <div className="max-w-2xl space-y-5">
       {state.status === "registered" && state.patientId && (
@@ -40,8 +68,9 @@ export function RegisterForm() {
           className="rounded-[var(--radius-md)] border border-success/35 bg-success-surface px-5 py-4 text-sm text-success shadow-[var(--lift-sm)]"
           role="status"
         >
+          <div className="mb-3 hidden print:block"><WumiLogo variant="full" size="sm" monochrome /><h1 className="mt-2 text-lg font-semibold text-ink">Clinic record claim slip</h1></div>
           <div className="flex items-start gap-2.5">
-            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 print:hidden" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <p className="font-semibold">Patient registered.</p>
               {state.appId && (
@@ -51,12 +80,12 @@ export function RegisterForm() {
               )}
               {state.claimCode && (
                 <p className="mt-1.5 rounded-[var(--radius-sm)] border border-success/30 bg-surface/70 px-3 py-2 font-mono text-xs text-ink-2">
-                  One-time claim code ({state.claimPath ?? "printed_code"}):{" "}
-                  <strong className="text-ink">{state.claimCode}</strong> — hand this to the
-                  patient now; it will not be shown again.
+                  One-time claim code:{" "}
+                  <strong className="text-ink">{state.claimCode}</strong>. To link this record, sign in to your Wumi patient account, open My profile and choose “Claim a walk-in clinic record.” Enter your registered CNIC and this code. Your health card is available in the patient portal once the record is linked.
                 </p>
               )}
-              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium">
+              <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium print:hidden">
+                {state.claimCode && <PrintButton label="Print claim slip" />}
                 <Link
                   href={`/patients/${state.patientId}`}
                   className="text-accent-ink underline underline-offset-2 hover:text-ink"
@@ -65,11 +94,11 @@ export function RegisterForm() {
                 </Link>
                 <button
                   type="button"
-                  onClick={resetForNext}
+                  onClick={onNew}
                   className="inline-flex items-center gap-1 text-ink-3 underline underline-offset-2 hover:text-ink"
                 >
                   <KeyRound className="h-3 w-3" aria-hidden="true" />
-                  <span>New registration key</span>
+                  <span>Register another patient</span>
                 </button>
               </div>
             </div>
@@ -93,8 +122,9 @@ export function RegisterForm() {
                 href={`/patients/${state.patientId}`}
                 className="mt-2.5 inline-block text-xs font-medium underline underline-offset-2 hover:text-ink"
               >
-                Open existing patient record →
+                Open existing patient record
               </Link>
+              <button type="button" onClick={onNew} className="ml-3 rounded-[var(--radius-sm)] px-2 py-1 text-sm underline">Register another patient</button>
             </div>
           </div>
         </div>
@@ -110,28 +140,28 @@ export function RegisterForm() {
         </div>
       )}
 
-      {state.dupes && state.dupes.possible && (
+      {dupes?.possible && (
         <div className="rounded-[var(--radius-md)] border border-warn/35 bg-warn-surface px-5 py-4 text-sm text-warn shadow-[var(--lift-sm)]">
           <div className="flex items-start gap-2.5">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.08em]">
-                Possible duplicate ({state.dupes.count}):
+                Possible duplicate ({dupes.count}):
               </span>
-              {state.dupes.reasons.map((r) => (
+              {dupes.reasons.map((r) => (
                 <p key={r} className="mt-1 text-sm">
                   {r}
                 </p>
               ))}
               <p className="mt-2 text-xs text-ink-2">
-                Review the match above. Click &ldquo;Register anyway&rdquo; to create a new record.
+                Review the match above. Choose “Register anyway” only if this is a different patient.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      {state.dupes && !state.dupes.possible && (
+      {dupes && !dupes.possible && (
         <div
           className="flex items-center gap-2 rounded-[var(--radius-md)] border border-success/35 bg-success-surface px-4 py-2.5 text-xs font-medium text-success"
           role="status"
@@ -141,16 +171,22 @@ export function RegisterForm() {
         </div>
       )}
 
-      <SectionCard
-        title="Patient intake"
-        description="Verify CNIC and demographics before creating a record. Run a duplicate check first if unsure."
+      {!finished && <div className="flex flex-wrap items-center gap-2 text-sm text-ink-2 print:hidden">
+        <span>Already has a Wumi health card?</span>
+        <QrCardScanner buttonLabel="Check existing card" />
+      </div>}
+
+      {!finished && <SectionCard
+        className="print:hidden"
+        title="Patient details"
+        description="The clinic checks for possible matches before creating a record."
       >
         <form action={formAction} className="space-y-6">
-          <input type="hidden" name="requestId" value={requestId} />
+          <input type="hidden" name="requestId" value="" />
           <input
             type="hidden"
             name="confirmDuplicate"
-            value={state.dupes?.possible ? "true" : "false"}
+            value={dupes?.possible ? "true" : "false"}
           />
 
           <div className="space-y-4">
@@ -160,18 +196,18 @@ export function RegisterForm() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className={LABEL_CLASS}>
                 <span>Given name</span>
-                <input name="givenName" className={INPUT_CLASS} />
+                <input {...field("givenName")} className={INPUT_CLASS} />
               </label>
               <label className={LABEL_CLASS}>
                 <span>Family name</span>
-                <input name="familyName" className={INPUT_CLASS} />
+                <input {...field("familyName")} className={INPUT_CLASS} />
               </label>
             </div>
 
             <label className={LABEL_CLASS}>
               <span>CNIC</span>
               <input
-                name="cnic"
+                {...field("cnic")}
                 placeholder="33200-1234567-8"
                 inputMode="numeric"
                 pattern="^\d{13}$|^\d{5}-\d{7}-\d$"
@@ -182,11 +218,11 @@ export function RegisterForm() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <label className={LABEL_CLASS}>
                 <span>Date of birth</span>
-                <input name="birthDate" type="date" className={INPUT_CLASS} />
+                <input {...field("birthDate")} type="date" className={INPUT_CLASS} />
               </label>
               <label className={LABEL_CLASS}>
                 <span>Gender</span>
-                <select name="gender" className={INPUT_CLASS}>
+                <select {...field("gender")} className={INPUT_CLASS}>
                   <option value="">Select…</option>
                   <option value="male">Male</option>
                   <option value="female">Female</option>
@@ -204,7 +240,7 @@ export function RegisterForm() {
               <label className={LABEL_CLASS}>
                 <span>Phone</span>
                 <input
-                  name="phone"
+                  {...field("phone")}
                   inputMode="tel"
                   placeholder="03001234567 or +923001234567"
                   className={INPUT_CLASS}
@@ -212,22 +248,24 @@ export function RegisterForm() {
               </label>
               <label className={LABEL_CLASS}>
                 <span>Email (optional)</span>
-                <input name="email" type="email" className={INPUT_CLASS} />
+                <input {...field("email")} type="email" className={INPUT_CLASS} />
               </label>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
             <SubmitButton
+              disabled={pending}
               name="intent"
               value="register"
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover"
             >
               <UserPlus className="h-4 w-4" aria-hidden="true" />
-              <span>{state.dupes?.possible ? "Register anyway" : "Register patient"}</span>
+              <span>{dupes?.possible ? "Register anyway" : "Register patient"}</span>
             </SubmitButton>
             <button
               type="submit"
+              disabled={pending}
               name="intent"
               value="check_duplicates"
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-4 py-2 text-sm font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
@@ -237,7 +275,7 @@ export function RegisterForm() {
             </button>
           </div>
         </form>
-      </SectionCard>
+      </SectionCard>}
     </div>
   );
 }

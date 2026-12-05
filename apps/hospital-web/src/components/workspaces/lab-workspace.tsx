@@ -1,3 +1,4 @@
+import styles from "./workspace.module.css";
 import Link from "next/link";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MotionEnter } from "@/components/motion/motion-enter";
@@ -10,7 +11,10 @@ import {
   WorkspaceAnalyticsPulse,
   WorkspaceHeader,
   WorkspaceListSection,
+  QueueRow,
+  orderPriority,
   extractRoleDailyBarData,
+  facilityDayOrdinal,
   type ActionCardItem,
   type KpiItem,
 } from "./workspace-ui";
@@ -41,11 +45,11 @@ export async function LabWorkspace({
 }) {
   const isLabAdmin = role === "lab_admin";
   const [{ data, error }, analyticsRes] = await Promise.all([
-    supabase.rpc("api_get_lab_inbox", {}),
+    supabase.rpc("api_get_lab_inbox", { p_limit: 50, p_offset: 0 }),
     supabase.rpc("api_get_role_analytics", {
       p_organization_id: facility.id,
       p_role_view: "lab",
-      p_days: 14,
+      p_days: 90,
     }),
   ]);
   const orders = (data ?? []) as LabOrder[];
@@ -54,7 +58,10 @@ export async function LabWorkspace({
   const inProgress = orders.filter(
     (o) => o.accepted && o.status === "active",
   ).length;
-  const topOrders = orders.slice(0, 6);
+  const topOrders = [...orders].sort((a, b) =>
+    orderPriority(a.priority) - orderPriority(b.priority) ||
+    (a.authored_on || "").localeCompare(b.authored_on || ""),
+  ).slice(0, 6);
   const pulseData = !analyticsRes.error
     ? extractRoleDailyBarData(analyticsRes.data, "released", "ordered")
     : [];
@@ -62,63 +69,48 @@ export async function LabWorkspace({
   const kpis: KpiItem[] = [
     {
       label: "Unclaimed orders",
-      value: unclaimed,
-      detail: "Incoming requisitions waiting to be claimed",
-      href: "/lab",
+      value: error ? "Unavailable" : unclaimed,
+      detail: "Awaiting a laboratory claim",
+      href: "/lab?view=claim",
       tone: unclaimed > 0 ? "warn" : "default",
     },
     {
       label: "Claimed in progress",
-      value: inProgress,
-      detail: "Active orders ready for analyte entry & release",
-      href: "/lab",
+      value: error ? "Unavailable" : inProgress,
+      detail: "Active orders claimed by the laboratory",
+      href: "/lab?view=progress",
       tone: "accent",
     },
     {
-      label: "Total in inbox",
-      value: orders.length,
-      detail: "All orders routed to this lab",
-      href: "/lab",
+      label: orders.length === 50 ? "Inbox snapshot" : "Total in inbox",
+      value: error ? "Unavailable" : orders.length,
+      detail: orders.length === 50 ? "Counts cover the first 50 routed orders" : "All orders routed to this lab",
     },
   ];
 
   const actions: ActionCardItem[] = [
-    {
-      href: "/lab",
-      title: "Open Lab Inbox",
-      description:
-        "Claim incoming orders, enter analyte values, and sign reports.",
-      emphasis: "primary",
-    },
-    {
-      href: "/dashboard?view=lab",
-      title: "Open Analytics Dashboard",
-      description:
-        "Track 14-day lab throughput, STAT/Urgent TAT SLA compliance, and top panels.",
-    },
-    ...(isLabAdmin
-      ? [
-          {
-            href: "/staff",
-            title: "Staff & Invites",
-            description:
-              "Invite lab technicians and manage facility role permissions.",
-          },
-          {
-            href: "/operations",
-            title: "Facility Operations",
-            description:
-              "Review write-freeze controls, break-glass queue, and incident logs.",
-          },
-        ]
-      : []),
+    { href: "/lab?view=claim", title: "Incoming orders", description: "Claim a routed order for your laboratory." },
+    { href: "/lab?view=progress", title: "Work in progress", description: "Open a claimed order to continue result entry." },
+    { href: "/lab?view=history", title: "Report history", description: "Find a report that has been released." },
+    ...(isLabAdmin ? [
+      {
+        href: "/staff",
+        title: "Staff and invitations",
+        description: "Manage lab staff and invitations.",
+      },
+      {
+        href: "/operations",
+        title: "Facility operations",
+        description: "Review facility access and incidents.",
+      },
+    ] : []),
   ];
 
   return (
-    <div>
+    <div className={styles.layout}>
       <MotionEnter delayMs={0}>
         <WorkspaceHeader
-          eyebrow={isLabAdmin ? "Lab Operations Workbench" : "Lab Workbench"}
+          eyebrow="Laboratory"
           title={facility.name}
           subtitle={
             isLabAdmin
@@ -129,22 +121,52 @@ export async function LabWorkspace({
           role={role}
           aal={aal}
           timezone={facility.timezone}
+          primaryAction={{ label: "Open lab orders", href: "/lab" }}
           analyticsHref="/dashboard?view=lab"
         />
       </MotionEnter>
 
-      {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
+      <KpiGrid items={kpis} />
 
-      <MotionEnter delayMs={50}>
-        <KpiGrid items={kpis} />
+      {error && (
+        <Banner tone="danger">
+          {refusal(error.message)} <Link href="/lab" className="font-medium underline">Open lab orders</Link>
+        </Banner>
+      )}
+
+      {!error && (
+        <MotionEnter className={styles.work}>
+          <WorkspaceListSection
+            title="Lab orders"
+            count={orders.length}
+            emptyMessage="No orders are routed to this lab right now."
+          >
+            {topOrders.map((order) => (
+              <QueueRow
+                key={order.id}
+                title={order.code_display || order.code_code || "Lab order"}
+                detail={[order.patient_app_id, order.code_code, order.accepted ? "Claimed by the laboratory" : "Awaiting a laboratory claim"].filter(Boolean).join(" · ")}
+                priority={order.priority}
+                state={<StatusBadge status={order.status} />}
+                href={order.accepted ? `/lab/${order.id}` : "/lab?view=claim"}
+                action={!order.accepted ? "Open to claim" : order.status === "active" ? "Enter results" : "View order"}
+              />
+            ))}
+          </WorkspaceListSection>
+        </MotionEnter>
+      )}
+
+      <MotionEnter className={styles.tools}>
+        <ActionGrid heading="Workbench actions" items={actions} />
       </MotionEnter>
 
       {pulseData.length > 0 && (
-        <MotionEnter delayMs={90}>
+        <MotionEnter delayMs={120}>
           <WorkspaceAnalyticsPulse
-            title="14-Day Laboratory Throughput"
+            title="Lab activity"
+            endDay={facilityDayOrdinal(facility.timezone)}
             description="Released diagnostic reports compared against routed orders."
-            ariaLabel="14-day laboratory reports released vs orders received chart"
+            ariaLabel="laboratory reports released vs orders received chart"
             dashboardHref="/dashboard?view=lab"
             data={pulseData}
             series={[
@@ -155,50 +177,7 @@ export async function LabWorkspace({
         </MotionEnter>
       )}
 
-      <MotionEnter delayMs={130}>
-        <ActionGrid heading="Workbench actions" items={actions} />
-      </MotionEnter>
-
-      <MotionEnter delayMs={170}>
-        <WorkspaceListSection
-          title="Recent lab orders"
-          count={topOrders.length}
-          actionHref="/lab"
-          actionLabel="Open Lab Inbox"
-          emptyMessage="No orders are routed to this lab right now."
-        >
-          {topOrders.map((order) => (
-            <li
-              key={order.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-hover/40"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs text-ink-2">
-                    {order.patient_app_id}
-                  </span>
-                  <span className="text-xs font-medium uppercase tracking-wide text-warn">
-                    {order.priority}
-                  </span>
-                  <StatusBadge
-                    status={order.accepted ? "claimed" : order.status}
-                  />
-                </div>
-                <p className="mt-0.5 truncate text-xs text-ink-3">
-                  {order.code_display}
-                  {order.code_code ? ` · ${order.code_code}` : ""}
-                </p>
-              </div>
-              <Link
-                href={order.accepted ? `/lab/${order.id}` : "/lab"}
-                className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-surface"
-              >
-                {order.accepted ? "Enter results →" : "Claim in inbox →"}
-              </Link>
-            </li>
-          ))}
-        </WorkspaceListSection>
-      </MotionEnter>
+      {analyticsRes.error && <p role="status" className="mt-6 text-sm text-ink-3">Activity trends are unavailable.</p>}
     </div>
   );
 }

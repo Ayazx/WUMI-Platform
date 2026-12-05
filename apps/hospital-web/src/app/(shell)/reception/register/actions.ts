@@ -96,8 +96,9 @@ export async function submitPatientRegistration(
       p_phone: normalizePhone(fields.phone),
       p_organization_id: facility.organization_id,
     });
+    if (dupeRes.error) return { status: "error", error: refusal(dupeRes.error.message) };
     const dupes = (dupeRes.data ?? null) as PossibleDupes | null;
-    if (!dupeRes.error && dupes?.possible) {
+    if (dupes?.possible) {
       return { status: "duplicate_warning", dupes };
     }
   }
@@ -110,6 +111,7 @@ export async function submitPatientRegistration(
     p_gender: fields.gender,
     p_phone: normalizePhone(fields.phone),
     p_email: fields.email || null,
+    p_organization_id: facility.organization_id,
     p_request_id: String(d.get("requestId") ?? "").trim() || randomUUID(),
   });
   if (res.error) {

@@ -24,7 +24,7 @@ for (const theme of themes) {
     SELECT organization_id, invoice_id, id, 'rail_fee', 'payment', 1200, 0.025, 30, 'PKR', 'accrued' FROM payment;`,
     { number });
 
-    await openRoute(page, "/rails", "Ledger entries", theme);
+    await openRoute(page, "/rails", "Payments & settlements", theme);
     await expect(page.getByRole("row").filter({ hasText: number })).toContainText("PKR 30.00");
     const name = /settlement batches|view (settlement )?batch/i;
     const batches = page.getByRole("link", { name }).or(page.getByRole("button", { name }));

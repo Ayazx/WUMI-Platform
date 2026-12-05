@@ -62,45 +62,79 @@ export default async function PatientCardPage({
 
   const medData = (medicalRes.data ?? {}) as MedicalInfoPayload;
   const allFacts = [
-    ...(Array.isArray(medData.provider_recorded) ? medData.provider_recorded : []),
+    ...(Array.isArray(medData.provider_recorded)
+      ? medData.provider_recorded
+      : []),
     ...(Array.isArray(medData.added_by_you) ? medData.added_by_you : []),
   ];
 
-  const bloodGroupFact = allFacts.find(
-    (f) =>
-      f.code_system === "urn:wumi:clinical-fact" ||
-      (f.code_display ?? "").toLowerCase().includes("blood") ||
-      /^(A|B|AB|O)[+-]$/i.test((f.code_display ?? "").trim()),
+  // Only show an explicitly recorded ABO/Rh value. Other facts share the same coding system.
+  const bloodGroups = new Set(
+    allFacts.flatMap((fact) => {
+      if (
+        fact.kind === "allergy" ||
+        ["resolved", "inactive", "entered-in-error"].includes(
+          fact.clinical_status ?? "",
+        )
+      )
+        return [];
+      const display = fact.code_display?.trim() ?? "";
+      const label = /^blood (?:group|type)$/i.test(display)
+        ? fact.note?.trim()
+        : display;
+      const match =
+        /^(?:blood (?:group|type)\s*[:=-]?\s*)?(AB|A|B|O)\s*([+-])$/i.exec(
+          label ?? "",
+        );
+      return match ? [match[1].toUpperCase() + match[2]] : [];
+    }),
   );
   const allergies = allFacts.filter(
-    (f) => f.kind === "allergy" && (f.clinical_status ?? "active") !== "resolved",
+    (f) =>
+      f.kind === "allergy" && (f.clinical_status ?? "active") !== "resolved",
   );
 
   const cnicRaw =
     patient?.identifiers.find((i) => i.type === "cnic")?.value ?? null;
   const fullName = formatPatientFullName(patient, ctx?.email);
 
+  const token = patient?.card_token?.trim();
   const qrData =
-    patient?.card_token && patient.card_token.trim().length > 0
-      ? qrMatrixToSvgPath(encodeQrMatrix(patient.card_token.trim()), 3)
+    token && new TextEncoder().encode(token).length <= 106
+      ? qrMatrixToSvgPath(encodeQrMatrix(token), 4)
       : null;
 
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Digital Identity"
-        title="Health Card & QR"
-        subtitle="Present this opaque QR token at any Wumi-enabled clinic, laboratory, or pharmacy for instant check-in without exposing raw identifiers."
+        title="Health card"
+        subtitle={
+          qrData
+            ? "Show this code at reception when you check in."
+            : "Use your App ID for check-in or create a new card code."
+        }
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <PrintButton label="Print wallet card" />
+            {qrData && <PrintButton label="Print card" />}
             {patient && (
-              <form action={regenerateCardToken}>
-                <SubmitButton className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink">
-                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Rotate QR token</span>
-                </SubmitButton>
-              </form>
+              <details className="max-w-sm rounded-[var(--radius-sm)] border border-line p-2 text-sm print:hidden">
+                <summary className="cursor-pointer font-medium text-ink">
+                  {token ? "Replace lost card" : "Create health card"}
+                </summary>
+                <p className="my-3 text-ink-2">
+                  {token
+                    ? "Replacing this card stops all earlier printed copies from working."
+                    : "Create a QR code for check-in at your clinic."}
+                </p>
+                <form action={regenerateCardToken}>
+                  <SubmitButton className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink">
+                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {token ? "Confirm replacement" : "Create QR code"}
+                    </span>
+                  </SubmitButton>
+                </form>
+              </details>
             )}
           </div>
         }
@@ -109,8 +143,7 @@ export default async function PatientCardPage({
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {sp.ok === "rotated" && (
         <Banner>
-          Your QR health card token has been rotated. Any previously printed card is now
-          invalidated.
+          Your new health card is ready. Use this code for future visits.
         </Banner>
       )}
 
@@ -146,7 +179,7 @@ export default async function PatientCardPage({
                       Wumi Health Card
                     </p>
                     <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-tide">
-                      Verified Patient Credential · Zero-PHI QR
+                      Patient identification
                     </p>
                   </div>
                 </div>
@@ -217,11 +250,11 @@ export default async function PatientCardPage({
                 </div>
 
                 {/* High-contrast light quiet-zone QR container (zero raw hex) */}
-                <div className="flex flex-col items-center">
+                <div className="order-first flex flex-col items-center sm:order-last">
                   {qrData ? (
                     <div
-                      data-theme="light"
-                      className="inline-block rounded-[var(--radius-md)] border border-line-strong bg-raised p-4 text-ink shadow-[var(--lift-sm)]"
+                      style={{ backgroundColor: "var(--qr-paper)" }}
+                      className="inline-block rounded-[var(--radius-md)] border border-line-strong p-4 text-ink shadow-[var(--lift-sm)]"
                     >
                       <svg
                         viewBox={`0 0 ${qrData.viewBoxSize} ${qrData.viewBoxSize}`}
@@ -233,22 +266,24 @@ export default async function PatientCardPage({
                         aria-label="Scannable Wumi Health patient card QR code"
                       >
                         <desc>
-                          QR code encoding the patient&apos;s opaque Wumi Health card
-                          token for clinic check-in and consent lookup.
+                          QR code encoding the patient&apos;s opaque Wumi Health
+                          card token for clinic check-in and consent lookup.
                         </desc>
                         <rect
                           x="0"
                           y="0"
                           width={qrData.viewBoxSize}
                           height={qrData.viewBoxSize}
-                          fill="var(--surface-raised)"
+                          fill="var(--qr-paper)"
                         />
-                        <path d={qrData.path} fill="var(--text-primary)" />
+                        <path d={qrData.path} fill="var(--qr-ink)" />
                       </svg>
                     </div>
                   ) : (
                     <div className="flex h-[184px] w-[184px] items-center justify-center rounded-[var(--radius-md)] border border-dashed border-line-strong bg-sunken p-4 text-center text-xs text-ink-3">
-                      Rotate token to generate QR
+                      {token
+                        ? "Use your App ID at reception. This card token cannot be displayed as a QR code."
+                        : "Choose Create health card to get a code."}
                     </div>
                   )}
                   <p className="mt-2 font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
@@ -269,9 +304,13 @@ export default async function PatientCardPage({
                       Blood group
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-ink">
-                      {bloodGroupFact?.code_display ??
-                        bloodGroupFact?.note ??
-                        "Not recorded"}
+                      {medicalRes.error
+                        ? "Unavailable"
+                        : bloodGroups.size === 1
+                          ? [...bloodGroups][0]
+                          : bloodGroups.size > 1
+                            ? "Conflicting entries — ask your clinician"
+                            : "Not recorded"}
                     </p>
                   </div>
                 </div>
@@ -287,12 +326,18 @@ export default async function PatientCardPage({
                       Active allergies
                     </p>
                     <p className="mt-0.5 text-sm font-semibold text-ink">
-                      {allergies.length > 0
-                        ? allergies
-                            .slice(0, 3)
-                            .map((a) => a.code_display || a.note || "Recorded allergy")
-                            .join(", ")
-                        : "None reported"}
+                      {medicalRes.error
+                        ? "Unavailable"
+                        : allergies.length > 0
+                          ? allergies
+                              .map(
+                                (a) =>
+                                  a.code_display ||
+                                  a.note ||
+                                  "Recorded allergy",
+                              )
+                              .join(", ")
+                          : "None reported"}
                     </p>
                   </div>
                 </div>
@@ -347,23 +392,25 @@ export default async function PatientCardPage({
               >
                 <ul className="space-y-2.5 text-xs leading-relaxed text-ink-2">
                   <li>
-                    The QR encodes only an opaque token — never your name, CNIC, or
-                    medical history.
+                    The QR encodes only an opaque token — never your name, CNIC,
+                    or medical history.
                   </li>
                   <li>
-                    Scanning identifies your record at check-in; clinical access still
-                    follows your{" "}
+                    Scanning identifies your record at check-in. Your clinic
+                    still follows your{" "}
                     <Link
                       href="/patient/consents"
                       className="font-medium text-accent-ink hover:underline"
                     >
-                      Consent &amp; Vault
+                      record sharing
                     </Link>{" "}
                     rules.
                   </li>
                   <li>
                     Lost a printed card? Use{" "}
-                    <strong className="font-semibold text-ink">Rotate QR token</strong>{" "}
+                    <strong className="font-semibold text-ink">
+                      Replace lost card
+                    </strong>{" "}
                     above to invalidate old copies immediately.
                   </li>
                 </ul>

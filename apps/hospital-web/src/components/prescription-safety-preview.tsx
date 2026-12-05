@@ -1,190 +1,182 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, CheckCircle2, ShieldAlert } from "lucide-react";
+import { useState, type ReactNode } from "react";
 import { evaluatePrescriptionSafety } from "@/lib/prescription-safety";
+import { SubmitButton } from "@/components/ui/submit-button";
 
-type PrescriptionSafetyPreviewProps = {
+type Medicine = { code: string; display: string };
+type Props = {
+  medications: Medicine[];
   allergies: string[];
   currentMedications: string[];
+  historyAvailable: boolean;
+  children: ReactNode;
   selectId?: string;
   overrideCheckboxId?: string;
 };
 
 const INPUT_CLASS =
-  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4 outline-none transition-colors duration-150 focus:border-accent-ink";
+  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink";
 
-function extractDisplayFromSelectValue(value: string): string {
-  const idx = value.indexOf("|");
-  return idx >= 0 ? value.slice(idx + 1).trim() : value.trim();
+function AllergyReview({ id, required }: { id: string; required: boolean }) {
+  const [confirmed, setConfirmed] = useState(false);
+  return (
+    <div className="space-y-2">
+      <label className="flex items-start gap-2 text-sm font-medium text-ink">
+        <input
+          id={id}
+          type="checkbox"
+          className="mt-1 accent-danger"
+          name="allergyOverride"
+          required={required}
+          checked={confirmed}
+          onChange={(event) => setConfirmed(event.target.checked)}
+        />
+        I reviewed the allergy and alternatives and am documenting an override.
+      </label>
+      {confirmed && (
+        <label className="grid gap-1 text-sm font-medium text-ink">
+          Clinical reason for the override
+          <textarea
+            name="allergyOverrideReason"
+            rows={2}
+            required
+            className={INPUT_CLASS}
+          />
+        </label>
+      )}
+    </div>
+  );
 }
 
 export function PrescriptionSafetyPreview({
+  medications,
   allergies,
   currentMedications,
+  historyAvailable,
+  children,
   selectId = "prescribe-medication",
   overrideCheckboxId = "prescribe-allergy-override",
-}: PrescriptionSafetyPreviewProps) {
-  const [typedMedication, setTypedMedication] = useState("");
-  const [selectedMedication, setSelectedMedication] = useState("");
-  const [allergyAcknowledged, setAllergyAcknowledged] = useState(false);
-
-  useEffect(() => {
-    const selectEl = document.getElementById(selectId) as HTMLSelectElement | null;
-    if (!selectEl) return;
-
-    const syncFromSelect = () => {
-      setSelectedMedication(extractDisplayFromSelectValue(selectEl.value));
-      setAllergyAcknowledged(false);
-    };
-
-    syncFromSelect();
-    selectEl.addEventListener("change", syncFromSelect);
-    return () => {
-      selectEl.removeEventListener("change", syncFromSelect);
-    };
-  }, [selectId]);
-
-  const activeDraft = typedMedication.trim() || selectedMedication;
-
-  const evaluation = useMemo(
-    () => evaluatePrescriptionSafety(activeDraft, allergies, currentMedications),
-    [activeDraft, allergies, currentMedications],
+}: Props) {
+  const [value, setValue] = useState("");
+  const medicine = medications.find(
+    (item) => item.code + "|" + item.display === value,
   );
-
-  const hasAllergyAlert = evaluation.allergyAlerts.length > 0;
-  const hasDuplicateAlert = evaluation.duplicateAlerts.length > 0;
-
-  function handleDraftInputChange(value: string) {
-    setTypedMedication(value);
-    setAllergyAcknowledged(false);
-
-    // If the typed text clearly matches a formulary option, keep the select aligned
-    // when the user is actively typing a medication name.
-    const needle = value.trim().toLowerCase();
-    if (needle.length >= 4) {
-      const selectEl = document.getElementById(selectId) as HTMLSelectElement | null;
-      if (selectEl) {
-        const match = Array.from(selectEl.options).find((opt) =>
-          extractDisplayFromSelectValue(opt.value).toLowerCase().includes(needle.split(/\s+/)[0]),
-        );
-        if (match && selectEl.value !== match.value) {
-          selectEl.value = match.value;
-          setSelectedMedication(extractDisplayFromSelectValue(match.value));
-        }
-      }
-    }
-  }
-
-  function handleAcknowledgeToggle(checked: boolean) {
-    setAllergyAcknowledged(checked);
-    const overrideEl = document.getElementById(
-      overrideCheckboxId,
-    ) as HTMLInputElement | null;
-    if (overrideEl) {
-      overrideEl.checked = checked;
-    }
-  }
+  const selectedValue = medicine ? value : "";
+  const evaluation = medicine
+    ? evaluatePrescriptionSafety(
+        medicine.display,
+        allergies,
+        currentMedications,
+      )
+    : null;
+  const allergyAlerts = evaluation?.allergyAlerts ?? [];
+  const duplicates = evaluation?.duplicateAlerts ?? [];
+  const reviewKey = JSON.stringify([
+    selectedValue,
+    allergyAlerts,
+    duplicates,
+    historyAvailable,
+  ]);
 
   return (
-    <div className="space-y-2.5">
-      <div>
-        <label
-          htmlFor="prescribe-medication-draft"
-          className="mb-1 block text-xs font-medium text-ink-3"
-        >
-          Live allergy &amp; duplicate safety check
-        </label>
-        <input
-          id="prescribe-medication-draft"
-          name="medicationDraftPreview"
-          type="text"
-          value={typedMedication}
-          onChange={(e) => handleDraftInputChange(e.target.value)}
-          placeholder="Type drug name (e.g. Amoxicillin 500mg) to check allergies & duplicates…"
-          autoComplete="off"
+    <>
+      <div className="grid gap-1 text-sm font-medium text-ink">
+        <label htmlFor={selectId}>Medicine</label>
+        <select
+          id={selectId}
+          name="medication"
+          value={selectedValue}
+          required
           className={INPUT_CLASS}
-        />
+          onChange={(event) => setValue(event.target.value)}
+        >
+          <option value="">
+            {medications.length
+              ? "Choose a formulary medicine"
+              : "No formulary medicines available"}
+          </option>
+          {medications.map((item) => (
+            <option key={item.code} value={item.code + "|" + item.display}>
+              {item.display}
+            </option>
+          ))}
+        </select>
       </div>
-
-      {hasAllergyAlert && (
-        <div
-          role="alert"
-          aria-live="assertive"
-          className="rounded-[var(--radius-sm)] border border-danger/50 bg-danger-surface p-3.5 text-danger shadow-[var(--lift-sm)]"
-        >
-          <div className="flex items-start gap-2.5">
-            <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-1.5">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em]">
-                Allergy Cross-Reactivity Alert
-              </p>
-              <ul className="space-y-1 text-xs leading-relaxed">
-                {evaluation.allergyAlerts.map((alert, idx) => (
-                  <li key={`${alert.recordedAllergy}-${alert.matchedTerm}-${idx}`}>
-                    {alert.kind === "cross_reactivity" ? (
-                      <>
-                        Draft medication <strong className="font-semibold">{activeDraft}</strong>{" "}
-                        belongs to the <strong className="font-semibold">{alert.drugClass}</strong>{" "}
-                        class, which cross-reacts with the patient&apos;s recorded{" "}
-                        <strong className="font-semibold">{alert.recordedAllergy}</strong> allergy.
-                      </>
-                    ) : (
-                      <>
-                        Draft medication <strong className="font-semibold">{activeDraft}</strong>{" "}
-                        directly matches the patient&apos;s recorded{" "}
-                        <strong className="font-semibold">{alert.recordedAllergy}</strong> allergy.
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <label className="mt-2 flex cursor-pointer items-start gap-2 rounded-[var(--radius-sm)] border border-danger/35 bg-raised/70 px-2.5 py-2 text-xs font-medium text-ink">
-                <input
-                  id="allergy-safety-ack"
-                  type="checkbox"
-                  checked={allergyAcknowledged}
-                  onChange={(e) => handleAcknowledgeToggle(e.target.checked)}
-                  className="mt-0.5 accent-danger"
-                />
-                <span>
-                  I acknowledge this allergy cross-reactivity alert and have reviewed safer
-                  alternatives (documented override reason required below if proceeding).
-                </span>
-              </label>
-            </div>
+      <input
+        type="hidden"
+        name="medicationDraftPreview"
+        value={medicine?.display ?? ""}
+      />
+      <div aria-live="polite" aria-atomic="true" className="space-y-2">
+        {!historyAvailable && (
+          <p className="text-sm text-warn">
+            The allergy or medication history is unavailable. Check the
+            patient’s history before prescribing.
+          </p>
+        )}
+        {allergyAlerts.length > 0 && (
+          <div className="rounded-[var(--radius-sm)] border border-danger/50 bg-danger-surface p-3 text-danger">
+            <h3 className="font-semibold">
+              Allergy review required for {medicine?.display}
+            </h3>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm">
+              {allergyAlerts.map((alert, index) => (
+                <li key={index}>
+                  {alert.kind === "cross_reactivity"
+                    ? `Possible cross-reaction (${alert.drugClass}) with recorded allergy: ${alert.recordedAllergy}.`
+                    : `Matches recorded allergy: ${alert.recordedAllergy}.`}
+                </li>
+              ))}
+            </ul>
           </div>
-        </div>
-      )}
-
-      {hasDuplicateAlert && (
-        <div
-          role="alert"
-          aria-live="polite"
-          className="rounded-[var(--radius-sm)] border border-warn/45 bg-warn-surface p-3 text-warn shadow-[var(--lift-sm)]"
-        >
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <div className="min-w-0 flex-1 space-y-1">
-              <p className="text-xs font-semibold uppercase tracking-[0.06em]">
-                Duplicate Therapy Alert
-              </p>
-              <p className="text-xs leading-relaxed">
-                Patient already has an active prescription sharing the generic ingredient{" "}
-                <strong className="font-semibold">{evaluation.duplicateAlerts[0].genericRoot}</strong>:{" "}
-                {evaluation.duplicateAlerts.map((d) => d.existingMedication).join(", ")}.
-              </p>
-            </div>
+        )}
+        {duplicates.length > 0 && (
+          <div className="rounded-[var(--radius-sm)] border border-warn/50 bg-warn-surface p-3 text-warn">
+            <h3 className="font-semibold">Possible duplicate therapy</h3>
+            <p className="mt-1 text-sm">
+              Already prescribed:{" "}
+              {duplicates.map((alert) => alert.existingMedication).join(", ")}.
+            </p>
           </div>
-        </div>
-      )}
-
-      {!hasAllergyAlert && !hasDuplicateAlert && typedMedication.trim().length >= 3 && (
-        <p className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-success/35 bg-success-surface px-2.5 py-1.5 text-xs font-medium text-success">
-          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>No allergy cross-reactivity or duplicate active therapy detected.</span>
-        </p>
-      )}
-    </div>
+        )}
+        {medicine &&
+          historyAvailable &&
+          !allergyAlerts.length &&
+          !duplicates.length && (
+            <p className="text-sm text-ink-2">
+              No matches found in the recorded allergies or current medicines
+              checked for {medicine.display}.
+            </p>
+          )}
+      </div>
+      {children}
+      {medicine &&
+        (allergyAlerts.length ? (
+          <AllergyReview key={reviewKey} id={overrideCheckboxId} required />
+        ) : (
+          <details key={reviewKey} className="text-sm text-ink-2">
+            <summary className="cursor-pointer font-medium">
+              Document an allergy override
+            </summary>
+            <div className="mt-3">
+              <AllergyReview id={overrideCheckboxId} required={false} />
+            </div>
+          </details>
+        ))}
+      <div className="flex flex-wrap items-center gap-3">
+        <SubmitButton
+          disabled={!medicine}
+          className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover"
+        >
+          Send prescription
+        </SubmitButton>
+        {medicine && (
+          <span className="text-sm font-medium text-ink">
+            {medicine.display}
+          </span>
+        )}
+      </div>
+    </>
   );
 }

@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
+import { RouteThemeSync } from "@/components/brand/route-theme-sync";
 
 const geistSans = localFont({
   src: [
-    { path: "./fonts/geist-latin.woff2", weight: "100 900", style: "normal" },
     { path: "./fonts/geist-latin-ext.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/geist-latin.woff2", weight: "100 900", style: "normal" },
   ],
   variable: "--font-geist-sans",
 });
 
 const geistMono = localFont({
   src: [
-    { path: "./fonts/geist-mono-latin.woff2", weight: "100 900", style: "normal" },
     { path: "./fonts/geist-mono-latin-ext.woff2", weight: "100 900", style: "normal" },
+    { path: "./fonts/geist-mono-latin.woff2", weight: "100 900", style: "normal" },
   ],
   variable: "--font-geist-mono",
 });
@@ -31,7 +33,41 @@ export const metadata: Metadata = {
   },
 };
 
-const THEME_INIT_SCRIPT = `(function(){try{var p=location.pathname||'/';var isAuth=/^\\/(login|register|unavailable)(\\/|$)/.test(p);var readCookie=function(n){var m=document.cookie.match(new RegExp('(?:^|; )'+n.replace(/([.$?*|{}()[\\]\\\\/+^])/g,'\\\\$1')+'=([^;]*)'));return m?decodeURIComponent(m[1]):null;};var writeSiteCookie=function(v){var c='wumi_site_theme='+encodeURIComponent(v)+'; Path=/; Max-Age=31536000; SameSite=Lax';if(location.hostname&&location.hostname.endsWith('wumihealth.com')){c+='; Domain=.wumihealth.com; Secure';}document.cookie=c;};var qp=new URLSearchParams(location.search).get('theme');if(qp==='light'||qp==='dark'){writeSiteCookie(qp);}if(isAuth){var st=(qp==='light'||qp==='dark')?qp:(readCookie('wumi_site_theme')==='light'?'light':'dark');document.documentElement.dataset.theme=st;}else{var saved=localStorage.getItem('wumi-theme');var valid=saved==='light'||saved==='sky'||saved==='navy'||saved==='dark';var fb=readCookie('wumi_site_theme')==='light'?'light':'dark';document.documentElement.dataset.theme=valid?saved:fb;}}catch(e){document.documentElement.dataset.theme='dark';}})();`;
+// The website writes a dark/light cookie shared by its app subdomains. Auth uses
+// that exact appearance, while staff and patients can retain their own four-theme choice.
+const THEME_INIT_SCRIPT = String.raw`
+window.wumiApplyRouteTheme = function () {
+  var root = document.documentElement;
+  var siteTheme = "dark";
+  try {
+    var match = document.cookie.match(/(?:^|;\s*)wumi_site_theme=(dark|light)(?:;|$)/);
+    if (match) siteTheme = match[1];
+  } catch (_) {}
+  var wanted = new URLSearchParams(location.search).get("theme");
+  if (wanted === "light" || wanted === "dark") {
+    siteTheme = wanted;
+    try {
+      var host = location.hostname;
+      var domain = host === "wumihealth.com" || host.endsWith(".wumihealth.com")
+        ? "; Domain=.wumihealth.com; Secure" : "";
+      document.cookie = "wumi_site_theme=" + siteTheme + "; Path=/; Max-Age=31536000; SameSite=Lax" + domain;
+    } catch (_) {}
+  }
+  var auth = /^\/(login|register|unavailable)(\/|$)/.test(location.pathname);
+  if (auth) {
+    root.dataset.theme = siteTheme;
+    return;
+  }
+  var saved;
+  try { saved = localStorage.getItem("wumi-theme"); } catch (_) {}
+  root.dataset.theme = ["dark", "light", "sky", "navy"].includes(saved)
+    ? saved : (siteTheme === "light" ? "sky" : "dark");
+};
+window.wumiApplyRouteTheme();
+window.addEventListener("pageshow", function (event) {
+  if (event.persisted) window.wumiApplyRouteTheme();
+});
+`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -44,7 +80,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col bg-surface text-ink">{children}</body>
+      <body className="min-h-full flex flex-col bg-surface text-ink">
+        <Suspense fallback={null}><RouteThemeSync /></Suspense>
+        {children}
+      </body>
     </html>
   );
 }

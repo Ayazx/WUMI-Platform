@@ -9,7 +9,6 @@ type SoapTemplate = {
   label: string;
   reason: string;
   note: string;
-  assessment: string;
 };
 
 const TEMPLATES: readonly SoapTemplate[] = [
@@ -17,37 +16,19 @@ const TEMPLATES: readonly SoapTemplate[] = [
     id: "urti",
     label: "URTI / Viral Fever",
     reason: "URTI / Viral fever",
-    note: [
-      "S: Fever, sore throat, and rhinorrhoea for 2 days. Denies dyspnoea, chest pain, or neck stiffness.",
-      "O: Alert and hydrated. Mild pharyngeal erythema without exudates; chest clear to auscultation bilaterally.",
-      "A: Acute upper respiratory tract infection (J06.9), likely viral.",
-      "P: Supportive hydration, antipyretic PRN, rest, and return precautions for persistent high fever or shortness of breath.",
-    ].join("\n"),
-    assessment: "Acute upper respiratory tract infection (J06.9) — supportive management",
+    note: "Subjective\nSymptoms, onset and duration:\n\nObjective\nVitals and examination findings:\n\nAssessment\nClinical impression:\n\nPlan\nTreatment, advice and follow-up:",
   },
   {
     id: "htn",
     label: "Hypertension Follow-up",
     reason: "Hypertension follow-up",
-    note: [
-      "S: Routine blood pressure review. Denies headache, visual disturbance, chest pain, or orthopnoea. Good medication adherence.",
-      "O: Seated BP recorded in vitals. Cardiovascular exam: regular rate and rhythm, no murmurs, no peripheral oedema.",
-      "A: Essential hypertension (I10), stable on current regimen.",
-      "P: Continue antihypertensive therapy, reinforce low-sodium diet and home BP log, follow up in 4 weeks.",
-    ].join("\n"),
-    assessment: "Essential hypertension (I10) — continue therapy, review in 4 weeks",
+    note: "Subjective\nHome blood pressure readings, symptoms and adherence:\n\nObjective\nBlood pressure and examination findings:\n\nAssessment\nBlood pressure control:\n\nPlan\nMedication review, advice and follow-up:",
   },
   {
     id: "t2dm",
     label: "Type 2 Diabetes Review",
     reason: "Type 2 diabetes review",
-    note: [
-      "S: Scheduled glycaemic review. Denies polyuria, polydipsia, hypoglycaemic episodes, or neuropathic foot symptoms.",
-      "O: Vitals and weight reviewed. Foot inspection intact without ulceration or calluses.",
-      "A: Type 2 diabetes mellitus (E11.9), routine follow-up.",
-      "P: Review HbA1c and fasting glucose, reinforce nutrition and exercise plan, continue oral therapy, annual eye and foot screening.",
-    ].join("\n"),
-    assessment: "Type 2 diabetes mellitus (E11.9) — glycaemic monitoring and lifestyle plan",
+    note: "Subjective\nSymptoms, glucose readings and current treatment:\n\nObjective\nExamination and available results:\n\nAssessment\nGlycaemic control:\n\nPlan\nTreatment review and follow-up:",
   },
 ];
 
@@ -57,7 +38,10 @@ type SoapQuickFillProps = {
   reasonId?: string;
 };
 
-function fillField(el: HTMLInputElement | HTMLTextAreaElement | null, value: string) {
+function fillField(
+  el: HTMLInputElement | HTMLTextAreaElement | null,
+  value: string,
+) {
   if (!el) return;
   el.value = value;
   el.dispatchEvent(new Event("input", { bubbles: true }));
@@ -70,30 +54,32 @@ function fillField(el: HTMLInputElement | HTMLTextAreaElement | null, value: str
  */
 export function SoapQuickFill({
   noteId = "encounter-note",
-  assessmentId = "encounter-assessment",
   reasonId = "encounter-reason",
 }: SoapQuickFillProps) {
   const hydrated = useHydrated();
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState("");
 
-  function applyTemplate(tpl: SoapTemplate) {
-    const noteEl =
-      (document.getElementById(noteId) as HTMLTextAreaElement | null) ??
-      (document.querySelector('textarea[name="note"]') as HTMLTextAreaElement | null);
-    const assessmentEl =
-      (document.getElementById(assessmentId) as HTMLTextAreaElement | null) ??
-      (document.querySelector('textarea[name="assessment"]') as HTMLTextAreaElement | null);
-    const reasonEl =
-      (document.getElementById(reasonId) as HTMLInputElement | null) ??
-      (document.querySelector('input[name="reason"]') as HTMLInputElement | null);
-
-    if (reasonEl && !reasonEl.value.trim()) {
-      fillField(reasonEl, tpl.reason);
+  function applyTemplate(tpl: SoapTemplate, form: HTMLFormElement | null) {
+    if (!form) return;
+    const note = form.elements.namedItem("note");
+    const reason = form.elements.namedItem("reason");
+    if (!(note instanceof HTMLTextAreaElement) || note.id !== noteId) return;
+    if (note.value.trim()) {
+      setFeedback(
+        "Your note already contains text. Templates fill an empty clinical note.",
+      );
+      return;
     }
-    fillField(noteEl, tpl.note);
-    fillField(assessmentEl, tpl.assessment);
-    noteEl?.focus();
-    setActiveId(tpl.id);
+    fillField(note, tpl.note);
+    if (
+      reason instanceof HTMLInputElement &&
+      reason.id === reasonId &&
+      !reason.value.trim()
+    ) {
+      fillField(reason, tpl.reason);
+    }
+    setFeedback("Outline added. Enter the patient’s findings before saving.");
+    note.focus();
   }
 
   return (
@@ -102,24 +88,22 @@ export function SoapQuickFill({
         <Sparkles className="h-3 w-3 text-accent-ink" aria-hidden="true" />
         SOAP templates
       </span>
-      {TEMPLATES.map((tpl) => {
-        const selected = activeId === tpl.id;
-        return (
-          <button
-            key={tpl.id}
-            type="button"
-            disabled={!hydrated}
-            onClick={() => applyTemplate(tpl)}
-            className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-colors duration-150 disabled:opacity-50 ${
-              selected
-                ? "border-accent-ink/50 bg-accent-surface text-accent-ink"
-                : "border-line-strong bg-sunken text-ink-2 hover:bg-hover hover:text-ink"
-            }`}
-          >
-            {tpl.label}
-          </button>
-        );
-      })}
+      {TEMPLATES.map((tpl) => (
+        <button
+          key={tpl.id}
+          type="button"
+          disabled={!hydrated}
+          onClick={(event) => applyTemplate(tpl, event.currentTarget.form)}
+          className="min-h-9 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-hover disabled:opacity-50"
+        >
+          {tpl.label}
+        </button>
+      ))}
+      {feedback && (
+        <span role="status" className="basis-full text-xs text-ink-2">
+          {feedback}
+        </span>
+      )}
     </div>
   );
 }

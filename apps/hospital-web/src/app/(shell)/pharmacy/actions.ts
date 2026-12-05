@@ -3,10 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { RefillReviewResult } from "@/components/refill-requests-panel";
-import { refusal } from "@/lib/errors";
+import { refusal, publicErrorCode } from "@/lib/errors";
 import { requireActiveFacility, selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { buildAcknowledgements, contraindicatedFindings } from "@/lib/pharmacy-ack.mjs";
+import { buildAcknowledgements, readDispenseDraft, readMedicationSafety } from "@/lib/pharmacy-ack.mjs";
 
 /** Claims a prescription for this pharmacy. */
 export async function acceptPrescription(formData: FormData) {
@@ -17,10 +17,10 @@ export async function acceptPrescription(formData: FormData) {
     p_medication_request_id: String(formData.get("requestId") ?? ""),
     p_organization_id: facility.organization_id,
   });
-  if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   const claim = data as { claimed?: boolean; reason?: string } | null;
   if (claim?.claimed !== true) {
-    redirect(`/pharmacy?err=${encodeURIComponent(claim?.reason ?? "already_accepted")}`);
+    redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(claim?.reason ?? "already_accepted"))}`);
   }
 
   revalidatePath("/pharmacy");
@@ -33,19 +33,16 @@ export async function dispensePrescription(formData: FormData) {
   const requestId = String(formData.get("requestId") ?? "");
 
   // The prescribed quantity lives in the draft; the form only overrides it.
-  const { data: draft } = await supabase.rpc("api_get_dispense_draft", {
+  const { data: draft, error: draftError } = await supabase.rpc("api_get_dispense_draft", {
     p_medication_request_id: requestId,
   });
-  const d = (draft ?? {}) as {
-    dispense_quantity?: number;
-    dispense_unit?: string | null;
-  };
-  const quantity = Number(formData.get("quantity") ?? 0) || Number(d.dispense_quantity ?? 0) || null;
-
-  // Count/dispense unit comes from the explicit form control or the draft's dispense_unit — never
-  // fall back to prescribed_unit (strength like 'mg').
-  const unit =
-    String(formData.get("quantityUnit") ?? "").trim() || d.dispense_unit || null;
+  const defaults = readDispenseDraft(draft, requestId);
+  if (draftError || !defaults) redirect(`/pharmacy?err=${encodeURIComponent(draftError?.message ? publicErrorCode(draftError?.message) : "prescription_not_dispensable")}`);
+  const explicitQuantity = String(formData.get("quantity") ?? "").trim();
+  const quantity = explicitQuantity ? Number(explicitQuantity) : defaults.balance;
+  if (quantity == null || !Number.isFinite(quantity) || quantity <= 0) redirect("/pharmacy?err=invalid_quantity");
+  const unit = String(formData.get("quantityUnit") ?? "").trim() || defaults.unit;
+  if (!unit) redirect("/pharmacy?err=dispense_unit_required");
 
   // Re-run the safety check here, server-side. The browser's finding list is advisory: a crafted
   // form could carry a stale id, a reason for the wrong finding kind, or an arbitrary code. The RPC
@@ -55,20 +52,22 @@ export async function dispensePrescription(formData: FormData) {
     "api_check_medication_safety",
     { p_medication_request_id: requestId },
   );
-  if (checkError) redirect(`/pharmacy?err=${encodeURIComponent(checkError.message)}`);
-  const findings = ((checked ?? {}) as { findings?: unknown[] }).findings ?? [];
-  if (contraindicatedFindings(findings).length > 0) {
+  if (checkError) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(checkError.message))}`);
+  const safety = readMedicationSafety(checked);
+  if (!safety) redirect("/pharmacy?err=safety_check_failed");
+  if (safety.contraindicated.length > 0) {
     redirect("/pharmacy?err=contraindicated_blocked");
   }
-  const { ack, errors } = buildAcknowledgements([...formData.entries()], findings);
-  if (errors.length) redirect(`/pharmacy?err=${encodeURIComponent(errors.join(" · "))}`);
+  const { ack, errors } = buildAcknowledgements([...formData.entries()], safety.findings);
+  if (errors.length) redirect("/pharmacy?err=unacknowledged_interaction");
 
   const expectedResultDigest =
     String(formData.get("expectedResultDigest") ?? "").trim() || null;
+  if (expectedResultDigest !== safety.digest) redirect("/pharmacy?err=safety_findings_changed");
   const idempotencyKey =
     String(formData.get("idempotencyKey") ?? "").trim() || crypto.randomUUID();
 
-  const { error } = await supabase.rpc("api_dispense_medication", {
+  const { data: result, error } = await supabase.rpc("api_dispense_medication", {
     p_medication_request_id: requestId,
     p_quantity_value: quantity,
     p_quantity_unit: unit,
@@ -80,7 +79,11 @@ export async function dispensePrescription(formData: FormData) {
     p_interaction_ack: ack.length > 0 ? ack : null,
     p_expected_result_digest: expectedResultDigest,
   });
-  if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(error.message))}`);
+
+  if (result?.dispensed !== true || result.medication_request_id !== requestId) {
+    redirect("/pharmacy?err=dispense_unconfirmed");
+  }
 
   revalidatePath("/pharmacy");
   redirect("/pharmacy?ok=dispensed");
@@ -92,12 +95,13 @@ export async function holdPrescription(formData: FormData) {
   const requestId = String(formData.get("requestId") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim() || null;
 
-  const { error } = await supabase.rpc("api_hold_medication_request", {
+  const { data, error } = await supabase.rpc("api_hold_medication_request", {
     p_medication_request_id: requestId,
     p_reason: reason,
   });
-  if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(error.message))}`);
 
+  if (data?.id !== requestId || data.status !== "on-hold") redirect("/pharmacy?err=prescription_update_unconfirmed");
   revalidatePath("/pharmacy");
   redirect("/pharmacy?ok=held");
 }
@@ -111,12 +115,13 @@ export async function declinePrescription(formData: FormData) {
     redirect("/pharmacy?err=reason_required");
   }
 
-  const { error } = await supabase.rpc("api_decline_medication_request", {
+  const { data, error } = await supabase.rpc("api_decline_medication_request", {
     p_medication_request_id: requestId,
     p_reason: reason,
   });
-  if (error) redirect(`/pharmacy?err=${encodeURIComponent(error.message)}`);
+  if (error) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(error.message))}`);
 
+  if (data?.id !== requestId || data.status !== "cancelled") redirect("/pharmacy?err=prescription_update_unconfirmed");
   revalidatePath("/pharmacy");
   redirect("/pharmacy?ok=declined");
 }

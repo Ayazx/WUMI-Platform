@@ -1,0 +1,19 @@
+/* The printer driver selects A4 or the installed thermal roll. */
+.receipt { min-width: 0; overflow-wrap: anywhere; }
+.receipt ul { grid-template-columns: minmax(0, 1fr); }
+.receipt li { min-width: 0; }
+
+@media screen and (max-width: 36rem), print and (max-width: 90mm) {
+  .receipt table { table-layout: fixed; font-size: 0.65rem; }
+  .receipt th, .receipt td, .receipt dd {
+    padding-inline: 0.12rem;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .receipt th:first-child { width: 35%; }
+  .receipt th:nth-child(2) { width: 12%; }
+}
+
+@media print and (max-width: 90mm) {
+  .receipt { width: 100%; max-width: 100%; margin: 0; padding: 0; }
+}

@@ -22,7 +22,7 @@ export type PatientSelfProfile = {
   gender: string | null;
   birth_date: string | null;
   phone: string | null;
-  record_sharing_posture: "private" | "open";
+  record_sharing_posture: "private" | "open" | null;
   emergency_contact: EmergencyContact | null;
   identifiers: PatientIdentifier[];
   updated_at: string | null;
@@ -51,7 +51,9 @@ function toBaseVersion(updatedAt: string | null): number {
   if (!updatedAt) return 0;
   const ms = Date.parse(updatedAt);
   if (!Number.isFinite(ms)) return 0;
-  return Math.round(ms * 1000);
+  // Postgres emits up to six fractional digits, while Date.parse retains only three.
+  const fraction = updatedAt.match(/\.(\d+)(?:Z|[+-]\d{2}(?::?\d{2})?)?$/i)?.[1] ?? "";
+  return ms * 1000 + Number(fraction.padEnd(6, "0").slice(3, 6));
 }
 
 export function formatPatientFullName(
@@ -168,7 +170,7 @@ export async function loadPatientProfile(
   }
 
   const postureRaw = row?.record_sharing_posture;
-  const posture: "private" | "open" = postureRaw === "open" ? "open" : "private";
+  const posture = postureRaw === "open" || postureRaw === "private" ? postureRaw : null;
 
   return {
     patient: {
@@ -189,6 +191,12 @@ export async function loadPatientProfile(
     error: null,
   };
 }
+
+/** The patient shell and page share this read within one authenticated render. */
+export const readCachedMyConsents = cache(async () => {
+  const supabase = await createServerSupabase();
+  return await supabase.rpc("api_list_my_consents");
+});
 
 export const readCachedPatientContext = cache(
   async (): Promise<PatientContextResult | null> => {

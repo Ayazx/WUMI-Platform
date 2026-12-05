@@ -1,3 +1,4 @@
+import styles from "./workspace.module.css";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
   ActionGrid,
@@ -17,28 +18,34 @@ export function FallbackWorkspace({
   aal?: string | null;
 }) {
   const actions: ActionCardItem[] = [
+    ...(hasMultipleFacilities ? [{
+      href: "#active-facility",
+      title: "Choose facility",
+      description: "Select your facility in the switcher and confirm the change.",
+      emphasis: "primary" as const,
+    }] : []),
     {
       href: "/staff",
-      title: "Accept a Staff Invite",
+      title: "Accept staff invitation",
       description:
         "Enter an invite code from your facility administrator to join a desk.",
-      emphasis: "primary",
+      emphasis: hasMultipleFacilities ? "default" : "primary",
     },
     {
       href: "/onboarding/register-organization",
-      title: "Register an Organization",
+      title: "Register an organization",
       description:
         "Apply to onboard a new clinic, hospital, laboratory, or pharmacy.",
     },
     {
       href: "/sessions",
-      title: "Active Sessions",
+      title: "Signed-in devices",
       description: "Review your signed-in devices and security status.",
     },
   ];
 
   return (
-    <div>
+    <div className={styles.layout}>
       <MotionEnter delayMs={0}>
         <WorkspaceHeader
           eyebrow="Wumi Workstation"

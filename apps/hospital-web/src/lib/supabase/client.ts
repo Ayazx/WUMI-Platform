@@ -1,5 +1,3 @@
-import { createBrowserClient } from "@supabase/ssr";
-
 export function supabaseEnv() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -9,10 +7,4 @@ export function supabaseEnv() {
     );
   }
   return { url, key };
-}
-
-/** Browser client — used by client components only. */
-export function createClient() {
-  const { url, key } = supabaseEnv();
-  return createBrowserClient(url, key);
 }

@@ -56,7 +56,8 @@ test.describe("Chronic care plans", () => {
     browser: Browser;
     baseURL?: string;
   }) => {
-    test.setTimeout(90_000);
+    // This case signs in twice and scans the complete clinician and patient records in every theme.
+    test.setTimeout(6 * 60_000);
     const title = `E2E Diabetes Glycemic Control ${Date.now()}`;
 
     const clinicianContext = await browser.newContext({
@@ -74,6 +75,7 @@ test.describe("Chronic care plans", () => {
       await clinician.goto(DEV_PATIENT_PATH);
       await clinician.waitForLoadState("networkidle");
 
+      await clinician.getByRole("tab", { name: "Ongoing care" }).click();
       await clinician.getByRole("button", { name: "New care plan" }).click();
       const dialog = clinician.getByRole("dialog", { name: "New care plan" });
       await expect(dialog).toBeVisible();
@@ -124,6 +126,7 @@ test.describe("Chronic care plans", () => {
 
       await patient.goto(PATIENT_RECORDS_PATH);
       await patient.waitForLoadState("networkidle");
+      await patient.getByRole("tab", { name: "Plans & referrals" }).click();
       const recordsCard = patient.getByRole("region", { name: "Care plans and goals" });
       const recordsPlanItem = recordsCard.getByRole("listitem").filter({ hasText: title });
       await expect(recordsPlanItem.getByRole("heading", { name: title })).toBeVisible({

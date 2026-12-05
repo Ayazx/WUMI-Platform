@@ -115,18 +115,28 @@ export function CareMessagesThread({
   const lastMarkedKeyRef = useRef<string>("");
 
   useEffect(() => {
-    if (!markReadAction || !unreadKey || lastMarkedKeyRef.current === unreadKey) return;
-    lastMarkedKeyRef.current = unreadKey;
+    const thread = scrollRef.current;
+    if (!thread || !markReadAction || !unreadKey) return;
     let cancelled = false;
-    markReadAction()
-      .then(() => {
-        if (!cancelled) router.refresh();
-      })
-      .catch(() => {
-        // Read receipts are best-effort; the thread stays usable without them.
-      });
+    let inView = false;
+    function markVisibleThread() {
+      if (!inView || document.visibilityState !== "visible" || window.matchMedia("print").matches ||
+          lastMarkedKeyRef.current === unreadKey || !markReadAction) return;
+      lastMarkedKeyRef.current = unreadKey;
+      markReadAction()
+        .then(() => { if (!cancelled) router.refresh(); })
+        .catch(() => { if (!cancelled) lastMarkedKeyRef.current = ""; });
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      markVisibleThread();
+    });
+    observer.observe(thread);
+    document.addEventListener("visibilitychange", markVisibleThread);
     return () => {
       cancelled = true;
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", markVisibleThread);
     };
   }, [markReadAction, unreadKey, router]);
 

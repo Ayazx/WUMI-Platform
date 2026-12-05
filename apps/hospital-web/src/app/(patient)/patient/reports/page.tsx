@@ -11,7 +11,7 @@ import {
   formatTimestamp,
   readCachedPatientContext,
 } from "@/components/patient/patient-data";
-import { PrintButton } from "@/components/print-button";
+import { LabReportPrint } from "@/components/patient/lab-report-print";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -68,16 +68,27 @@ type TimelineLabEvent = {
 
 function interpretFlag(raw: string | null | undefined): {
   label: string;
-  tone: "normal" | "warn" | "critical";
+  tone: "normal" | "warn" | "critical" | "unknown";
 } {
   const code = (raw ?? "").trim().toUpperCase();
-  if (code === "LL" || code === "HH" || code === "CRITICAL") {
-    return { label: code === "LL" ? "Critical Low" : code === "HH" ? "Critical High" : "Critical", tone: "critical" };
+  if (["LL", "HH", "AA", "CRIT", "CRITICAL"].includes(code)) {
+    return {
+      label:
+        code === "LL"
+          ? "Critical Low"
+          : code === "HH"
+            ? "Critical High"
+            : "Critical",
+      tone: "critical",
+    };
   }
   if (code === "H" || code === "HIGH") return { label: "High", tone: "warn" };
   if (code === "L" || code === "LOW") return { label: "Low", tone: "warn" };
-  if (code === "A" || code === "ABNORMAL") return { label: "Abnormal", tone: "warn" };
-  return { label: "Normal", tone: "normal" };
+  if (code === "A" || code === "ABNORMAL")
+    return { label: "Abnormal", tone: "warn" };
+  if (code === "N" || code === "NORMAL")
+    return { label: "Normal", tone: "normal" };
+  return { label: raw?.trim() || "No flag supplied", tone: "unknown" };
 }
 
 function formatBytes(bytes: number | null): string {
@@ -85,6 +96,22 @@ function formatBytes(bytes: number | null): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function readPages<T>(
+  read: (
+    from: number,
+    to: number,
+  ) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[] | null> {
+  const rows: T[] = [];
+  const size = 250;
+  for (let from = 0; ; from += size) {
+    const { data, error } = await read(from, from + size - 1);
+    if (error || !data) return null;
+    rows.push(...data);
+    if (data.length < size) return rows;
+  }
 }
 
 export default async function PatientReportsPage({
@@ -102,34 +129,27 @@ export default async function PatientReportsPage({
   let attachments: AttachmentRow[] = [];
   const labFacilityByReportId = new Map<string, string>();
   const labConclusionByReportId = new Map<string, string>();
+  let obsUnavailable = false;
+  let filesUnavailable = false;
   let loadError: string | null = null;
 
   if (patient) {
-    const [reportsRes, obsRes, attachRes, timelineRes] = await Promise.all([
+    const [reportsRes, standaloneRes, timelineRes] = await Promise.all([
       supabase
         .from("diagnostic_reports")
         .select(
           "id, organization_id, status, code_code, code_display, effective_time, issued_at, created_at",
         )
         .eq("patient_id", patient.id)
-        .neq("status", "entered-in-error")
+        .in("status", ["final", "amended", "corrected", "appended"])
         .order("issued_at", { ascending: false, nullsFirst: false })
         .order("created_at", { ascending: false })
         .limit(50),
       supabase
-        .from("observations")
-        .select(
-          "id, diagnostic_report_id, code_code, code_display, value_quantity, value_unit, value_string, value_codeable_display, reference_range_low, reference_range_high, reference_range_unit, interpretation, effective_time",
-        )
-        .eq("patient_id", patient.id)
-        .not("diagnostic_report_id", "is", null)
-        .neq("status", "entered-in-error")
-        .order("created_at", { ascending: true })
-        .limit(400),
-      supabase
         .from("attachments")
         .select("id, diagnostic_report_id, title, mime, size_bytes, created_at")
         .eq("patient_id", patient.id)
+        .is("diagnostic_report_id", null)
         .order("created_at", { ascending: false })
         .limit(100),
       supabase.rpc("api_get_patient_longitudinal_timeline", {
@@ -146,9 +166,42 @@ export default async function PatientReportsPage({
     } else {
       reports = (reportsRes.data ?? []) as DiagnosticReportRow[];
     }
-    observations = (obsRes.data ?? []) as ObservationRow[];
-    attachments = (attachRes.data ?? []) as AttachmentRow[];
-
+    attachments = (standaloneRes.data ?? []) as AttachmentRow[];
+    filesUnavailable = Boolean(standaloneRes.error);
+    const reportIds = reports.map((report) => report.id);
+    if (reportIds.length) {
+      const [obsResult, fileResult] = await Promise.all([
+        readPages<ObservationRow>((from, to) =>
+          supabase
+            .from("observations")
+            .select(
+              "id, diagnostic_report_id, code_code, code_display, value_quantity, value_unit, value_string, value_codeable_display, reference_range_low, reference_range_high, reference_range_unit, interpretation, effective_time",
+            )
+            .eq("patient_id", patient.id)
+            .in("diagnostic_report_id", reportIds)
+            .neq("status", "entered-in-error")
+            .order("created_at")
+            .order("id")
+            .range(from, to),
+        ),
+        readPages<AttachmentRow>((from, to) =>
+          supabase
+            .from("attachments")
+            .select(
+              "id, diagnostic_report_id, title, mime, size_bytes, created_at",
+            )
+            .eq("patient_id", patient.id)
+            .in("diagnostic_report_id", reportIds)
+            .order("created_at", { ascending: false })
+            .order("id")
+            .range(from, to),
+        ),
+      ]);
+      obsUnavailable = obsResult === null;
+      filesUnavailable ||= fileResult === null;
+      observations = obsResult ?? [];
+      attachments.push(...(fileResult ?? []));
+    }
     const tlPayload = (timelineRes.data ?? null) as {
       events?: TimelineLabEvent[];
     } | null;
@@ -189,27 +242,34 @@ export default async function PatientReportsPage({
     const f = interpretFlag(o.interpretation);
     return f.tone === "critical";
   }).length;
-  const abnormalCount = observations.filter((o) => {
-    const f = interpretFlag(o.interpretation);
-    return f.tone === "warn";
-  }).length;
-
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Diagnostics"
         title="Lab Reports"
-        subtitle="Finalized and preliminary diagnostic panels released by participating laboratories, with analyte reference ranges and signed report attachments."
-        actions={<PrintButton label="Print lab reports" />}
+        subtitle="Open a released report to see each result, its reference range and any flags supplied by your laboratory."
+        actions={
+          reports.length > 0 && !obsUnavailable ? <LabReportPrint /> : undefined
+        }
       />
 
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {loadError && <Banner tone="warn">{refusal(loadError)}</Banner>}
 
+      {obsUnavailable && (
+        <Banner tone="warn">
+          Individual test results could not be loaded. Refresh to try again.
+        </Banner>
+      )}
+      {filesUnavailable && (
+        <Banner tone="warn">
+          Report documents could not be loaded. Refresh to try again.
+        </Banner>
+      )}
       {criticalCount > 0 && (
         <Banner tone="danger">
-          {criticalCount} critical {criticalCount === 1 ? "analyte flag" : "analyte flags"}{" "}
-          detected across your lab reports. Contact your ordering clinician promptly.
+          {criticalCount} critical{" "}
+          {criticalCount === 1 ? "analyte flag" : "analyte flags"} detected
+          across your lab reports. Contact your ordering clinician promptly.
         </Banner>
       )}
 
@@ -223,7 +283,7 @@ export default async function PatientReportsPage({
             actionLabel="Go to Profile & Claim"
           />
         </SectionCard>
-      ) : reports.length === 0 ? (
+      ) : loadError ? null : reports.length === 0 ? (
         <SectionCard>
           <EmptyState
             icon={<FlaskConical className="h-5 w-5" aria-hidden="true" />}
@@ -233,36 +293,13 @@ export default async function PatientReportsPage({
         </SectionCard>
       ) : (
         <MotionEnter>
-          <div className="mb-6 grid gap-4 sm:grid-cols-3">
-            <div className="rounded-[var(--radius-md)] border border-line bg-raised p-4 shadow-[var(--lift-sm)]">
-              <p className="text-xs font-medium text-ink-3">Released reports</p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
-                {reports.length}
-              </p>
-            </div>
-            <div className="rounded-[var(--radius-md)] border border-line bg-raised p-4 shadow-[var(--lift-sm)]">
-              <p className="text-xs font-medium text-ink-3">Out-of-range analytes</p>
-              <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-warn">
-                {abnormalCount}
-              </p>
-            </div>
-            <div className="rounded-[var(--radius-md)] border border-line bg-raised p-4 shadow-[var(--lift-sm)]">
-              <p className="text-xs font-medium text-ink-3">Critical flags</p>
-              <p
-                className={`mt-1.5 font-mono text-2xl font-semibold tabular-nums ${
-                  criticalCount > 0 ? "text-danger" : "text-ink"
-                }`}
-              >
-                {criticalCount}
-              </p>
-            </div>
-          </div>
-
           <div className="space-y-4">
             {reports.map((report, index) => {
               const analytes = obsByReport.get(report.id) ?? [];
               const files = attachByReport.get(report.id) ?? [];
-              const labName = labFacilityByReportId.get(report.id) ?? "Participating Laboratory";
+              const labName =
+                labFacilityByReportId.get(report.id) ??
+                "Laboratory name unavailable";
               const conclusion = labConclusionByReportId.get(report.id);
               const hasCritical = analytes.some(
                 (o) => interpretFlag(o.interpretation).tone === "critical",
@@ -274,6 +311,7 @@ export default async function PatientReportsPage({
               return (
                 <details
                   key={report.id}
+                  data-lab-report
                   open={index === 0}
                   className="group overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]"
                 >
@@ -285,12 +323,17 @@ export default async function PatientReportsPage({
                           aria-hidden="true"
                         />
                         <h2 className="text-sm font-semibold text-ink">
-                          {report.code_display || report.code_code || "Diagnostic Panel"}
+                          {report.code_display ||
+                            report.code_code ||
+                            "Diagnostic Panel"}
                         </h2>
                         <StatusBadge status={report.status} />
                         {hasCritical ? (
                           <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-danger">
-                            <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+                            <AlertTriangle
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
                             <span>Critical</span>
                           </span>
                         ) : hasAbnormal ? (
@@ -301,14 +344,23 @@ export default async function PatientReportsPage({
                       </div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-3">
                         <span className="inline-flex items-center gap-1">
-                          <Building2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <Building2
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
                           <span>{labName}</span>
                         </span>
                         <span className="font-mono tabular-nums">
-                          {formatTimestamp(report.issued_at ?? report.effective_time ?? report.created_at)}
+                          {formatTimestamp(
+                            report.issued_at ??
+                              report.effective_time ??
+                              report.created_at,
+                          )}
                         </span>
                         <span className="font-mono tabular-nums">
-                          {analytes.length} {analytes.length === 1 ? "analyte" : "analytes"}
+                          {obsUnavailable
+                            ? "Results unavailable"
+                            : `${analytes.length} ${analytes.length === 1 ? "result" : "results"}`}
                         </span>
                       </div>
                     </div>
@@ -329,79 +381,73 @@ export default async function PatientReportsPage({
                     )}
 
                     {analytes.length > 0 ? (
-                      <div className="overflow-x-auto rounded-[var(--radius-sm)] border border-line">
-                        <table className="w-full border-collapse text-left text-xs">
-                          <caption className="sr-only">
-                            Analytes for {report.code_display || "diagnostic report"}
-                          </caption>
-                          <thead>
-                            <tr className="border-b border-line bg-band/30 font-mono text-[10px] uppercase tracking-wider text-ink-3">
-                              <th scope="col" className="px-4 py-2.5 font-semibold">
-                                Analyte
-                              </th>
-                              <th scope="col" className="px-4 py-2.5 font-semibold">
-                                Result
-                              </th>
-                              <th scope="col" className="px-4 py-2.5 font-semibold">
-                                Reference Range
-                              </th>
-                              <th scope="col" className="px-4 py-2.5 font-semibold">
-                                Flag
-                              </th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-line">
-                            {analytes.map((obs) => {
-                              const flag = interpretFlag(obs.interpretation);
-                              const valStr =
-                                obs.value_quantity != null
-                                  ? `${obs.value_quantity}${obs.value_unit ? ` ${obs.value_unit}` : ""}`
-                                  : obs.value_string ??
-                                    obs.value_codeable_display ??
-                                    "—";
-                              const refStr =
-                                obs.reference_range_low != null &&
-                                obs.reference_range_high != null
-                                  ? `${obs.reference_range_low}–${obs.reference_range_high}${
-                                      obs.reference_range_unit || obs.value_unit
-                                        ? ` ${obs.reference_range_unit || obs.value_unit}`
-                                        : ""
-                                    }`
-                                  : "—";
-
-                              return (
-                                <tr key={obs.id} className="hover:bg-hover/40">
-                                  <td className="px-4 py-2.5 font-medium text-ink">
-                                    {obs.code_display || obs.code_code || "Analyte"}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono font-semibold tabular-nums text-ink">
-                                    {valStr}
-                                  </td>
-                                  <td className="px-4 py-2.5 font-mono tabular-nums text-ink-3">
-                                    {refStr}
-                                  </td>
-                                  <td className="px-4 py-2.5">
-                                    <span
-                                      className={`inline-flex items-center rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
-                                        flag.tone === "critical"
-                                          ? "border-danger/40 bg-danger-surface text-danger"
-                                          : flag.tone === "warn"
-                                            ? "border-warn/40 bg-warn-surface text-warn"
-                                            : "border-success/35 bg-success-surface text-success"
-                                      }`}
-                                    >
-                                      {flag.label}
-                                    </span>
-                                  </td>
-                                </tr>
-                              );
-                            })}
-                          </tbody>
-                        </table>
-                      </div>
+                      <ul
+                        aria-label="Test results"
+                        className="divide-y divide-line rounded-[var(--radius-sm)] border border-line"
+                      >
+                        {analytes.map((obs) => {
+                          const flag = interpretFlag(obs.interpretation);
+                          const valStr =
+                            obs.value_quantity != null
+                              ? `${obs.value_quantity}${obs.value_unit ? ` ${obs.value_unit}` : ""}`
+                              : (obs.value_string ??
+                                obs.value_codeable_display ??
+                                "—");
+                          const {
+                            reference_range_low: low,
+                            reference_range_high: high,
+                          } = obs;
+                          const range =
+                            low != null && high != null
+                              ? `${low}–${high}`
+                              : low != null
+                                ? `≥ ${low}`
+                                : high != null
+                                  ? `≤ ${high}`
+                                  : null;
+                          const unit =
+                            obs.reference_range_unit || obs.value_unit || "";
+                          const refStr = range
+                            ? [range, unit].filter(Boolean).join(" ")
+                            : "Not supplied";
+                          return (
+                            <li
+                              key={obs.id}
+                              className="grid gap-2 px-4 py-3 sm:grid-cols-3 sm:items-baseline"
+                            >
+                              <h3 className="break-words text-sm font-semibold text-ink">
+                                {obs.code_display || obs.code_code || "Test"}
+                              </h3>
+                              <div>
+                                <p className="text-base font-semibold tabular-nums text-ink">
+                                  {valStr}
+                                </p>
+                                <p className="text-xs text-ink-2">
+                                  Reference range {refStr}
+                                </p>
+                              </div>
+                              <span
+                                className={
+                                  flag.tone === "critical"
+                                    ? "text-sm font-semibold text-danger"
+                                    : flag.tone === "warn"
+                                      ? "text-sm font-semibold text-warn"
+                                      : flag.tone === "normal"
+                                        ? "text-sm text-success"
+                                        : "text-sm text-ink-3"
+                                }
+                              >
+                                {flag.label}
+                              </span>
+                            </li>
+                          );
+                        })}
+                      </ul>
                     ) : (
                       <p className="text-xs text-ink-3">
-                        No structured analyte rows attached to this panel.
+                        {obsUnavailable
+                          ? "Test results are unavailable."
+                          : "No individual test results are attached to this report."}
                       </p>
                     )}
 
@@ -415,7 +461,10 @@ export default async function PatientReportsPage({
                               value={file.id}
                             />
                             <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-1.5 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
-                              <Paperclip className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
+                              <Paperclip
+                                className="h-3.5 w-3.5 text-tide"
+                                aria-hidden="true"
+                              />
                               <span>{file.title || "Report PDF"}</span>
                               {file.size_bytes ? (
                                 <span className="font-mono text-[10px] text-ink-4">
@@ -447,7 +496,10 @@ export default async function PatientReportsPage({
                 <form key={file.id} action={openReportAttachment}>
                   <input type="hidden" name="attachmentId" value={file.id} />
                   <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-xs font-medium text-ink hover:bg-hover">
-                    <FileText className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
+                    <FileText
+                      className="h-3.5 w-3.5 text-tide"
+                      aria-hidden="true"
+                    />
                     <span>{file.title || "Attached document"}</span>
                     <span className="font-mono text-[10px] text-ink-3">
                       {formatTimestamp(file.created_at).slice(0, 10)}

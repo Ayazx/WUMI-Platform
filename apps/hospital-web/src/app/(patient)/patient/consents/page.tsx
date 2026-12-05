@@ -10,10 +10,12 @@ import {
   UserCheck,
   XCircle,
 } from "lucide-react";
+import { VaultControls } from "@/components/patient/vault-controls";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
   formatShortDate,
   formatTimestamp,
+  readCachedMyConsents,
   readCachedPatientContext,
 } from "@/components/patient/patient-data";
 import { Banner } from "@/components/ui/banner";
@@ -63,6 +65,13 @@ const SELECT_CLASS =
 const INPUT_CLASS =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:border-accent-ink focus:outline-none";
 
+function activeGrantExpiry(value: unknown): string | null | undefined {
+  if (value == null) return null;
+  if (typeof value !== "string" || !Number.isFinite(Date.parse(value)))
+    return undefined;
+  return Date.parse(value) > Date.now() ? value : null;
+}
+
 export default async function PatientConsentsPage({
   searchParams,
 }: {
@@ -75,28 +84,43 @@ export default async function PatientConsentsPage({
 
   let consents: ConsentItem[] = [];
   let facilities: GranteeOption[] = [];
-  let hasVaultPin = false;
-  let vaultedCount = 0;
+  let hasVaultPin: boolean | null = null;
+  let expiresAt: string | null | undefined;
+  let vaultedCount: number | null = null;
+  let facilitiesUnavailable = false;
   let loadError: string | null = null;
 
   if (patient) {
-    const [consentsRes, directConsentsRes, granteesRes, vaultPinRes, vaultItemsRes] =
-      await Promise.all([
-        supabase.rpc("api_list_my_consents"),
-        supabase
-          .from("consents")
-          .select("id, access_level")
-          .eq("patient_id", patient.id),
-        supabase.rpc("api_search_consent_grantees", {
-          p_query: "",
-          p_grantee_type: "facility",
-        }),
-        supabase.rpc("api_has_vault_pin"),
-        supabase
-          .from("vault_items")
-          .select("id", { count: "exact", head: true })
-          .eq("patient_id", patient.id),
-      ]);
+    const [
+      consentsRes,
+      directConsentsRes,
+      granteesRes,
+      vaultPinRes,
+      vaultItemsRes,
+      grantRes,
+    ] = await Promise.all([
+      readCachedMyConsents(),
+      supabase
+        .from("consents")
+        .select("id, access_level")
+        .eq("patient_id", patient.id),
+      supabase.rpc("api_search_consent_grantees", {
+        p_query: "",
+        p_grantee_type: "facility",
+      }),
+      supabase.rpc("api_has_vault_pin"),
+      supabase
+        .from("vault_items")
+        .select("id", { count: "exact", head: true })
+        .eq("patient_id", patient.id),
+      supabase
+        .from("vault_grants")
+        .select("expires_at")
+        .eq("patient_id", patient.id)
+        .order("expires_at", { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ]);
 
     if (consentsRes.error) loadError = consentsRes.error.message;
 
@@ -117,7 +141,7 @@ export default async function PatientConsentsPage({
       : [];
     consents = rawList.map((c) => ({
       ...c,
-      access_level: accessLevelById.get(c.id) ?? c.access_level ?? "read_only",
+      access_level: accessLevelById.get(c.id) ?? c.access_level ?? null,
     }));
 
     if (Array.isArray(granteesRes.data)) {
@@ -126,49 +150,65 @@ export default async function PatientConsentsPage({
       );
     }
 
-    hasVaultPin = Boolean(vaultPinRes.data);
-    vaultedCount = Number(vaultItemsRes.count ?? 0);
+    hasVaultPin =
+      vaultPinRes.error || typeof vaultPinRes.data !== "boolean"
+        ? null
+        : vaultPinRes.data;
+    facilitiesUnavailable = Boolean(granteesRes.error);
+    expiresAt = grantRes.error
+      ? undefined
+      : activeGrantExpiry(grantRes.data?.expires_at);
+    vaultedCount = vaultItemsRes.error ? null : vaultItemsRes.count;
   }
 
   const pendingRequests = consents.filter((c) => c.status === "proposed");
   const activeConsents = consents.filter((c) => c.status === "active");
-  const posture = patient?.record_sharing_posture ?? "private";
+  const posture = patient?.record_sharing_posture ?? null;
   const targetPosture = posture === "open" ? "private" : "open";
 
   return (
     <div className="space-y-8">
       <PageHeader
-        kicker="Patient Sovereignty"
-        title="Consents & Vault"
-        subtitle="Control global record sharing posture, approve or decline access requests, adjust read-only vs read-write scopes, and inspect your Privacy Vault."
+        title="Record sharing"
+        subtitle="Choose who can see your records, which records they can see, and when their access ends."
         actions={
           <Link
             href="/patient/access-history"
             className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink shadow-[var(--lift-sm)] hover:bg-hover"
           >
             <ShieldCheck className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
-            <span>View audit receipts</span>
+            <span>Who viewed my record</span>
           </Link>
         }
       />
 
       <div>
-        {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+        {sp.err && (
+          <Banner tone="warn">
+            {sp.err === "pending_scope_unavailable"
+              ? "The new terms could not be confirmed. The request was not approved. Review the original terms or decline the request. (pending_scope_unavailable)"
+              : refusal(sp.err)}
+          </Banner>
+        )}
         {loadError && <Banner tone="warn">{refusal(loadError)}</Banner>}
-        {sp.ok === "posture" && (
+        {sp.ok === "posture" && posture && (
           <Banner>
             Record sharing posture updated to{" "}
-            {sp.p === "open" ? "Open Network" : "Private Vault"}.
+            {posture === "open" ? "Open sharing" : "Private by default"}.
           </Banner>
         )}
         {sp.ok === "approved" && (
-          <Banner>Consent request approved with your chosen access scope.</Banner>
+          <Banner>
+            Access request approved. Its current terms are listed below.
+          </Banner>
         )}
         {sp.ok === "declined" && <Banner>Consent request declined.</Banner>}
         {sp.ok === "granted" && <Banner>New scoped consent granted.</Banner>}
         {sp.ok === "updated" && <Banner>Active consent scope updated.</Banner>}
         {sp.ok === "revoked" && (
-          <Banner>Consent revoked immediately. Future reads are blocked.</Banner>
+          <Banner>
+            Consent revoked immediately. Future reads are blocked.
+          </Banner>
         )}
         {sp.ok === "revoked_all" && (
           <Banner tone="warn">
@@ -185,128 +225,26 @@ export default async function PatientConsentsPage({
             title="No patient record linked yet"
             description="Complete your profile or claim a walk-in clinic record to manage your consent rules and privacy vault."
             actionHref="/patient/profile"
-            actionLabel="Go to Profile & Claim"
+            actionLabel="Link my clinic record"
           />
         </SectionCard>
       ) : (
         <>
-          {/* Global Record Sharing Posture + Privacy Vault Status */}
-          <div className="grid gap-6 lg:grid-cols-2">
-            <MotionEnter>
-              <SectionCard
-                title="Global record sharing posture"
-                titleId="posture-heading"
-                description="Switching between Private and Open requires your account password for step-up verification."
-              >
-                <div className="mb-4 flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-sunken/50 px-4 py-3">
-                  <div className="flex items-center gap-2.5">
-                    {posture === "open" ? (
-                      <Unlock className="h-4 w-4 text-warn" aria-hidden="true" />
-                    ) : (
-                      <Lock className="h-4 w-4 text-success" aria-hidden="true" />
-                    )}
-                    <div>
-                      <p className="text-sm font-semibold text-ink">
-                        {posture === "open" ? "Open sharing" : "Private by default"}
-                      </p>
-                      <p className="text-xs text-ink-3">
-                        {posture === "open"
-                          ? "Treating clinicians across Wumi can view prior non-vaulted records during an active visit."
-                          : "Only explicitly consented facilities or providers can read your history."}
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                <form action={setSharingPosture} className="space-y-3">
-                  <input type="hidden" name="posture" value={targetPosture} />
-                  <div>
-                    <label
-                      htmlFor="postureStepupPassword"
-                      className="mb-1.5 block text-xs font-medium text-ink-2"
-                    >
-                      Confirm account password to switch to{" "}
-                      <span className="font-semibold text-ink">
-                        {targetPosture === "open" ? "Open" : "Private"}
-                      </span>
-                    </label>
-                    <PasswordInput
-                      id="postureStepupPassword"
-                      name="stepupPassword"
-                      required
-                      autoComplete="current-password"
-                      placeholder="Enter your Wumi password"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                  <div className="flex justify-end">
-                    <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] hover:bg-accent-hover">
-                      {targetPosture === "open"
-                        ? "Switch to Open sharing"
-                        : "Switch to Private vault"}
-                    </SubmitButton>
-                  </div>
-                </form>
-              </SectionCard>
-            </MotionEnter>
-
-            <MotionEnter delayMs={60}>
-              <SectionCard
-                title="Privacy Vault posture"
-                titleId="vault-heading"
-                description="Sensitive items placed in your Privacy Vault remain hidden even from consented providers until you explicitly unlock."
-              >
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3.5">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
-                        Vault PIN status
-                      </p>
-                      <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink">
-                        {hasVaultPin ? (
-                          <>
-                            <Lock className="h-4 w-4 text-success" aria-hidden="true" />
-                            <span>PIN configured</span>
-                          </>
-                        ) : (
-                          <>
-                            <Unlock className="h-4 w-4 text-ink-3" aria-hidden="true" />
-                            <span>Not configured</span>
-                          </>
-                        )}
-                      </p>
-                    </div>
-                    <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3.5">
-                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
-                        Protected items
-                      </p>
-                      <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
-                        {vaultedCount}
-                      </p>
-                    </div>
-                  </div>
-                  <p className="text-xs leading-relaxed text-ink-3">
-                    Vaulted encounters, lab results, or prescriptions render as{" "}
-                    <span className="font-mono text-ink-2">&ldquo;Protected record&rdquo;</span>{" "}
-                    across timelines and are excluded from routine provider reads and
-                    open-sharing lookups.
-                  </p>
-                </div>
-              </SectionCard>
-            </MotionEnter>
-          </div>
-
           {/* Pending Consent Requests Queue */}
           <MotionEnter delayMs={100}>
             <SectionCard
-              title="Pending consent requests"
+              title="Access requests"
               titleId="pending-consents-heading"
               description={`${pendingRequests.length} clinician or facility ${
                 pendingRequests.length === 1 ? "request" : "requests"
               } awaiting approval.`}
               noPadding={pendingRequests.length === 0}
             >
-              {pendingRequests.length === 0 ? (
+              {loadError ? (
+                <p className="text-sm text-ink-2">
+                  Requests could not be loaded.
+                </p>
+              ) : pendingRequests.length === 0 ? (
                 <EmptyState
                   icon={<CheckCircle2 className="h-5 w-5" aria-hidden="true" />}
                   title="No pending access requests"
@@ -339,21 +277,62 @@ export default async function PatientConsentsPage({
                             <StatusBadge status="pending" />
                           </div>
                           <p className="mt-1 font-mono text-xs text-ink-3">
-                            Requested scope:{" "}
+                            Requested records:{" "}
                             {req.scope === "category" && req.category
                               ? `Category (${req.category})`
                               : "Whole record"}{" "}
                             · {formatTimestamp(req.created_at)}
                           </p>
+                          <p className="mt-1 text-sm text-ink-2">
+                            {req.access_level === "read_only"
+                              ? "View only"
+                              : req.access_level === "read_write"
+                                ? "View and update"
+                                : "Access level unavailable"}
+                            {" · "}
+                            {req.expires_at
+                              ? "Expires " + formatShortDate(req.expires_at)
+                              : req.expires_at === null
+                                ? "No expiry"
+                                : "Expiry unavailable"}
+                          </p>
                         </div>
 
-                        <form action={declineConsentRequest}>
-                          <input type="hidden" name="consentId" value={req.id} />
-                          <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/20">
-                            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Decline</span>
-                          </SubmitButton>
-                        </form>
+                        <div className="flex flex-wrap gap-2">
+                          {(req.access_level === "read_only" ||
+                            req.access_level === "read_write") &&
+                            req.expires_at !== undefined && (
+                              <form action={approveConsentRequest}>
+                                <input
+                                  type="hidden"
+                                  name="consentId"
+                                  value={req.id}
+                                />
+                                <input
+                                  type="hidden"
+                                  name="approval"
+                                  value="requested"
+                                />
+                                <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-2 text-sm font-semibold text-ink">
+                                  Approve as requested
+                                </SubmitButton>
+                              </form>
+                            )}
+                          <form action={declineConsentRequest}>
+                            <input
+                              type="hidden"
+                              name="consentId"
+                              value={req.id}
+                            />
+                            <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/20">
+                              <XCircle
+                                className="h-3.5 w-3.5"
+                                aria-hidden="true"
+                              />
+                              <span>Decline</span>
+                            </SubmitButton>
+                          </form>
+                        </div>
                       </div>
 
                       <form
@@ -361,7 +340,10 @@ export default async function PatientConsentsPage({
                         className="flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3"
                       >
                         <input type="hidden" name="consentId" value={req.id} />
-                        <label className="sr-only" htmlFor={`approve-level-${req.id}`}>
+                        <label
+                          className="text-xs font-medium text-ink-2"
+                          htmlFor={`approve-level-${req.id}`}
+                        >
                           Access level
                         </label>
                         <select
@@ -370,10 +352,13 @@ export default async function PatientConsentsPage({
                           defaultValue="read_only"
                           className={SELECT_CLASS}
                         >
-                          <option value="read_only">Read only</option>
-                          <option value="read_write">Read &amp; write</option>
+                          <option value="read_only">View only</option>
+                          <option value="read_write">View and update</option>
                         </select>
-                        <label className="sr-only" htmlFor={`approve-exp-${req.id}`}>
+                        <label
+                          className="text-xs font-medium text-ink-2"
+                          htmlFor={`approve-exp-${req.id}`}
+                        >
                           Expiry duration
                         </label>
                         <select
@@ -388,8 +373,11 @@ export default async function PatientConsentsPage({
                           <option value="0">No expiry</option>
                         </select>
                         <SubmitButton className="ml-auto inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-1.5 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
-                          <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Approve request</span>
+                          <CheckCircle2
+                            className="h-3.5 w-3.5"
+                            aria-hidden="true"
+                          />
+                          <span>Approve with these terms</span>
                         </SubmitButton>
                       </form>
                     </li>
@@ -403,16 +391,22 @@ export default async function PatientConsentsPage({
           <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
             <MotionEnter delayMs={140}>
               <SectionCard
-                title="Active consents"
+                title="People and clinics with access"
                 titleId="active-consents-heading"
                 description={`${activeConsents.length} active ${
                   activeConsents.length === 1 ? "grant" : "grants"
                 }. Adjust access level or revoke anytime.`}
                 noPadding={activeConsents.length === 0}
               >
-                {activeConsents.length === 0 ? (
+                {loadError ? (
+                  <p className="text-sm text-ink-2">
+                    Current permissions could not be loaded.
+                  </p>
+                ) : activeConsents.length === 0 ? (
                   <EmptyState
-                    icon={<ShieldCheck className="h-5 w-5" aria-hidden="true" />}
+                    icon={
+                      <ShieldCheck className="h-5 w-5" aria-hidden="true" />
+                    }
                     title="No active consents"
                     description="You have not granted standing access to any facility or clinician."
                   />
@@ -427,15 +421,17 @@ export default async function PatientConsentsPage({
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <p className="text-sm font-semibold text-ink">
-                                {consent.grantee_label || "Authorized Grantee"}
+                                {consent.grantee_label || "Care provider"}
                               </p>
                               <span className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2 py-0.5 font-mono text-[10px] uppercase text-ink-2">
                                 {consent.grantee_type}
                               </span>
                               <span className="rounded-[var(--radius-sm)] border border-accent-ink/35 bg-accent-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-accent-ink">
                                 {consent.access_level === "read_write"
-                                  ? "Read & Write"
-                                  : "Read Only"}
+                                  ? "View and update"
+                                  : consent.access_level === "read_only"
+                                    ? "View only"
+                                    : "Access level unavailable"}
                               </span>
                             </div>
                             <p className="mt-1 font-mono text-xs text-ink-3">
@@ -462,40 +458,47 @@ export default async function PatientConsentsPage({
                           </form>
                         </div>
 
-                        <form
-                          action={updateConsentScope}
-                          className="flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-sunken/40 px-3 py-2"
-                        >
-                          <input
-                            type="hidden"
-                            name="consentId"
-                            value={consent.id}
-                          />
-                          <select
-                            name="accessLevel"
-                            aria-label="Update access level"
-                            defaultValue={consent.access_level ?? "read_only"}
-                            className={SELECT_CLASS}
+                        <details>
+                          <summary className="cursor-pointer py-2 text-sm font-medium text-ink">
+                            Edit access
+                          </summary>
+                          <form
+                            action={updateConsentScope}
+                            className="flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-sunken/40 px-3 py-2"
                           >
-                            <option value="read_only">Read only</option>
-                            <option value="read_write">Read &amp; write</option>
-                          </select>
-                          <select
-                            name="expiryDays"
-                            aria-label="Update expiry"
-                            defaultValue=""
-                            className={SELECT_CLASS}
-                          >
-                            <option value="">Keep current expiry</option>
-                            <option value="7">Set 7 days</option>
-                            <option value="30">Set 30 days</option>
-                            <option value="90">Set 90 days</option>
-                            <option value="clear">Remove expiry</option>
-                          </select>
-                          <SubmitButton className="ml-auto rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-hover">
-                            Update scope
-                          </SubmitButton>
-                        </form>
+                            <input
+                              type="hidden"
+                              name="consentId"
+                              value={consent.id}
+                            />
+                            <select
+                              name="accessLevel"
+                              aria-label="Update access level"
+                              defaultValue={consent.access_level ?? "read_only"}
+                              className={SELECT_CLASS}
+                            >
+                              <option value="read_only">View only</option>
+                              <option value="read_write">
+                                View and update
+                              </option>
+                            </select>
+                            <select
+                              name="expiryDays"
+                              aria-label="Update expiry"
+                              defaultValue=""
+                              className={SELECT_CLASS}
+                            >
+                              <option value="">Keep current expiry</option>
+                              <option value="7">Set 7 days</option>
+                              <option value="30">Set 30 days</option>
+                              <option value="90">Set 90 days</option>
+                              <option value="clear">Remove expiry</option>
+                            </select>
+                            <SubmitButton className="ml-auto rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-1.5 text-xs font-semibold text-ink hover:bg-hover">
+                              Save access changes
+                            </SubmitButton>
+                          </form>
+                        </details>
                       </li>
                     ))}
                   </ul>
@@ -507,17 +510,26 @@ export default async function PatientConsentsPage({
               {/* Grant Scoped Consent to a Facility */}
               <MotionEnter delayMs={180}>
                 <SectionCard
-                  title="Grant scoped consent"
+                  title="Share with a clinic"
                   titleId="grant-consent-heading"
-                  description="Proactively share whole or category-scoped access with a participating clinic."
+                  description="Choose a clinic and the records you want to share."
                 >
-                  {facilities.length === 0 ? (
+                  {facilitiesUnavailable ? (
+                    <Banner tone="warn">
+                      Available clinics could not be loaded.
+                    </Banner>
+                  ) : facilities.length === 0 ? (
                     <p className="text-xs text-ink-3">
-                      No participating facilities available to grant at this time.
+                      No participating facilities available to grant at this
+                      time.
                     </p>
                   ) : (
                     <form action={grantScopedConsent} className="space-y-3">
-                      <input type="hidden" name="patientId" value={patient.id} />
+                      <input
+                        type="hidden"
+                        name="patientId"
+                        value={patient.id}
+                      />
                       <div>
                         <label
                           htmlFor="grantFacility"
@@ -539,7 +551,7 @@ export default async function PatientConsentsPage({
                           ))}
                         </select>
                       </div>
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
                         <div>
                           <label
                             htmlFor="grantScope"
@@ -577,7 +589,7 @@ export default async function PatientConsentsPage({
                           </select>
                         </div>
                       </div>
-                      <div className="grid grid-cols-2 gap-2.5">
+                      <div className="grid gap-2.5 sm:grid-cols-2">
                         <div>
                           <label
                             htmlFor="grantAccessLevel"
@@ -591,8 +603,8 @@ export default async function PatientConsentsPage({
                             defaultValue="read_only"
                             className={INPUT_CLASS}
                           >
-                            <option value="read_only">Read only</option>
-                            <option value="read_write">Read &amp; write</option>
+                            <option value="read_only">View only</option>
+                            <option value="read_write">View and update</option>
                           </select>
                         </div>
                         <div>
@@ -639,37 +651,171 @@ export default async function PatientConsentsPage({
                         id="emergency-revoke-heading"
                         className="text-sm font-semibold text-danger"
                       >
-                        Emergency revoke all consents
+                        Revoke all access grants
                       </h2>
                       <p className="mt-1 text-xs leading-relaxed text-ink-2">
-                        Immediately revokes every active facility and clinician grant
-                        and declines all pending requests in a single audited action.
+                        Immediately revokes every active facility and clinician
+                        grant and declines all pending requests in a single
+                        audited action.
                       </p>
-                      <form action={revokeAllConsents} className="mt-3 space-y-2.5">
-                        <input type="hidden" name="patientId" value={patient.id} />
-                        <input
-                          type="text"
-                          name="reason"
-                          aria-label="Reason for revoking all consents"
-                          placeholder="Optional reason (recorded in audit log)"
-                          className="w-full rounded-[var(--radius-sm)] border border-danger/35 bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-ink-4"
-                        />
-                        <SubmitButton
-                          disabled={
-                            activeConsents.length === 0 &&
-                            pendingRequests.length === 0
-                          }
-                          className="inline-flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/50 bg-danger-surface px-3.5 py-2 text-xs font-semibold text-danger hover:bg-danger/20 disabled:opacity-50"
+                      <details className="mt-3">
+                        <summary className="cursor-pointer py-2 text-sm font-medium text-danger">
+                          Review and revoke all access grants
+                        </summary>
+                        <form
+                          action={revokeAllConsents}
+                          className="mt-3 space-y-2.5"
                         >
-                          <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>Revoke all consents</span>
-                        </SubmitButton>
-                      </form>
+                          <input
+                            type="hidden"
+                            name="patientId"
+                            value={patient.id}
+                          />
+                          <input
+                            type="text"
+                            name="reason"
+                            aria-label="Reason for revoking all consents"
+                            placeholder="Optional reason (recorded in audit log)"
+                            className="w-full rounded-[var(--radius-sm)] border border-danger/35 bg-surface px-3 py-1.5 text-xs text-ink placeholder:text-ink-4"
+                          />
+                          <SubmitButton
+                            disabled={
+                              activeConsents.length === 0 &&
+                              pendingRequests.length === 0
+                            }
+                            className="inline-flex w-full items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/50 bg-danger-surface px-3.5 py-2 text-xs font-semibold text-danger hover:bg-danger/20 disabled:opacity-50"
+                          >
+                            <AlertTriangle
+                              className="h-3.5 w-3.5"
+                              aria-hidden="true"
+                            />
+                            <span>Confirm revocation</span>
+                          </SubmitButton>
+                        </form>
+                      </details>
                     </div>
                   </div>
                 </section>
               </MotionEnter>
             </div>
+          </div>
+          {/* Global Record Sharing Posture + Privacy Vault Status */}
+          <div className="grid gap-6 lg:grid-cols-2">
+            <MotionEnter>
+              <SectionCard
+                title="Sharing settings"
+                titleId="posture-heading"
+                description="Confirm your password when you change how your record is shared."
+              >
+                {!posture ? <p className="text-sm text-ink-2">Your current sharing setting could not be loaded. Refresh to check it before making a change.</p> : <>
+                <div className="mb-4 flex items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-sunken/50 px-4 py-3">
+                  <div className="flex items-center gap-2.5">
+                    {posture === "open" ? (
+                      <Unlock
+                        className="h-4 w-4 text-warn"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Lock
+                        className="h-4 w-4 text-success"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <div>
+                      <p className="text-sm font-semibold text-ink">
+                        {posture === "open"
+                          ? "Open sharing"
+                          : "Private by default"}
+                      </p>
+                      <p className="text-xs text-ink-3">
+                        {posture === "open"
+                          ? "Treating clinicians across Wumi can view prior non-vaulted records during an active visit."
+                          : "Only explicitly consented facilities or providers can read your history."}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                <form action={setSharingPosture} className="space-y-3">
+                  <input type="hidden" name="posture" value={targetPosture} />
+                  <div>
+                    <label
+                      htmlFor="postureStepupPassword"
+                      className="mb-1.5 block text-xs font-medium text-ink-2"
+                    >
+                      Confirm account password to switch to{" "}
+                      <span className="font-semibold text-ink">
+                        {targetPosture === "open" ? "Open" : "Private"}
+                      </span>
+                    </label>
+                    <PasswordInput
+                      id="postureStepupPassword"
+                      name="stepupPassword"
+                      required
+                      autoComplete="current-password"
+                      placeholder="Enter your Wumi password"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] hover:bg-accent-hover">
+                      {targetPosture === "open"
+                        ? "Switch to Open sharing"
+                        : "Switch to Private vault"}
+                    </SubmitButton>
+                  </div>
+                </form>
+                </>}
+              </SectionCard>
+            </MotionEnter>
+
+            <MotionEnter delayMs={60}>
+              <SectionCard
+                title="Privacy vault"
+                titleId="vault-heading"
+                description="Manage the PIN and temporary access window for your protected records."
+              >
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3.5">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+                        Vault PIN status
+                      </p>
+                      <p className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-ink">
+                        {hasVaultPin === null ? (
+                          "Unavailable"
+                        ) : hasVaultPin ? (
+                          <>
+                            <Lock
+                              className="h-4 w-4 text-success"
+                              aria-hidden="true"
+                            />
+                            <span>PIN configured</span>
+                          </>
+                        ) : (
+                          <>
+                            <Unlock
+                              className="h-4 w-4 text-ink-3"
+                              aria-hidden="true"
+                            />
+                            <span>Not configured</span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                    <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3.5">
+                      <p className="font-mono text-[10px] uppercase tracking-[0.1em] text-ink-3">
+                        Protected items
+                      </p>
+                      <p className="mt-1.5 font-mono text-2xl font-semibold tabular-nums text-ink">
+                        {vaultedCount ?? "Unavailable"}
+                      </p>
+                    </div>
+                  </div>
+                  <VaultControls hasPin={hasVaultPin} expiresAt={expiresAt} />
+                </div>
+              </SectionCard>
+            </MotionEnter>
           </div>
         </>
       )}

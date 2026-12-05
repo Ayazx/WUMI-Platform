@@ -4,7 +4,6 @@ import {
   Ban,
   Building2,
   CalendarClock,
-  FileSearch,
   Search,
   ShieldAlert,
   ShieldCheck,
@@ -19,6 +18,7 @@ import { Banner } from "@/components/ui/banner";
 import { CopyButton } from "@/components/ui/copy-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { certificateToday, certificateVerificationOutcome } from "@/lib/certificate-validity";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -41,8 +41,8 @@ type VerifyCertificatePayload =
       found: true;
       valid: boolean;
       verification_code: string;
-      status: CertificateStatus;
-      certificate_type: CertificateType;
+      status: CertificateStatus | null;
+      certificate_type: CertificateType | null;
       facility_name: string;
       issued_at: string;
       valid_from: string;
@@ -53,16 +53,16 @@ type VerifyCertificatePayload =
 function parseVerificationPayload(raw: unknown): VerifyCertificatePayload | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const rec = raw as Record<string, unknown>;
-  if (rec.found !== true) {
+  if (rec.found === false) {
     return { found: false, valid: false };
   }
+  if (rec.found !== true) return null;
   const code = typeof rec.verification_code === "string" ? rec.verification_code : "";
-  const status: CertificateStatus = rec.status === "revoked" ? "revoked" : "issued";
-  const certType = (
-    typeof rec.certificate_type === "string" && rec.certificate_type in CERTIFICATE_TYPE_LABELS
-      ? rec.certificate_type
-      : "medical_fitness"
-  ) as CertificateType;
+  const status = rec.status === "revoked" || rec.status === "issued" ? rec.status : null;
+  const certType = typeof rec.certificate_type === "string" &&
+    Object.hasOwn(CERTIFICATE_TYPE_LABELS, rec.certificate_type)
+    ? rec.certificate_type as CertificateType
+    : null;
 
   return {
     found: true,
@@ -70,10 +70,10 @@ function parseVerificationPayload(raw: unknown): VerifyCertificatePayload | null
     verification_code: code,
     status,
     certificate_type: certType,
-    facility_name: typeof rec.facility_name === "string" ? rec.facility_name : "Wumi Health Facility",
+    facility_name: typeof rec.facility_name === "string" ? rec.facility_name : "Unavailable",
     issued_at: typeof rec.issued_at === "string" ? rec.issued_at : "",
     valid_from: typeof rec.valid_from === "string" ? rec.valid_from : "",
-    valid_until: typeof rec.valid_until === "string" ? rec.valid_until : null,
+    valid_until: rec.valid_until === null || typeof rec.valid_until === "string" ? rec.valid_until : "",
     is_expired: rec.is_expired === true,
   };
 }
@@ -101,27 +101,18 @@ export default async function VerifyCertificatePage({
     }
   }
 
-  const outcome =
-    result === null
-      ? null
-      : !result.found
-        ? "not_found"
-        : result.status === "revoked"
-          ? "revoked"
-          : result.is_expired || !result.valid
-            ? "expired"
-            : "verified";
+  const outcome = result && certificateVerificationOutcome(result, certificateToday());
 
   return (
     <div className="space-y-6">
       <PageHeader
-        kicker="Zero-PHI Authenticity Check"
+        kicker="Certificates"
         title="Verify certificate"
-        subtitle="Confirm whether a Wumi Health digital medical certificate is genuine and currently valid without revealing patient identity or clinical notes."
+        subtitle="Check the issuing facility and validity of a certificate. Patient details stay private."
       />
 
       <SectionCard
-        title="Lookup by verification code"
+        title="Check a certificate"
         titleId="verify-lookup-heading"
         description="Enter the WMC-XXXXXXXX code printed on the certificate or scanned from its QR code."
       >
@@ -137,6 +128,7 @@ export default async function VerifyCertificatePage({
               id="verify-code-input"
               name="code"
               type="text"
+              required
               defaultValue={rawCode}
               placeholder="WMC-XXXXXXXX"
               autoComplete="off"
@@ -150,7 +142,7 @@ export default async function VerifyCertificatePage({
               className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg shadow-[var(--lift-sm)] transition-colors hover:bg-accent-hover"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
-              <span>Verify code</span>
+              <span>Verify certificate</span>
             </button>
             {rawCode && (
               <Link
@@ -165,6 +157,8 @@ export default async function VerifyCertificatePage({
       </SectionCard>
 
       {verifyError && <Banner tone="warn">{refusal(verifyError)}</Banner>}
+
+      {rawCode && !verifyError && !result && <Banner tone="warn">Validity could not be confirmed. Check the code and try again.</Banner>}
 
       {outcome && result && (
         <MotionEnter>
@@ -196,12 +190,13 @@ export default async function VerifyCertificatePage({
                 <div>
                   <h2 id="verify-result-heading" className="text-base font-semibold text-ink">
                     {outcome === "verified"
-                      ? "Verified active certificate"
+                      ? "Certificate valid"
                       : outcome === "expired"
                         ? "Certificate expired"
                         : outcome === "revoked"
                           ? "Certificate revoked"
-                          : "Certificate not found"}
+                          : outcome === "upcoming" ? "Certificate not yet valid"
+                          : outcome === "unconfirmed" ? "Validity could not be confirmed" : "Certificate not found"}
                   </h2>
                   <p className="mt-0.5 text-xs text-ink-3">
                     {outcome === "verified"
@@ -210,28 +205,15 @@ export default async function VerifyCertificatePage({
                         ? "This certificate was genuinely issued by the facility below, but its validity period has ended."
                         : outcome === "revoked"
                           ? "The issuing facility has revoked this certificate. Do not accept it as valid."
+                          : outcome === "upcoming" && result.found
+                            ? `This certificate is genuine. Its validity begins on ${result.valid_from}.`
+                          : outcome === "unconfirmed" ? "Contact the issuing facility before relying on this certificate."
                           : `No medical certificate matches code ${rawCode}. Double-check the characters after WMC- and try again.`}
                   </p>
                 </div>
               </div>
 
-              <span
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] ${
-                  outcome === "verified"
-                    ? "border-success/35 bg-success-surface text-success"
-                    : outcome === "expired"
-                      ? "border-warn/35 bg-warn-surface text-warn"
-                      : "border-danger/35 bg-danger-surface text-danger"
-                }`}
-              >
-                {outcome === "verified"
-                  ? "Verified"
-                  : outcome === "expired"
-                    ? "Expired"
-                    : outcome === "revoked"
-                      ? "Revoked"
-                      : "Not found"}
-              </span>
+
             </div>
 
             {result.found && (
@@ -267,7 +249,7 @@ export default async function VerifyCertificatePage({
                     Certificate type
                   </dt>
                   <dd className="mt-1.5 text-sm font-semibold text-ink">
-                    {CERTIFICATE_TYPE_LABELS[result.certificate_type]}
+                    {result.certificate_type ? CERTIFICATE_TYPE_LABELS[result.certificate_type] : "Unavailable"}
                   </dd>
                 </div>
 
@@ -303,31 +285,12 @@ export default async function VerifyCertificatePage({
             )}
 
             <p className="mt-5 border-t border-line pt-3.5 text-xs text-ink-3">
-              Zero-PHI attestation: verification lookups intentionally omit patient name, CNIC,
-              clinical summary, and private notes. Every check is recorded in the audit log.
+              This check is recorded in the access log.
             </p>
           </section>
         </MotionEnter>
       )}
 
-      {!rawCode && !verifyError && (
-        <SectionCard>
-          <div className="flex items-start gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line bg-sunken text-accent-ink">
-              <FileSearch className="h-4 w-4" aria-hidden="true" />
-            </div>
-            <div className="space-y-1 text-xs leading-relaxed text-ink-2">
-              <h2 className="text-sm font-semibold text-ink">How zero-PHI verification works</h2>
-              <p>
-                Scanning a certificate QR code opens this page with the{" "}
-                <code className="font-mono text-ink">WMC-XXXXXXXX</code> code pre-filled. The
-                registry confirms authenticity, issuing facility, certificate type, and validity
-                window without exposing protected health information.
-              </p>
-            </div>
-          </div>
-        </SectionCard>
-      )}
     </div>
   );
 }

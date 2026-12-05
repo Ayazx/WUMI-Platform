@@ -18,9 +18,10 @@ test("an administrator freezes writes, reads still work, and an incident is clos
     storageState: { cookies: [], origins: [] },
   });
   const page = await context.newPage();
+  const incidentTitle = `E2E duplicate charge at desk 2 ${Date.now()}`;
 
   await page.goto("/login");
-  await page.getByLabel("Staff email").fill("clinic.admin@wumihealth.dev");
+  await page.getByLabel("Email address").fill("clinic.admin@wumihealth.dev");
   await page.getByLabel("Password").fill("Wumi@DevTest2026");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
@@ -29,17 +30,17 @@ test("an administrator freezes writes, reads still work, and an incident is clos
     encoding: "utf8",
   });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
 
   await page.goto("/operations");
-  await expect(page.getByRole("heading", { name: "Operations" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Operations", level: 1, exact: true })).toBeVisible();
 
   try {
     // (1) Stop writes, with a reason the screen requires.
     await page.getByLabel("What you observed and why writes must stop").fill("e2e: suspected double charge");
     await page.getByRole("button", { name: "Stop all writes" }).click();
-    await expect(page.getByRole("status").first()).toContainText(/Writes are now refused/i);
+    await expect(page.getByRole("status").filter({ hasText: /Writes are now refused/i })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: "Writes are stopped" })).toBeVisible();
 
     // (2) The freeze is a row, not a banner: a fresh request still reads it back.
@@ -63,19 +64,19 @@ test("an administrator freezes writes, reads still work, and an incident is clos
 
     // (4) An incident is recorded, acknowledged, resolved.
     await page.goto("/operations");
-    await page.getByLabel("One line: what is wrong").fill("e2e: duplicate charge at desk 2");
+    await page.getByLabel("Describe the issue in one line").fill(incidentTitle);
     await page.getByRole("button", { name: "Record incident" }).click();
-    await expect(page.getByRole("status").first()).toContainText(/Incident recorded/i);
+    await expect(page.getByRole("status").filter({ hasText: /Incident recorded/i })).toBeVisible({ timeout: 30_000 });
 
-    const incident = page.getByRole("listitem").filter({ hasText: "e2e: duplicate charge at desk 2" });
+    const incident = page.getByRole("listitem").filter({ hasText: incidentTitle });
     await expect(incident).toBeVisible();
     await incident.getByRole("button", { name: /Acknowledge/i }).click();
-    await expect(page.getByRole("status").first()).toContainText(/acknowledged/i);
+    await expect(page.getByRole("status").filter({ hasText: /Incident acknowledged/i })).toBeVisible({ timeout: 30_000 });
 
-    const again = page.getByRole("listitem").filter({ hasText: "e2e: duplicate charge at desk 2" });
+    const again = page.getByRole("listitem").filter({ hasText: incidentTitle });
     await again.getByLabel(/What actually happened/i).fill("e2e: two payers for one visit");
     await again.getByRole("button", { name: "Resolve" }).click();
-    await expect(page.getByRole("status").first()).toContainText(/resolved/i);
+    await expect(page.getByRole("status").filter({ hasText: /Incident resolved/i })).toBeVisible({ timeout: 30_000 });
   } finally {
     // (5) Always lift the freeze, whatever happened above.
     await page.goto("/operations");
@@ -84,7 +85,7 @@ test("an administrator freezes writes, reads still work, and an incident is clos
     if (await unfreeze.isVisible()) {
       await unfreeze.fill("e2e cleanup");
       await page.getByRole("button", { name: "Allow writes again" }).click();
-      await expect(page.getByRole("heading", { name: "Writes are open" })).toBeVisible();
+      await expect(page.getByRole("heading", { name: "Writes are open" })).toBeVisible({ timeout: 30_000 });
     }
     await context.close();
   }

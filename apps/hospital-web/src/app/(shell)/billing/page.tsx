@@ -1,3 +1,5 @@
+import styles from "@/components/ui/desk-table.module.css";
+import { WumiLogo } from "@/components/brand/wumi-logo";
 import Link from "next/link";
 import { ArrowUpRight, Filter, Receipt } from "lucide-react";
 import { selectedFacility } from "@/lib/facility-context";
@@ -116,13 +118,14 @@ export default async function BillingPage({
 
   return (
     <div>
-      <section
+      {facility && !error && <section
         aria-label="Printable billing statement header"
         className="hidden print:block mb-6 border-b border-line-strong pb-4"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
+            <WumiLogo variant="full" size="sm" monochrome />
+            <p className="mt-2 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-ink-3">
               Wumi Health · Billing Statement
             </p>
             <h2 className="mt-1 text-lg font-semibold text-ink">{facilityName}</h2>
@@ -158,27 +161,27 @@ export default async function BillingPage({
             </dd>
           </div>
         </dl>
-      </section>
+      </section>}
 
       <PageHeader
-        kicker="Finance & Revenue"
-        title="Billing"
-        subtitle={`${facilityName} · every invoice is a draft until issued, and issued invoices never change — corrections are a void and a new invoice.`}
+        kicker="Billing"
+        title="Invoices"
+        subtitle={`${facilityName} · Create an invoice from an appointment in the waiting room.`}
         actions={
           <>
-            <BillingExportControls invoices={exportRows} />
+            {facility && !error && <BillingExportControls invoices={exportRows} />}
             <Link
               href="/queue"
               className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
-              <span>Front desk queue</span>
+              <span>Waiting room</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
             <Link
-              href="/rails"
+              href="/rails?view=batches"
               className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
-              <span>Rails ledger</span>
+              <span>Settlement batches</span>
               <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </>
@@ -187,94 +190,6 @@ export default async function BillingPage({
 
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
-
-      <StatGrid items={stats} />
-
-      <section
-        aria-labelledby="billing-rails-breakdown-heading"
-        className="mb-6 rounded-[var(--radius-md)] border border-line bg-raised px-5 py-4 shadow-[var(--lift-sm)] print:break-inside-avoid"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2
-              id="billing-rails-breakdown-heading"
-              className="text-xs font-semibold uppercase tracking-[0.1em] text-ink-3"
-            >
-              Wumi Rails revenue &amp; net payout breakdown
-            </h2>
-          </div>
-          <Link
-            href="/rails"
-            className="print:hidden inline-flex items-center gap-1 text-xs font-semibold text-accent-ink underline-offset-2 hover:underline"
-          >
-            <span>View settlement batches</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-          </Link>
-        </div>
-
-        <dl className="mt-3 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
-            <dt className="text-xs text-ink-3">Collection rate</dt>
-            <dd className="mt-1">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="font-mono text-base font-semibold tabular-nums text-ink">
-                  {collectionRatePct.toFixed(1)}%
-                </span>
-                <span className="font-mono text-[11px] text-ink-3 tabular-nums">
-                  {formatMoney(collected, "PKR")} / {formatMoney(totalBilled, "PKR")}
-                </span>
-              </div>
-              <div
-                aria-hidden="true"
-                className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-sunken border border-line"
-              >
-                <div
-                  className="h-full bg-tide transition-all"
-                  style={{ width: `${collectionRatePct}%` }}
-                />
-              </div>
-            </dd>
-          </div>
-
-          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
-            <dt className="text-xs text-ink-3">Estimated 2.5% Rails fee</dt>
-            <dd className="mt-1">
-              <span className="block font-mono text-base font-semibold tabular-nums text-accent-ink">
-                {formatMoney(estimatedRailsFee, "PKR")}
-              </span>
-              <span className="mt-1 block text-[11px] text-ink-3">
-                accrued on recorded collections
-              </span>
-            </dd>
-          </div>
-
-          <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/60 px-3.5 py-2.5">
-            <dt className="text-xs text-ink-3">Estimated net clinic payout</dt>
-            <dd className="mt-1">
-              <span className="block font-mono text-base font-semibold tabular-nums text-tide">
-                {formatMoney(estimatedNetPayout, "PKR")}
-              </span>
-              <span className="mt-1 block text-[11px] text-ink-3">
-                97.5% retained by facility
-              </span>
-            </dd>
-          </div>
-        </dl>
-      </section>
-
-      <div className="print:hidden mb-6 flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-md)] border border-line bg-band/50 px-4 py-3">
-        <p className="text-xs leading-relaxed text-ink-3">
-          Invoices open from the{" "}
-          <Link
-            href="/queue"
-            className="font-medium text-accent-ink underline-offset-2 hover:underline"
-          >
-            front desk queue
-          </Link>
-          : bill the visit that actually happened, so a line always traces to a patient and an
-          appointment.
-        </p>
-      </div>
 
       <nav
         aria-label="Filter invoices by status"
@@ -304,61 +219,70 @@ export default async function BillingPage({
         })}
       </nav>
 
+      {facility && !error && (
+        <section aria-label="Invoice totals" className="print:hidden">
+          <h2 className="mb-2 text-sm font-semibold text-ink">Totals for {activeFilterLabel.toLowerCase()} invoices</h2>
+          <StatGrid items={stats} />
+        </section>
+      )}
+
       <SectionCard
-        title="Invoices"
+        title="Invoice list"
         titleId="invoices-heading"
-        description={
+        description={error || !facility ? undefined :
           activeStatus
             ? `Showing ${invoices.length} ${activeFilterLabel.toLowerCase()} invoice${invoices.length === 1 ? "" : "s"}.`
             : `Showing ${invoices.length} invoice${invoices.length === 1 ? "" : "s"} for this facility.`
         }
         noPadding
       >
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
-              <tr>
-                {["Invoice", "Patient", "Status", "Total", "Paid", "Outstanding", ""].map((h) => (
-                  <th
+        {error || !facility ? (
+          <p className="p-4 text-sm text-ink-2">{error ? "The invoice list is unavailable. Refresh to try again." : "Choose a facility to view its invoices."}</p>
+        ) : <div role="region" aria-label="Invoice list" tabIndex={0} className="overflow-x-auto">
+          <table aria-label="Invoices" role="table" className={`${styles.table} w-full text-left text-sm`}>
+            <thead role="rowgroup" className="border-b border-line bg-sunken/60 text-xs uppercase tracking-wide text-ink-4">
+              <tr role="row">
+                {["Invoice", "Patient", "Status", "Total", "Paid", "Outstanding", "Action"].map((h) => (
+                  <th scope="col" role="columnheader"
                     key={h}
-                    className={`px-4 py-3 font-medium ${h === "" ? "print:hidden" : ""}`}
+                    className={`px-4 py-3 font-medium ${h === "Action" ? "print:hidden" : ""}`}
                   >
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
+            <tbody role="rowgroup" className="divide-y divide-line">
               {invoices.map((i) => (
-                <tr key={i.id} className="transition-colors hover:bg-hover/60">
-                  <td className="px-4 py-3 font-mono text-xs font-medium text-ink">{i.number}</td>
-                  <td className="px-4 py-3 text-ink-2">{i.patient_label ?? "—"}</td>
-                  <td className="px-4 py-3">
+                <tr role="row" key={i.id} className="transition-colors hover:bg-hover/60">
+                  <td role="cell" data-label="Invoice" className="px-4 py-3 font-mono text-xs font-medium text-ink">{i.number}</td>
+                  <td role="cell" data-label="Patient" className="px-4 py-3 text-ink-2">{i.patient_label ?? "—"}</td>
+                  <td role="cell" data-label="Status" className="px-4 py-3">
                     <StatusBadge status={i.status} />
                   </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-ink">
+                  <td role="cell" data-label="Total" className="px-4 py-3 font-mono tabular-nums text-ink">
                     {formatMoney(i.total, i.currency)}
                   </td>
-                  <td className="px-4 py-3 font-mono tabular-nums text-ink-3">
+                  <td role="cell" data-label="Paid" className="px-4 py-3 font-mono tabular-nums text-ink-3">
                     {formatMoney(i.amount_paid, i.currency)}
                   </td>
-                  <td className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
+                  <td role="cell" data-label="Outstanding" className="px-4 py-3 font-mono font-medium tabular-nums text-ink">
                     {formatMoney(Number(i.total) - Number(i.amount_paid), i.currency)}
                   </td>
-                  <td className="print:hidden px-4 py-3 text-right">
+                  <td role="cell" data-wide="true" data-label="Action" className="print:hidden px-4 py-3 text-right">
                     <Link
                       href={`/billing/${i.id}`}
                       className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:border-line-strong hover:bg-raised"
                     >
-                      open
+                      Open invoice
                       <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
                     </Link>
                   </td>
                 </tr>
               ))}
               {invoices.length === 0 && (
-                <tr>
-                  <td colSpan={7}>
+                <tr role="row">
+                  <td role="cell" colSpan={7}>
                     <EmptyState
                       icon={<Receipt className="h-5 w-5" aria-hidden="true" />}
                       title="No invoices yet."
@@ -375,8 +299,14 @@ export default async function BillingPage({
               )}
             </tbody>
           </table>
-        </div>
+        </div>}
       </SectionCard>
+      {facility && !error && (
+        <details className="mt-5 rounded-[var(--radius-md)] border border-line bg-raised p-4 text-sm print:hidden">
+          <summary id="billing-rails-breakdown-heading" className="cursor-pointer font-medium">Collection and payout estimate</summary>
+          <p className="mt-2 text-ink-2">For the selected invoices, {collectionRatePct.toFixed(1)}% of the billed amount has been collected. At an estimated 2.5% fee, the fee is {formatMoney(estimatedRailsFee, "PKR")} and the estimated payout is {formatMoney(estimatedNetPayout, "PKR")}. See Settlement batches for recorded fees and payouts.</p>
+        </details>
+      )}
     </div>
   );
 }

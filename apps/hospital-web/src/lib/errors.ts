@@ -4,6 +4,20 @@
  * the bare code and never a generic "error" (WF-09).
  */
 const human: Record<string, string> = {
+  request_failed: "The request could not be completed. Try again or contact your facility administrator.",
+  network_unavailable: "The workstation cannot reach the server. Check your connection and try again.",
+  patient_selection_expired: "Select the patient again before booking this appointment.",
+  record_export_unavailable: "The record export could not be verified.",
+  invalid_login: "The email or password was not accepted.",
+  email_unconfirmed: "Verify your email address before signing in.",
+  password_unchanged: "Choose a different password.",
+
+  report_lookup_unavailable: "The report for this order could not be verified. Refresh this order before continuing.",
+  report_data_unavailable: "The saved observations could not be verified. Reload the report.",
+  report_changed: "This report has changed. Reload it and review the current results.",
+  invalid_lab_value: "One or more results do not match the expected code or number. Review the values and save again.",
+  lab_value_required: "Enter a result before saving the draft.",
+  release_unconfirmed: "The release response could not be verified. Check the current report status before trying again.",
   not_authorized:
     "Your role cannot open patient records. Ask a clinician or an administrator to look this up.",
   not_authenticated: "Your session expired. Sign in again.",
@@ -58,6 +72,9 @@ const human: Record<string, string> = {
   invalid_range: "A reference range needs both a low and a high, and low cannot exceed high.",
   not_a_lab_member: "You are not a member of a laboratory, so the lab desk is not open to you.",
   // Pharmacy
+  dispense_unit_required: "Select the count or volume unit for this handover.",
+  prescription_update_unconfirmed: "The prescription update could not be confirmed. Refresh the queue to check its current status.",
+  dispense_unconfirmed: "The handover could not be confirmed. Check the prescription history before trying again.",
   prescription_expired: "This prescription has expired. The prescriber has to issue a new one.",
   prescription_not_dispensable:
     "This prescription cannot be dispensed in its current state — check whether it was already filled or cancelled.",
@@ -137,16 +154,25 @@ export function isUnreachable(code: string | undefined | null): boolean {
   return !!code && unreachable.test(code);
 }
 
-export function refusal(code: string | undefined | null): string {
-  if (!code) return "Something went wrong. Try again.";
-  if (isUnreachable(code)) {
-    return `The workstation cannot reach the server, so nothing was read or saved. Check the connection and try again. (${code})`;
-  }
-  const sentence = human[code];
-  return sentence ? `${sentence} (${code})` : `Something went wrong (${code}).`;
+/** Only public contract codes can leave the server in URLs, API envelopes, or messages. */
+export function publicErrorCode(raw: string | undefined | null): string {
+  if (!raw) return "request_failed";
+  if (Object.hasOwn(human, raw)) return raw;
+  if (isUnreachable(raw)) return "network_unavailable";
+  if (/invalid login credentials/i.test(raw)) return "invalid_login";
+  if (/email not confirmed/i.test(raw)) return "email_unconfirmed";
+  if (/same password|different from the old password/i.test(raw)) return "password_unchanged";
+  return "request_failed";
+}
+
+export function refusal(raw: string | undefined | null): string {
+  const code = publicErrorCode(raw);
+  return `${human[code]} (${code})`;
 }
 
 const HTTP_STATUS_BY_CODE: Record<string, number> = {
+  request_failed: 500,
+  network_unavailable: 503,
   not_authenticated: 401,
   step_up_required: 401,
   reauth_required: 401,
@@ -181,6 +207,9 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   facility_writes_frozen: 409,
   contraindicated_blocked: 422,
   unacknowledged_interaction: 422,
+  dispense_unit_required: 422,
+  dispense_unconfirmed: 502,
+  prescription_update_unconfirmed: 502,
   prescription_expired: 422,
   prescription_not_dispensable: 422,
   no_refills_left: 422,
@@ -205,7 +234,5 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
 };
 
 export function refusalHttpStatus(code: string | undefined | null): number {
-  if (!code) return 500;
-  if (isUnreachable(code)) return 503;
-  return HTTP_STATUS_BY_CODE[code] ?? 400;
+  return HTTP_STATUS_BY_CODE[publicErrorCode(code)] ?? 400;
 }

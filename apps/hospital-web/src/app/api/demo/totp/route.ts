@@ -1,6 +1,6 @@
 import { connection, NextResponse } from "next/server";
 import { getDemoTotpForEmail, isDemoTotpEnabled } from "@/lib/demo-totp";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { createAuthSupabase } from "@/lib/supabase/server";
 
 const NO_STORE_HEADERS = {
   "Cache-Control": "no-store, max-age=0",
@@ -16,7 +16,7 @@ export async function GET() {
     );
   }
 
-  const supabase = await createServerSupabase();
+  const supabase = await createAuthSupabase();
   const {
     data: { user },
   } = await supabase.auth.getUser();

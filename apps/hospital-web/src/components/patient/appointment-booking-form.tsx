@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { CalendarPlus, Clock, Loader2 } from "lucide-react";
 import {
   bookMyAppointment,
@@ -54,6 +54,7 @@ export function AppointmentBookingForm({
   const [selectedSlot, setSelectedSlot] = useState("");
   const [isPending, startTransition] = useTransition();
 
+  const requestId = useRef(0);
   const currentProvider =
     providers.find((p) => p.practitioner_id === practitionerId) ?? null;
   const orgOptions = currentProvider?.organizations ?? [];
@@ -62,6 +63,11 @@ export function AppointmentBookingForm({
     setPractitionerId(nextId);
     const prov = providers.find((p) => p.practitioner_id === nextId);
     setOrganizationId(prov?.organizations[0]?.id ?? "");
+    clearTimes();
+  }
+
+  function clearTimes() {
+    requestId.current += 1;
     setSlots([]);
     setSlotsChecked(false);
     setSelectedSlot("");
@@ -69,31 +75,42 @@ export function AppointmentBookingForm({
   }
 
   function handleLoadSlots() {
-    setSlotsError(null);
-    setSelectedSlot("");
+    clearTimes();
+    const id = requestId.current;
     startTransition(async () => {
-      const res = await fetchAvailableSlotsAction(
-        practitionerId,
-        organizationId,
-        date,
-      );
-      setSlots(res.slots);
-      setSlotsError(res.error);
-      setSlotsChecked(true);
+      try {
+        const res = await fetchAvailableSlotsAction(
+          practitionerId,
+          organizationId,
+          date,
+        );
+        if (requestId.current !== id) return;
+        setSlots(res.slots);
+        setSlotsError(res.error);
+        setSlotsChecked(true);
+      } catch {
+        if (requestId.current === id)
+          setSlotsError("Available times could not be loaded. Try again.");
+      }
     });
   }
 
   if (providers.length === 0) {
     return (
       <p className="text-xs leading-relaxed text-ink-3">
-        No clinicians currently have open booking templates published. Ask your clinic
-        reception desk to schedule your visit, and it will appear automatically on this
-        screen.
+        No clinicians currently have open booking templates published. Ask your
+        clinic reception desk to schedule your visit, and it will appear
+        automatically on this screen.
       </p>
     );
   }
 
   const openSlots = slots.filter((s) => !s.taken);
+
+  const chosen = openSlots.find(
+    (slot) => slot.start + "|" + slot.end === selectedSlot,
+  );
+  const subject = subjects.find((item) => item.patient_id === patientId);
 
   return (
     <form action={bookMyAppointment} className="space-y-4">
@@ -164,9 +181,7 @@ export function AppointmentBookingForm({
             value={organizationId}
             onChange={(e) => {
               setOrganizationId(e.target.value);
-              setSlots([]);
-              setSlotsChecked(false);
-              setSelectedSlot("");
+              clearTimes();
             }}
             className={INPUT_CLASS}
           >
@@ -192,19 +207,23 @@ export function AppointmentBookingForm({
               value={date}
               onChange={(e) => {
                 setDate(e.target.value);
-                setSlotsChecked(false);
-                setSelectedSlot("");
+                clearTimes();
               }}
               className={`${INPUT_CLASS} font-mono tabular-nums`}
             />
             <button
               type="button"
               onClick={handleLoadSlots}
-              disabled={isPending || !practitionerId || !organizationId || !date}
+              disabled={
+                isPending || !practitionerId || !organizationId || !date
+              }
               className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-xs font-semibold text-ink hover:bg-hover disabled:opacity-50"
             >
               {isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                <Loader2
+                  className="h-3.5 w-3.5 animate-spin"
+                  aria-hidden="true"
+                />
               ) : (
                 <Clock className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
               )}
@@ -258,6 +277,22 @@ export function AppointmentBookingForm({
         </div>
       )}
 
+      {chosen && (
+        <div
+          role="status"
+          className="space-y-1 rounded-[var(--radius-sm)] border border-line bg-sunken p-4 text-sm"
+        >
+          <p className="font-semibold text-ink">Review your appointment</p>
+          <p>
+            {subject?.label ?? (subject?.is_self ? "You" : "Dependent")} ·{" "}
+            {currentProvider?.label}
+          </p>
+          <p>
+            {orgOptions.find((org) => org.id === organizationId)?.name} · {date}{" "}
+            · {chosen.start_local}–{chosen.end_local} (clinic time)
+          </p>
+        </div>
+      )}
       <input type="hidden" name="slotWindow" value={selectedSlot} />
 
       <div>

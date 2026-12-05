@@ -1,14 +1,12 @@
 "use client";
 
+import styles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
-import { startTransition, useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef } from "react";
 import {
   CalendarPlus,
-  Check,
   CheckCircle2,
   Clock,
-  Copy,
-  ScanLine,
   Search,
   SearchX,
   Shield,
@@ -16,6 +14,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { QrCardScanner } from "@/components/qr-card-scanner";
+import { CopyButton } from "@/components/ui/copy-button";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
@@ -50,7 +49,6 @@ export function ReceptionLookup({
   usableService: { service_code: string; provider_name: string } | null;
 }) {
   const [state, formAction] = useActionState(lookupReceptionPatient, initialState);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   function handleScannedToken(token: string) {
@@ -64,23 +62,11 @@ export function ReceptionLookup({
     });
   }
 
-  async function copyAppId(appId: string) {
-    try {
-      await navigator.clipboard.writeText(appId);
-      setCopiedId(appId);
-      setTimeout(() => {
-        setCopiedId((current) => (current === appId ? null : current));
-      }, 2000);
-    } catch {
-      // Clipboard unavailable in insecure contexts; fail silently.
-    }
-  }
-
   return (
     <div className="space-y-6">
       <SectionCard
-        title="Search registry"
-        description="Enter a 13-digit CNIC (with or without dashes) or scan a patient QR health card."
+        title="Find by national ID, App ID, or health card"
+        description="Enter a 13-digit CNIC or a Wumi App ID, or scan the patient’s health card."
       >
         <form action={formAction} className="flex max-w-3xl flex-wrap items-end gap-3">
           <div className="min-w-0 flex-1 basis-60">
@@ -88,24 +74,22 @@ export function ReceptionLookup({
               htmlFor="q"
               className="mb-1.5 block font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3"
             >
-              CNIC or card
+              National ID (CNIC) or Wumi App ID
             </label>
             <input
               ref={inputRef}
               id="q"
               name="q"
-              autoFocus
-              placeholder="33300-1234567-8"
-              inputMode="numeric"
+              placeholder="CNIC or WMH- App ID"
               autoComplete="off"
               className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3.5 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink"
             />
           </div>
           <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
             <Search className="h-4 w-4" aria-hidden="true" />
-            <span>Search</span>
+            <span>Find patient</span>
           </SubmitButton>
-          <QrCardScanner onTokenDetected={handleScannedToken} />
+          <QrCardScanner buttonLabel="Scan patient card" onTokenDetected={handleScannedToken} />
         </form>
       </SectionCard>
 
@@ -115,63 +99,41 @@ export function ReceptionLookup({
         {!state.code && state.rows.length > 0 && (
           <SectionCard
             title={`Matching records · ${state.rows.length}`}
-            description="Identity summary only. Select a patient to open their authorized workspace or book a visit."
+            description="Select the patient’s name to open their chart, subject to your access."
             noPadding
           >
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
-                  <tr>
-                    {["App id", "Name", "Sex", "Born", "CNIC", "App status", "Identity", ""].map(
+            <div className="overflow-x-auto" role="region" aria-label="Patient matches" tabIndex={0}>
+              <table aria-label="Matching patients" role="table" className={`${styles.table} w-full text-left text-sm`}>
+                <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
+                  <tr role="row">
+                    {["App ID", "Name", "Sex", "Birth year", "CNIC", "Account", "Identity", "Actions"].map(
                       (h, i) => (
-                        <th key={i} className="whitespace-nowrap px-4 py-2.5 font-medium">
+                        <th scope="col" role="columnheader" key={i} className="whitespace-nowrap px-4 py-2.5 font-medium">
                           {h}
                         </th>
                       ),
                     )}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line">
+                <tbody role="rowgroup" className="divide-y divide-line">
                   {state.rows.map((r) => {
                     const v = state.verifications[r.patient_id];
                     return (
-                      <tr
+                      <tr role="row"
                         key={r.patient_id}
                         className="align-top transition-colors hover:bg-hover/50"
                       >
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs">
+                        <td role="cell" data-label="App ID" className="whitespace-nowrap px-4 py-3 font-mono text-xs">
                           {r.app_id ? (
                             <div className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken/70 px-2 py-0.5">
-                              <Link
-                                href={`/patients/${r.patient_id}`}
-                                className="font-semibold text-accent-ink underline-offset-2 hover:underline"
-                              >
-                                {r.app_id}
-                              </Link>
-                              <button
-                                type="button"
-                                onClick={() => copyAppId(r.app_id!)}
-                                aria-label={`Copy App ID ${r.app_id}`}
-                                title={copiedId === r.app_id ? "Copied" : "Copy App ID"}
-                                className="inline-flex items-center rounded-[var(--radius-sm)] p-0.5 text-ink-3 transition-colors hover:bg-hover hover:text-ink"
-                              >
-                                {copiedId === r.app_id ? (
-                                  <Check className="h-3 w-3 text-success" aria-hidden="true" />
-                                ) : (
-                                  <Copy className="h-3 w-3" aria-hidden="true" />
-                                )}
-                              </button>
+                              <span className="font-semibold text-ink">{r.app_id}</span>
+                              <CopyButton value={r.app_id} label={`Copy App ID ${r.app_id}`} />
                             </div>
                           ) : (
-                            <Link
-                              href={`/patients/${r.patient_id}`}
-                              className="font-medium text-accent-ink underline-offset-2 hover:underline"
-                            >
-                              —
-                            </Link>
+                            <span>—</span>
                           )}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-medium">
+                        <td role="cell" data-label="Name" className="whitespace-nowrap px-4 py-3 font-medium">
                           <Link
                             href={`/patients/${r.patient_id}`}
                             className="text-ink underline-offset-2 hover:text-accent-ink hover:underline"
@@ -179,32 +141,27 @@ export function ReceptionLookup({
                             {nameOf(r)}
                           </Link>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-ink-2">
+                        <td role="cell" data-label="Sex" className="whitespace-nowrap px-4 py-3 text-ink-2">
                           {titleCase(r.gender) ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-2">
+                        <td role="cell" data-label="Birth year" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-2">
                           {r.birth_year ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-2">
+                        <td role="cell" data-label="CNIC" className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink-2">
                           {r.cnic_masked ?? state.maskHint ?? "—"}
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3">
-                          <span
-                            className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${
-                              r.claim_state === "unclaimed"
-                                ? "border-warn/35 bg-warn-surface text-warn"
-                                : "border-success/35 bg-success-surface text-success"
-                            }`}
-                          >
-                            {r.claim_state === "unclaimed" ? (
-                              <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            ) : (
-                              <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
-                            )}
-                            {r.claim_state === "unclaimed" ? "App not claimed" : "App active"}
-                          </span>
+                        <td role="cell" data-label="Account" className="whitespace-nowrap px-4 py-3">
+                          {["claimed", "active", "already_active"].includes(r.claim_state ?? "") ? (
+                            <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-success-surface px-2 py-1 text-xs font-medium text-success">
+                              <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> App active
+                            </span>
+                          ) : r.claim_state === "unclaimed" ? (
+                            <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-warn-surface px-2 py-1 text-xs font-medium text-warn">
+                              <Clock className="h-3 w-3" aria-hidden="true" /> App not claimed
+                            </span>
+                          ) : <span className="text-sm text-ink-3">Unknown</span>}
                         </td>
-                        <td className="px-4 py-3">
+                        <td role="cell" data-wide="true" data-label="Identity" className="px-4 py-3">
                           <div className="flex flex-col items-start gap-1.5">
                             {!v ? (
                               <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-ink-3">
@@ -251,13 +208,13 @@ export function ReceptionLookup({
                             )}
                           </div>
                         </td>
-                        <td className="whitespace-nowrap px-4 py-3 text-right">
+                        <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3 text-right">
                           <Link
                             href="/schedule"
                             className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
                           >
                             <CalendarPlus className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />
-                            <span>Book a visit →</span>
+                            <span>Open appointments</span>
                           </Link>
                         </td>
                       </tr>
@@ -273,23 +230,14 @@ export function ReceptionLookup({
           <SectionCard>
             <EmptyState
               icon={<SearchX className="h-5 w-5 text-warn" aria-hidden="true" />}
-              title="No patient matches that number."
-              description="Nothing came back for this search. That is not the same as the patient not being registered — check the digits, or scan the card again."
+              title="No matching patient found."
+              description="Check the digits or scan the health card again before registering a new patient."
               actionHref="/reception/register"
               actionLabel="Register new patient"
             />
           </SectionCard>
         )}
 
-        {!state.code && !state.searched && (
-          <SectionCard>
-            <EmptyState
-              icon={<ScanLine className="h-5 w-5" aria-hidden="true" />}
-              title="No patient loaded."
-              description="Matches appear here after a search. Scan a QR health card or type a 13-digit CNIC above."
-            />
-          </SectionCard>
-        )}
       </div>
     </div>
   );

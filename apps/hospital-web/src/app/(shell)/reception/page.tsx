@@ -4,7 +4,7 @@ import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
-import { refusal } from "@/lib/errors";
+import { publicErrorCode, refusal } from "@/lib/errors";
 import { ReceptionLookup } from "./lookup-client";
 
 export const instant = false;
@@ -33,20 +33,22 @@ export default async function ReceptionPage({
     <div>
       <PageHeader
         kicker="Front desk"
-        title="Patient lookup"
-        subtitle="Scan a health card, or type the 13 digits of a CNIC. This desk shows who the patient is — name, sex, year of birth and whether their app is active. It never shows the chart."
+        title="Find a patient"
+        subtitle="Check the patient’s identity before opening a chart or booking a visit."
         actions={
           <Link
             href="/reception/register"
             className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
           >
             <UserPlus className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-            <span>Register new patient →</span>
+            <span>Register new patient</span>
           </Link>
         }
       />
 
-      {servicesError && <Banner tone="warn">{refusal(servicesError.message)}</Banner>}
+      {servicesError && publicErrorCode(servicesError.message) !== "not_authorized" && (
+        <Banner tone="warn">External identity verification options could not be loaded.</Banner>
+      )}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {sp.ok === "pending" && (
         <Banner tone="warn">

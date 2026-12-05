@@ -1,4 +1,4 @@
-import Link from "next/link";
+import styles from "./workspace.module.css";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import { Banner } from "@/components/ui/banner";
@@ -10,7 +10,9 @@ import {
   WorkspaceAnalyticsPulse,
   WorkspaceHeader,
   WorkspaceListSection,
+  QueueRow,
   extractRoleDailyBarData,
+  facilityDayOrdinal,
   type ActionCardItem,
   type KpiItem,
 } from "./workspace-ui";
@@ -31,7 +33,14 @@ type Practitioner = {
   family_name: string | null;
 };
 
-const localTime = (iso: string | null) => (iso ? iso.slice(11, 16) : "—");
+function appointmentTime(appointment: Appointment, timezone?: string | null) {
+  if (appointment.start_time_local) return appointment.start_time_local.slice(11, 16);
+  if (!appointment.start_time) return "Time unavailable";
+  const date = new Date(appointment.start_time);
+  return Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: timezone || "UTC" }).format(date)
+    : "Time unavailable";
+}
 
 export async function NurseWorkspace({
   supabase,
@@ -53,7 +62,7 @@ export async function NurseWorkspace({
       supabase.rpc("api_get_role_analytics", {
         p_organization_id: facility.id,
         p_role_view: "front_desk",
-        p_days: 14,
+        p_days: 90,
       }),
     ]);
 
@@ -79,7 +88,7 @@ export async function NurseWorkspace({
     for (const appt of list) rows.set(appt.id, appt);
   }
   const appointments = [...rows.values()].sort((a, b) =>
-    (a.start_time ?? "") < (b.start_time ?? "") ? -1 : 1,
+    (a.start_time ?? "").localeCompare(b.start_time ?? ""),
   );
 
   const waitingCount = appointments.filter((a) => a.status === "arrived").length;
@@ -106,8 +115,7 @@ export async function NurseWorkspace({
 
   const providerName = (id: string) => {
     const match = people.find((p) => p.id === id);
-    if (!match) return "Provider";
-    return match.family_name || match.given_name || "Provider";
+    return match ? [match.given_name, match.family_name].filter(Boolean).join(" ") || "Clinician unavailable" : "Clinician unavailable";
   };
 
   const pulseData = !analyticsRes.error
@@ -117,21 +125,21 @@ export async function NurseWorkspace({
   const kpis: KpiItem[] = [
     {
       label: "Waiting room",
-      value: waitingCount,
+      value: practitionersError || scheduleError ? "Unavailable" : waitingCount,
       detail: "Patients arrived & checked in",
       href: "/queue",
       tone: waitingCount > 0 ? "warn" : "default",
     },
     {
       label: "Booked today",
-      value: bookedCount,
+      value: practitionersError || scheduleError ? "Unavailable" : bookedCount,
       detail: "Expected arrivals remaining",
       href: "/schedule",
       tone: "accent",
     },
     {
       label: "Completed today",
-      value: completedCount,
+      value: practitionersError || scheduleError ? "Unavailable" : completedCount,
       detail: "Visits fulfilled on today's board",
       href: "/queue",
     },
@@ -140,54 +148,38 @@ export async function NurseWorkspace({
   const actions: ActionCardItem[] = [
     {
       href: "/reception/register",
-      title: "Register walk-in patient",
-      description: "Create a CNIC-anchored record and issue a patient card.",
-      emphasis: "primary",
-    },
-    {
-      href: "/queue",
-      title: "Open Front Desk Queue",
-      description: "Check in arrivals, track wait times, and manage no-shows.",
+      title: "Register a new patient",
+      description: "Check for an existing record first.",
     },
     {
       href: "/schedule",
-      title: "Book Appointment",
-      description: "Schedule a visit against an active provider slot.",
-    },
-    {
-      href: "/reception",
-      title: "Patient Lookup (CNIC / QR)",
-      description:
-        "Find an existing patient by CNIC, phone, or QR card token.",
+      title: "Book an appointment",
+      description: "Choose a clinician and an available time.",
     },
     {
       href: "/worklist",
-      title: "Clinical Worklist",
-      description:
-        "Review active triage and clinical handoffs for your shift.",
-    },
-    {
-      href: "/dashboard?view=front_desk",
-      title: "Open Analytics Dashboard",
-      description:
-        "Inspect 14-day arrivals, peak clinic hours, no-show rates, and claim redemptions.",
+      title: "My clinical work",
+      description: "Review visits, orders, and handoffs.",
     },
   ];
 
   return (
-    <div>
+    <div className={styles.layout}>
       <MotionEnter delayMs={0}>
         <WorkspaceHeader
-          eyebrow="Front Desk & Triage Hub"
+          eyebrow="Front desk"
           title={facility.name}
-          subtitle="Check-in, walk-in registration, and live waiting room flow."
+          subtitle="Find patients, check in arrivals, and book visits."
           email={email}
           role="nurse"
           aal={aal}
           timezone={facility.timezone}
+          primaryAction={{ label: "Find a patient", href: "/reception" }}
           analyticsHref="/dashboard?view=front_desk"
         />
       </MotionEnter>
+
+      <KpiGrid items={kpis} />
 
       {(practitionersError || scheduleError) && (
         <Banner tone="danger">
@@ -195,16 +187,41 @@ export async function NurseWorkspace({
         </Banner>
       )}
 
-      <MotionEnter delayMs={50}>
-        <KpiGrid items={kpis} />
+
+      {!(practitionersError || scheduleError) && (
+        <MotionEnter className={styles.work}>
+          <WorkspaceListSection
+            title="Waiting & upcoming today"
+            count={waitingCount + bookedCount}
+            actionHref="/queue"
+            actionLabel="Open waiting room"
+            emptyMessage="No patients are currently waiting or booked on today's board."
+          >
+            {activeQueue.map((appt) => (
+              <QueueRow
+                key={appt.id}
+                title={labelFor(appt.id)}
+                detail={[`Booking ${appointmentTime(appt, facility.timezone)}`, providerName(appt.practitioner_id), appt.description].filter(Boolean).join(" · ")}
+                state={<StatusBadge status={appt.status} />}
+                href={`/patients/${appt.patient_id}`}
+                action="Open chart"
+              />
+            ))}
+          </WorkspaceListSection>
+        </MotionEnter>
+      )}
+
+      <MotionEnter className={styles.tools}>
+        <ActionGrid heading="Front desk actions" items={actions} />
       </MotionEnter>
 
       {pulseData.length > 0 && (
-        <MotionEnter delayMs={90}>
+        <MotionEnter delayMs={120}>
           <WorkspaceAnalyticsPulse
-            title="14-Day Front Desk Arrival Flow"
+            title="Appointments and check-ins"
+            endDay={facilityDayOrdinal(facility.timezone)}
             description="Daily check-ins and fulfilled visits compared against booked appointments."
-            ariaLabel="14-day front desk arrivals and total booked appointments chart"
+            ariaLabel="front desk arrivals and total booked appointments chart"
             dashboardHref="/dashboard?view=front_desk"
             data={pulseData}
             series={[
@@ -215,51 +232,7 @@ export async function NurseWorkspace({
         </MotionEnter>
       )}
 
-      <MotionEnter delayMs={130}>
-        <ActionGrid heading="Front desk actions" items={actions} />
-      </MotionEnter>
-
-      <MotionEnter delayMs={170}>
-        <WorkspaceListSection
-          title="Waiting & upcoming today"
-          count={activeQueue.length}
-          actionHref="/queue"
-          actionLabel="Open Front Desk Queue"
-          emptyMessage="No patients are currently waiting or booked on today's board."
-        >
-          {activeQueue.map((appt) => (
-            <li
-              key={appt.id}
-              className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm transition-colors hover:bg-hover/40"
-            >
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs tabular-nums text-ink-3">
-                    {localTime(appt.start_time_local ?? appt.start_time)}
-                  </span>
-                  <Link
-                    href={`/patients/${appt.patient_id}`}
-                    className="truncate font-medium text-ink hover:text-accent-ink hover:underline"
-                  >
-                    {labelFor(appt.id)}
-                  </Link>
-                  <StatusBadge status={appt.status} />
-                </div>
-                <p className="mt-0.5 truncate text-xs text-ink-3">
-                  Dr. {providerName(appt.practitioner_id)}
-                  {appt.description ? ` · ${appt.description}` : ""}
-                </p>
-              </div>
-              <Link
-                href="/queue"
-                className="shrink-0 text-xs font-medium text-accent-ink hover:underline"
-              >
-                Manage in queue →
-              </Link>
-            </li>
-          ))}
-        </WorkspaceListSection>
-      </MotionEnter>
+      {analyticsRes.error && <p role="status" className="mt-6 text-sm text-ink-3">Activity trends are unavailable.</p>}
     </div>
   );
 }

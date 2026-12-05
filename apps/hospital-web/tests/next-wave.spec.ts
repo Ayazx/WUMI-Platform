@@ -1,3 +1,4 @@
+import { testOrigin } from "./support/local-server";
 import { expect, test, type Browser } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
@@ -9,7 +10,7 @@ import { execFileSync } from "node:child_process";
  * 4. Clinic admin staff detail step-up permission override console and role default permissions.
  */
 
-const BASE = "http://127.0.0.1:3100";
+const BASE = testOrigin;
 const PASSWORD = "Wumi@DevTest2026";
 const SEEDED_PATIENT = "e0000000-0000-0000-0000-0000000000d1";
 
@@ -20,7 +21,7 @@ async function signIn(browser: Browser, email: string) {
   });
   const page = await context.newPage();
   await page.goto(`${BASE}/login`);
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
@@ -28,7 +29,7 @@ async function signIn(browser: Browser, email: string) {
     encoding: "utf8",
   }).trim();
   await page.getByPlaceholder("000000").fill(code);
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     timeout: 30_000,
   });
@@ -45,18 +46,18 @@ test("executive dashboard renders telemetry KPIs, 14-day SVG chart, diagnostics 
   try {
     await page.goto(`${BASE}/dashboard`);
     await expect(
-      page.getByRole("heading", { name: "Executive dashboard" }),
+      page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible({ timeout: 15_000 });
 
     // 4 KPI cards in StatGrid
     await expect(page.getByText("Revenue collected").first()).toBeVisible();
     await expect(page.getByText("Active consents").first()).toBeVisible();
-    await expect(page.getByText("Lab & Rx throughput")).toBeVisible();
-    await expect(page.getByText("Governance status")).toBeVisible();
+    await expect(page.getByText("Reports and prescriptions completed")).toBeVisible();
+    await expect(page.getByText("Incidents and access reviews")).toBeVisible();
 
     // 14-day SVG chart
     await expect(
-      page.getByRole("heading", { name: "14-Day Patient Flow & Encounters" }),
+      page.getByRole("heading", { name: "Appointments and visits · 14 days" }),
     ).toBeVisible();
     const activityChart = page.locator(
       'svg[role="img"][aria-label*="14-day patient flow"]',
@@ -65,12 +66,12 @@ test("executive dashboard renders telemetry KPIs, 14-day SVG chart, diagnostics 
 
     // Revenue & Rails Breakdown
     await expect(
-      page.getByRole("heading", { name: "Revenue & Rails Breakdown" }),
+      page.getByRole("heading", { name: "Collections and settlements" }),
     ).toBeVisible();
 
     // Diagnostics & Clinical Safety + radial SVG gauges
     await expect(
-      page.getByRole("heading", { name: "Diagnostics & Clinical Safety" }),
+      page.getByRole("heading", { name: "Laboratory and pharmacy" }),
     ).toBeVisible();
     await expect(
       page.locator('svg[role="img"][aria-label*="Released vs. Pending"]'),
@@ -81,7 +82,7 @@ test("executive dashboard renders telemetry KPIs, 14-day SVG chart, diagnostics 
 
     // Consent & Audit Governance panel
     await expect(
-      page.getByRole("heading", { name: "Consent & Audit Governance" }),
+      page.getByRole("heading", { name: "Consent and access reviews" }),
     ).toBeVisible();
   } finally {
     await context.close();
@@ -96,20 +97,18 @@ test("global Cmd+K command palette filters routes, toggles theme, and notificati
   try {
     await page.goto(`${BASE}/dashboard`);
     await expect(
-      page.getByRole("heading", { name: "Executive dashboard" }),
+      page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible({ timeout: 15_000 });
 
     // Open command palette via Quick jump button
-    await page.getByRole("button", { name: /Quick jump/i }).click();
-    const dialog = page.getByRole("dialog", { name: "Command palette" });
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Find a page or action" });
     await expect(dialog).toBeVisible();
 
     // Filter for billing and navigate
-    const filterInput = dialog.getByLabel("Filter routes and actions");
+    const filterInput = dialog.getByRole("combobox", { name: "Search pages and actions" });
     await filterInput.fill("billing");
-    const billingOption = dialog
-      .locator('li[role="option"] button', { hasText: "/billing" })
-      .first();
+    const billingOption = dialog.getByRole("option", { name: /Invoices/ });
     await expect(billingOption).toBeVisible();
     await billingOption.click();
     await expect(page).toHaveURL(/\/billing(?:\?|$)/, { timeout: 15_000 });
@@ -121,11 +120,11 @@ test("global Cmd+K command palette filters routes, toggles theme, and notificati
     );
     const expectedTheme = themeBefore === "light" ? "dark" : "light";
     const expectedThemeName =
-      expectedTheme === "light" ? /Theme: Clinic Paper/i : /Theme: Lagoon Ink/i;
+      expectedTheme === "light" ? /Use Clinic Paper theme/i : /Use Lagoon Ink theme/i;
     await page.keyboard.press("Meta+k");
     await expect(dialog).toBeVisible();
-    await dialog.getByLabel("Filter routes and actions").fill("theme");
-    const themeAction = dialog.getByRole("button", {
+    await dialog.getByRole("combobox", { name: "Search pages and actions" }).fill("theme");
+    const themeAction = dialog.getByRole("option", {
       name: expectedThemeName,
     });
     await expect(themeAction).toBeVisible();
@@ -166,11 +165,12 @@ test("doctor records vitals and coded ICD-10 diagnosis on patient chart", async 
   try {
     await page.goto(`${BASE}/patients/${SEEDED_PATIENT}`);
     await expect(
-      page.getByRole("button", { name: "Save encounter" }),
+      page.getByRole("button", { name: /^(Save visit note|Start visit and save note)$/ }),
       "No open encounter for the seeded patient — run `npx supabase db reset`.",
     ).toBeVisible({ timeout: 15_000 });
 
     // Record vitals
+    await page.locator("summary").filter({ hasText: /^Vitals$/ }).click();
     await page.getByLabel("Systolic BP (mmHg)").fill("122");
     await page.getByLabel("Diastolic BP (mmHg)").fill("78");
     await page.getByLabel("Pulse (beats/min)").fill("74");
@@ -181,6 +181,7 @@ test("doctor records vitals and coded ICD-10 diagnosis on patient chart", async 
     );
 
     // Record coded ICD-10 diagnosis
+    await page.locator("summary").filter({ hasText: /^Diagnosis$/ }).click();
     await page
       .getByLabel("ICD-10 diagnosis")
       .selectOption("J06.9|Acute upper respiratory infection");
@@ -210,7 +211,7 @@ test("clinic admin inspects staff detail step-up permission override console and
 
     // Role permission catalog on /staff
     await expect(
-      page.getByRole("heading", { name: "Role permission catalog" }),
+      page.getByRole("heading", { name: "What each role can do" }),
     ).toBeVisible();
 
     // Open a staff member detail page
@@ -235,15 +236,13 @@ test("clinic admin inspects staff detail step-up permission override console and
       page.getByRole("heading", { name: "Apply permission override" }),
     ).toBeVisible();
 
-    // Step-up password input
-    const stepupPassword = page.getByLabel(
-      /Confirm with your password \(step-up\)/i,
-    );
-    await expect(stepupPassword).toBeVisible();
-    await expect(stepupPassword).toHaveAttribute("type", "password");
-    await expect(
-      page.getByRole("button", { name: "Apply override" }),
-    ).toBeVisible();
+    await page.getByRole("button", { name: "Review permission change" }).click();
+    const review = page.getByRole("dialog", { name: "Review permission change" });
+    const password = review.getByLabel("Confirm with your account password");
+    await expect(password).toBeVisible();
+    await expect(password).toHaveAttribute("type", "password");
+    await expect(review.getByRole("button", { name: "Save permission change" })).toBeVisible();
+    await review.getByRole("button", { name: "Back to details" }).click();
 
     // Role default permission chips
     await expect(

@@ -1,3 +1,4 @@
+import { testOrigin } from "./support/local-server";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 import { execFileSync } from "node:child_process";
@@ -11,7 +12,7 @@ import { execFileSync } from "node:child_process";
  * 4. Patient chart copyable App ID button rendering.
  */
 
-const BASE = "http://127.0.0.1:3100";
+const BASE = testOrigin;
 const PASSWORD = "Wumi@DevTest2026";
 const SEEDED_PATIENT = "e0000000-0000-0000-0000-0000000000d1";
 
@@ -22,7 +23,7 @@ async function signIn(browser: Browser, email: string) {
   });
   const page = await context.newPage();
   await page.goto(`${BASE}/login`);
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
@@ -30,7 +31,7 @@ async function signIn(browser: Browser, email: string) {
     encoding: "utf8",
   }).trim();
   await page.getByPlaceholder("000000").fill(code);
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     timeout: 30_000,
   });
@@ -43,13 +44,13 @@ async function switchThemeViaPalette(
   buttonPattern: RegExp,
   expectedTheme: string,
 ) {
-  await page.getByRole("button", { name: /Quick jump/i }).click();
-  const dialog = page.getByRole("dialog", { name: "Command palette" });
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Find a page or action" });
   await expect(dialog).toBeVisible();
 
-  await dialog.getByLabel("Filter routes and actions").fill(query);
+  await dialog.getByRole("combobox", { name: "Search pages and actions" }).fill(query);
   const themeOption = dialog
-    .getByRole("button", { name: buttonPattern })
+    .getByRole("option", { name: buttonPattern })
     .first();
   await expect(themeOption).toBeVisible();
   await themeOption.click();
@@ -124,14 +125,14 @@ test("4-theme engine switches through Lagoon Ink, Clinic Paper, Sky Clinical, an
   try {
     await page.goto(`${BASE}/dashboard`);
     await expect(
-      page.getByRole("heading", { name: "Executive dashboard" }),
+      page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible({ timeout: 15_000 });
 
     // Switch to Sky Clinical and verify persistence + WCAG AA
     await switchThemeViaPalette(page, "sky", /Sky Clinical/i, "sky");
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: "Executive dashboard" }),
+      page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() =>
@@ -144,7 +145,7 @@ test("4-theme engine switches through Lagoon Ink, Clinic Paper, Sky Clinical, an
     await switchThemeViaPalette(page, "navy", /Teal.*Navy/i, "navy");
     await page.reload();
     await expect(
-      page.getByRole("heading", { name: "Executive dashboard" }),
+      page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible({ timeout: 15_000 });
     await expect
       .poll(() =>
@@ -168,10 +169,10 @@ test("keyboard shortcuts overlay opens with ? key and closes with Escape", async
   try {
     await page.goto(`${BASE}/dashboard`);
     await expect(
-      page.getByRole("heading", { name: "Executive dashboard" }),
+      page.getByRole("heading", { name: "Analytics" }),
     ).toBeVisible({ timeout: 15_000 });
 
-    await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+    await page.keyboard.press("?");
     const shortcutsDialog = page.getByRole("dialog", {
       name: "Keyboard shortcuts",
     });

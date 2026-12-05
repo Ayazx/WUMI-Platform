@@ -14,7 +14,7 @@ const AUTHORED_VISIT = "ec000000-0000-0000-0000-0000000000f6";
 
 test("the session list names this device and states the token window", async ({ page }) => {
   await page.goto("/sessions");
-  await expect(page.getByRole("heading", { name: "Sessions" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Signed-in devices" })).toBeVisible();
   // The sentence that stops "signed out" from reading as "that laptop is locked out now".
   await expect(page.getByText(/Access tokens already issued keep working until they expire/i)).toBeVisible();
   await expect(page.getByText(/This device/i).first()).toBeVisible();

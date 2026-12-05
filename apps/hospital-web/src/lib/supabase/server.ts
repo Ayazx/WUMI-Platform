@@ -1,28 +1,38 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { cache } from "react";
+import { authCookieOptions, sessionGate } from "@/lib/auth/session";
 import { supabaseEnv } from "./client";
 
-/**
- * Server client — server components, route handlers, server actions.
- * Session lives in httpOnly cookies so the workstation app can render
- * role-scoped screens on the server without shipping tokens to the browser.
- */
-export async function createServerSupabase() {
+/** Authentication and recovery endpoints may need a client before sign-in is complete. */
+export async function createAuthSupabase() {
+  // Supabase checks the session clock as soon as the server client starts.
+  await connection();
   const { url, key } = supabaseEnv();
   const cookieStore = await cookies();
-
   return createServerClient(url, key, {
+    cookieOptions: authCookieOptions(),
     cookies: {
       getAll: () => cookieStore.getAll(),
-      setAll: (cookiesToSet) => {
+      setAll: (changes) => {
         try {
-          cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options),
-          );
+          for (const { name, value, options } of changes) cookieStore.set(name, value, { ...options, ...authCookieOptions() });
         } catch {
-          // Server components cannot set cookies; middleware refreshes the session.
+          // Middleware refreshes cookies when a Server Component cannot write its response.
         }
       },
     },
   });
 }
+
+/** Clinical reads and actions independently require a verified, sufficiently assured session. */
+export const createServerSupabase = cache(async () => {
+  const client = await createAuthSupabase();
+  const gate = await sessionGate(client);
+  if (gate === "signed_out") redirect("/login");
+  if (gate === "mfa") redirect("/login/mfa");
+  if (gate === "unavailable") redirect("/unavailable");
+  return client;
+});

@@ -51,7 +51,7 @@ export function RefillRequestsPanel({ facilityId, refills, canReview, onReviewAc
           <div className="flex items-center gap-2.5">
             <ClipboardList className="h-4 w-4 text-accent-ink" aria-hidden="true" />
             <h2 id="refill-queue-title" className="text-sm font-semibold text-ink">
-              Refill requests queue
+              Refill requests awaiting review
             </h2>
           </div>
           <p className="font-mono text-[11px] tabular-nums text-ink-3">{open.length} waiting</p>
@@ -143,7 +143,10 @@ function RefillQueueItem({
     if (note) fd.set("decisionNote", note);
 
     startTransition(async () => {
-      const result = await onReviewAction(null, fd);
+      const result = await onReviewAction(null, fd).catch(() => ({
+        ok: false, error: "Unable to confirm the decision. Refresh the queue before trying again.",
+        message: undefined,
+      }));
       if (!result.ok) {
         setError(result.error ?? "Unable to record this decision. Reload and try again.");
         return;

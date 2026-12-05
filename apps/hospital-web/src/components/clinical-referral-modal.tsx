@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
-import { createPortal } from "react-dom";
+import { useRef, useState, useTransition } from "react";
+import { ModalSurface } from "@/components/ui/modal-surface";
 import { useRouter } from "next/navigation";
 import { Send, Stethoscope, X } from "lucide-react";
 
@@ -54,34 +54,13 @@ export function ClinicalReferralModal({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
-  const closeModal = useCallback(() => {
+  function closeModal() {
+    if (isPending) return;
     setOpen(false);
     setErrorMessage(null);
-    requestAnimationFrame(() => {
-      triggerRef.current?.focus();
-    });
-  }, []);
+  }
 
-  useEffect(() => {
-    if (!open) return;
-    const raf = requestAnimationFrame(() => {
-      specialtyRef.current?.focus();
-    });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        closeModal();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => {
-      cancelAnimationFrame(raf);
-      window.removeEventListener("keydown", onKeyDown);
-    };
-  }, [open, closeModal]);
-
-  const resolvedSpecialty =
-    specialty === "Other" ? customSpecialty.trim() : specialty;
+  const resolvedSpecialty = specialty === "Other" ? customSpecialty.trim() : specialty;
   const trimmedReasonLen = reasonText.trim().length;
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -125,9 +104,6 @@ export function ClinicalReferralModal({
       setErrorMessage(null);
       router.replace(`/patients/${patientId}?ok=referral_created`);
       router.refresh();
-      requestAnimationFrame(() => {
-        triggerRef.current?.focus();
-      });
     });
   }
 
@@ -148,221 +124,202 @@ export function ClinicalReferralModal({
         <span>Refer to specialist</span>
       </button>
 
-      {open &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-sunken/80 p-4 backdrop-blur-sm"
-            onMouseDown={(event) => {
-              if (event.target === event.currentTarget) {
-                closeModal();
-              }
-            }}
-          >
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="clinical-referral-modal-title"
-              className="wumi-popover-in w-full max-w-lg overflow-hidden rounded-[var(--radius-lg)] border border-line-strong bg-raised shadow-[var(--lift-md)]"
+      {open && (
+        <ModalSurface
+          label="Refer to specialist"
+          triggerRef={triggerRef}
+          initialFocusRef={specialtyRef}
+          onClose={closeModal}
+          className="max-w-lg"
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-line bg-band/70 px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface text-accent-ink">
+                <Stethoscope className="h-4 w-4" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 id="clinical-referral-modal-title" className="text-sm font-semibold text-ink">
+                  Refer to specialist
+                </h2>
+                <p className="text-xs text-ink-3">Patient: {patientName}</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={closeModal}
+              disabled={isPending}
+              aria-label="Close specialist referral dialog"
+              className="rounded-[var(--radius-sm)] border border-line bg-surface p-1.5 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-line bg-band/70 px-5 py-4">
-                <div className="flex items-center gap-2.5">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-[var(--radius-sm)] border border-accent-ink/30 bg-accent-surface text-accent-ink">
-                    <Stethoscope className="h-4 w-4" aria-hidden="true" />
-                  </div>
-                  <div>
-                    <h2
-                      id="clinical-referral-modal-title"
-                      className="text-sm font-semibold text-ink"
-                    >
-                      Refer to specialist
-                    </h2>
-                    <p className="text-xs text-ink-3">
-                      {patientName} · Audited clinical referral
-                    </p>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={closeModal}
-                  aria-label="Close specialist referral dialog"
-                  className="rounded-[var(--radius-sm)] border border-line bg-surface p-1.5 text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-4 p-5">
+            {errorMessage && (
+              <p
+                role="alert"
+                className="rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-3.5 py-2.5 text-xs font-medium text-danger"
+              >
+                {errorMessage}
+              </p>
+            )}
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="referral-specialty"
+                  className="mb-1 block text-xs font-semibold text-ink-2"
                 >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
+                  Target specialty
+                </label>
+                <select
+                  ref={specialtyRef}
+                  id="referral-specialty"
+                  name="targetSpecialty"
+                  value={specialty}
+                  onChange={(e) => setSpecialty(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  {SPECIALTY_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                </select>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-4 p-5">
-                {errorMessage && (
-                  <p
-                    role="alert"
-                    className="rounded-[var(--radius-sm)] border border-danger/45 bg-danger-surface px-3.5 py-2.5 text-xs font-medium text-danger"
-                  >
-                    {errorMessage}
-                  </p>
-                )}
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div>
-                    <label
-                      htmlFor="referral-specialty"
-                      className="mb-1 block text-xs font-semibold text-ink-2"
-                    >
-                      Target specialty
-                    </label>
-                    <select
-                      ref={specialtyRef}
-                      id="referral-specialty"
-                      name="targetSpecialty"
-                      value={specialty}
-                      onChange={(e) => setSpecialty(e.target.value)}
-                      className={INPUT_CLASS}
-                    >
-                      {SPECIALTY_OPTIONS.map((opt) => (
-                        <option key={opt} value={opt}>
-                          {opt}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="referral-priority"
-                      className="mb-1 block text-xs font-semibold text-ink-2"
-                    >
-                      Priority
-                    </label>
-                    <select
-                      id="referral-priority"
-                      name="priority"
-                      value={priority}
-                      onChange={(e) =>
-                        setPriority(e.target.value as "routine" | "urgent" | "stat")
-                      }
-                      className={INPUT_CLASS}
-                    >
-                      <option value="routine">Routine</option>
-                      <option value="urgent">Urgent</option>
-                      <option value="stat">STAT (Immediate)</option>
-                    </select>
-                  </div>
-                </div>
-
-                {specialty === "Other" && (
-                  <div>
-                    <label
-                      htmlFor="referral-custom-specialty"
-                      className="mb-1 block text-xs font-semibold text-ink-2"
-                    >
-                      Specify specialty
-                    </label>
-                    <input
-                      id="referral-custom-specialty"
-                      type="text"
-                      required
-                      value={customSpecialty}
-                      onChange={(e) => setCustomSpecialty(e.target.value)}
-                      placeholder="e.g. Dermatology, Gastroenterology…"
-                      className={INPUT_CLASS}
-                    />
-                  </div>
-                )}
-
-                {facilities.length > 0 && (
-                  <div>
-                    <label
-                      htmlFor="referral-to-facility"
-                      className="mb-1 block text-xs font-semibold text-ink-2"
-                    >
-                      Receiving facility (optional)
-                    </label>
-                    <select
-                      id="referral-to-facility"
-                      name="toFacilityId"
-                      value={toFacilityId}
-                      onChange={(e) => setToFacilityId(e.target.value)}
-                      className={INPUT_CLASS}
-                    >
-                      <option value="">Open specialty referral (any facility)</option>
-                      {facilities.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <div className="mb-1 flex items-center justify-between gap-2">
-                    <label
-                      htmlFor="referral-reason"
-                      className="text-xs font-semibold text-ink-2"
-                    >
-                      Clinical indication
-                    </label>
-                    <span
-                      className={`font-mono text-[11px] tabular-nums ${
-                        trimmedReasonLen >= 10 ? "text-success" : "text-ink-3"
-                      }`}
-                    >
-                      {trimmedReasonLen} / 10 min chars
-                    </span>
-                  </div>
-                  <textarea
-                    id="referral-reason"
-                    name="reasonText"
-                    rows={3}
-                    required
-                    minLength={10}
-                    value={reasonText}
-                    onChange={(e) => setReasonText(e.target.value)}
-                    placeholder="Summarize chief complaint, exam findings, and reason for specialist evaluation…"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="referral-notes"
-                    className="mb-1 block text-xs font-semibold text-ink-2"
-                  >
-                    Clinical notes (optional)
-                  </label>
-                  <textarea
-                    id="referral-notes"
-                    name="clinicalNotes"
-                    rows={2}
-                    value={clinicalNotes}
-                    onChange={(e) => setClinicalNotes(e.target.value)}
-                    placeholder="Relevant labs, current therapy, or handover instructions…"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
-                  <button
-                    type="button"
-                    onClick={closeModal}
-                    className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={isPending}
-                    className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] transition-colors hover:bg-accent-hover disabled:opacity-60"
-                  >
-                    <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{isPending ? "Creating referral…" : "Create referral"}</span>
-                  </button>
-                </div>
-              </form>
+              <div>
+                <label
+                  htmlFor="referral-priority"
+                  className="mb-1 block text-xs font-semibold text-ink-2"
+                >
+                  Priority
+                </label>
+                <select
+                  id="referral-priority"
+                  name="priority"
+                  value={priority}
+                  onChange={(e) => setPriority(e.target.value as "routine" | "urgent" | "stat")}
+                  className={INPUT_CLASS}
+                >
+                  <option value="routine">Routine</option>
+                  <option value="urgent">Urgent</option>
+                  <option value="stat">STAT (Immediate)</option>
+                </select>
+              </div>
             </div>
-          </div>,
-          document.body,
-        )}
+
+            {specialty === "Other" && (
+              <div>
+                <label
+                  htmlFor="referral-custom-specialty"
+                  className="mb-1 block text-xs font-semibold text-ink-2"
+                >
+                  Specify specialty
+                </label>
+                <input
+                  id="referral-custom-specialty"
+                  type="text"
+                  required
+                  value={customSpecialty}
+                  onChange={(e) => setCustomSpecialty(e.target.value)}
+                  placeholder="e.g. Dermatology, Gastroenterology…"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            )}
+
+            {facilities.length > 0 && (
+              <div>
+                <label
+                  htmlFor="referral-to-facility"
+                  className="mb-1 block text-xs font-semibold text-ink-2"
+                >
+                  Receiving facility (optional)
+                </label>
+                <select
+                  id="referral-to-facility"
+                  name="toFacilityId"
+                  value={toFacilityId}
+                  onChange={(e) => setToFacilityId(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Open specialty referral (any facility)</option>
+                  {facilities.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label htmlFor="referral-reason" className="text-xs font-semibold text-ink-2">
+                  Clinical indication
+                </label>
+                <span
+                  className={`font-mono text-[11px] tabular-nums ${
+                    trimmedReasonLen >= 10 ? "text-success" : "text-ink-3"
+                  }`}
+                >
+                  {trimmedReasonLen} / 10 min chars
+                </span>
+              </div>
+              <textarea
+                id="referral-reason"
+                name="reasonText"
+                rows={3}
+                required
+                minLength={10}
+                value={reasonText}
+                onChange={(e) => setReasonText(e.target.value)}
+                placeholder="Summarize chief complaint, exam findings, and reason for specialist evaluation…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="referral-notes"
+                className="mb-1 block text-xs font-semibold text-ink-2"
+              >
+                Clinical notes (optional)
+              </label>
+              <textarea
+                id="referral-notes"
+                name="clinicalNotes"
+                rows={2}
+                value={clinicalNotes}
+                onChange={(e) => setClinicalNotes(e.target.value)}
+                placeholder="Relevant labs, current therapy, or handover instructions…"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-line pt-4">
+              <button
+                type="button"
+                onClick={closeModal}
+                disabled={isPending}
+                className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3.5 py-2 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] transition-colors hover:bg-accent-hover disabled:opacity-60"
+              >
+                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{isPending ? "Creating referral…" : "Create referral"}</span>
+              </button>
+            </div>
+          </form>
+        </ModalSurface>
+      )}
     </>
   );
 }

@@ -24,6 +24,40 @@ export function gatingFindings(findings) {
   );
 }
 
+const clinicalTiers = new Set(["contraindicated", "major", "moderate", "minor"]);
+
+/** Parse the RPC once for the queue and the dispense action. An unavailable result cannot authorize dispensing. */
+export function readMedicationSafety(payload) {
+  if (!payload || !Array.isArray(payload.findings)) return null;
+  if (typeof payload.result_digest !== "string" || !payload.result_digest.trim()) return null;
+  const coverage = payload.coverage;
+  const accessStates = ["granted", "denied"];
+  if (!accessStates.includes(coverage?.record_access) || !accessStates.includes(coverage?.allergy_access)) return null;
+  const resolved = payload.verification?.fully_resolved;
+  if (typeof resolved !== "boolean" || payload.all_clear !== (payload.findings.length === 0 && resolved)) return null;
+  const exclusions = [coverage.excluded_vault, coverage.excluded_hidden, coverage.excluded_unknown_window];
+  if (!exclusions.every((count) => Number.isSafeInteger(count) && count >= 0)) return null;
+  const ids = new Set();
+  for (const finding of payload.findings) {
+    if (!finding || !clinicalTiers.has(finding.tier) ||
+        typeof finding.finding_id !== "string" || !finding.finding_id.trim() || ids.has(finding.finding_id) ||
+        typeof finding.kind !== "string" || !finding.kind.trim() || typeof finding.a !== "string" ||
+        [finding.b, finding.reason, finding.action].some((v) => v != null && typeof v !== "string")) return null;
+    ids.add(finding.finding_id);
+  }
+  if (!resolved && !payload.findings.some((f) => f.kind === "unresolved" && f.tier === "major")) return null;
+  return {
+    findings: payload.findings,
+    major: gatingFindings(payload.findings),
+    contraindicated: contraindicatedFindings(payload.findings),
+    moderate: payload.findings.filter((finding) => finding.tier === "moderate"),
+    digest: payload.result_digest,
+    medicationsAvailable: coverage.record_access === "granted",
+    allergiesAvailable: coverage.allergy_access === "granted",
+    excludedRecords: exclusions.reduce((sum, count) => sum + count, 0),
+  };
+}
+
 /**
  * @returns {{ack: Array<{finding_id:string,coded_reason:string}>, errors: string[]}}
  */
@@ -66,4 +100,14 @@ export function buildAcknowledgements(formEntries, findings) {
     }
   }
   return { ack, errors };
+}
+
+/** Uses the count unit established by the prescription or an earlier completed handover. */
+export function readDispenseDraft(payload, requestId) {
+  if (!payload || payload.medication_request_id !== requestId || !Array.isArray(payload.dispenses)) return null;
+  const balance = payload.balance_this_fill;
+  if (balance !== null && (typeof balance !== "number" || !Number.isFinite(balance) || balance < 0)) return null;
+  if (payload.dispense_unit != null && typeof payload.dispense_unit !== "string") return null;
+  const firstFill = payload.dispenses.find((row) => row?.status === "completed" && typeof row.quantity_unit === "string" && row.quantity_unit.trim());
+  return { balance, unit: payload.dispense_unit?.trim() || firstFill?.quantity_unit.trim() || null };
 }

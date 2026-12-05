@@ -1,9 +1,13 @@
+import styles from "./workspace.module.css";
+import { shortDateLabel, type PlatformAnalytics } from "@/lib/platform-analytics";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import type { FacilityRow } from "@/lib/dashboard-nav";
 import {
   ActionGrid,
   KpiGrid,
   WorkspaceHeader,
+  WorkspaceAnalyticsPulse,
+  facilityDayOrdinal,
   WorkspaceListSection,
   formatRoleLabel,
   type ActionCardItem,
@@ -13,97 +17,78 @@ import {
 export function SuperAdminWorkspace({
   facility,
   facilities,
+  facilitiesUnavailable = false,
+  analytics = null,
   email,
   aal,
 }: {
   facility: { id: string; name: string; timezone?: string | null } | null;
   facilities: readonly FacilityRow[];
+  facilitiesUnavailable?: boolean;
+  analytics?: PlatformAnalytics | null;
   email?: string | null;
   aal?: string | null;
 }) {
   const kpis: KpiItem[] = [
     {
-      label: "Active facilities",
-      value: facilities.length,
+      label: "Your facilities",
+      value: facilitiesUnavailable ? "Unavailable" : facilities.length,
       detail: "Operational facilities accessible to your governance account",
       href: "/platform",
       tone: "accent",
     },
-    {
-      label: "Active scope",
-      value: facility ? facility.name : "Global",
-      detail: facility
-        ? "Selected facility context"
-        : "Platform-wide governance mode",
-      href: "/operations",
-    },
+    { label: "Pending applications", value: analytics?.organizations.pending ?? "Unavailable",
+      detail: "Organizations awaiting verification", href: "/platform", tone: "accent" },
+    { label: "Access reviews", value: analytics?.unreviewedBreakGlass ?? "Unavailable",
+      detail: "Unreviewed emergency access across the network", href: "/operations#break-glass-queue" },
   ];
 
   const actions: ActionCardItem[] = [
     {
-      href: "/dashboard?view=platform",
-      title: "Open Analytics Dashboard",
-      description:
-        "Inspect network-wide clinical volume, verified organizations, Wumi Rails GMV, and governance.",
-      emphasis: "primary",
-    },
-    {
-      href: "/platform",
-      title: "Organization Verification Queue",
-      description:
-        "Review legal entity filings, verify licenses, and activate branches.",
-    },
-    {
       href: "/staff",
-      title: "Staff & Global Users",
-      description:
-        "Audit staff memberships, approve accounts, and manage overrides.",
+      title: "Staff and invitations",
+      description: "Review staff accounts and memberships.",
     },
     {
       href: "/operations",
-      title: "Facility Operations",
-      description:
-        "Inspect freeze states, break-glass review queue, and incident logs.",
+      title: "Access reviews and operations",
+      description: "Review emergency access, incidents, and facility controls.",
     },
     {
       href: "/onboarding/register-organization",
-      title: "Register Organization",
-      description:
-        "Create a new legal organization and primary operational facility.",
+      title: "Register an organization",
+      description: "Submit an organization for verification.",
     },
   ];
 
   const previewFacilities = facilities.slice(0, 8);
 
   return (
-    <div>
+    <div className={styles.layout}>
       <MotionEnter delayMs={0}>
         <WorkspaceHeader
-          eyebrow="Platform Governance Console"
-          title={facility?.name ?? "Wumi Platform Governance"}
-          subtitle="Organization verification, global staff oversight, and operational readiness."
+          eyebrow="Platform administration"
+          title={facility?.name ?? "Wumi Health"}
+          subtitle="Review applications, staff, and facility access."
           email={email}
           role="super_admin"
           aal={aal}
           timezone={facility?.timezone}
+          primaryAction={{ label: "Review organization applications", href: "/platform" }}
           analyticsHref="/dashboard?view=platform"
         />
       </MotionEnter>
 
-      <MotionEnter delayMs={50}>
-        <KpiGrid items={kpis} />
-      </MotionEnter>
+      <KpiGrid items={kpis} />
 
-      <MotionEnter delayMs={100}>
-        <ActionGrid heading="Governance actions" items={actions} />
-      </MotionEnter>
 
-      <MotionEnter delayMs={150}>
-        <WorkspaceListSection
-          title="Active facilities managed"
+
+      <MotionEnter className={styles.work}>
+        {facilitiesUnavailable ? <p role="status" className="my-5 text-sm text-ink-2">Your facility list is unavailable.</p> : <WorkspaceListSection
+          title="Your facilities"
           count={facilities.length}
           actionHref="/platform"
-          actionLabel="Open Verification Queue"
+          actionLabel="Review applications"
           emptyMessage="No active facilities are currently linked to this account."
         >
           {previewFacilities.map((row) => (
@@ -113,17 +98,36 @@ export function SuperAdminWorkspace({
             >
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium text-ink">{row.name}</p>
-                <p className="truncate font-mono text-xs text-ink-3">
-                  {row.organization_id}
-                </p>
               </div>
               <span className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2 py-0.5 text-xs text-ink-2">
                 {formatRoleLabel(row.role)}
               </span>
             </li>
           ))}
-        </WorkspaceListSection>
+        </WorkspaceListSection>}
       </MotionEnter>
+
+      <MotionEnter className={styles.tools}>
+        <ActionGrid heading="Governance actions" items={actions} />
+      </MotionEnter>
+
+      {analytics ? <WorkspaceAnalyticsPulse
+        title="Activity across facilities"
+        description="Visits, lab reports, and dispensed prescriptions across the network."
+        ariaLabel="Network activity"
+        dashboardHref="/dashboard?view=platform"
+        endDay={facilityDayOrdinal(analytics.timezone)}
+        data={analytics.networkDailyActivity.map((day) => ({
+          label: shortDateLabel(day.date),
+          sublabel: day.date,
+          values: { encounters: day.encounters, labs: day.labs, dispenses: day.dispenses },
+        }))}
+        series={[
+          { key: "encounters", label: "Visits", tone: "accent" },
+          { key: "labs", label: "Lab reports", tone: "tide" },
+          { key: "dispenses", label: "Dispenses", tone: "success" },
+        ]}
+      /> : <p role="status" className="mt-6 text-sm text-ink-3">Network activity figures are unavailable.</p>}
     </div>
   );
 }

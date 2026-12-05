@@ -1,3 +1,4 @@
+import { testOrigin } from "./support/local-server";
 import { execFileSync } from "node:child_process";
 import { expect, test, type Browser } from "@playwright/test";
 
@@ -18,13 +19,13 @@ async function signIn(browser: Browser) {
   const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
   const page = await context.newPage();
   await page.goto("/login");
-  await page.getByLabel("Staff email").fill(EMAIL);
+  await page.getByLabel("Email address").fill(EMAIL);
   await page.getByLabel("Password").fill("Wumi@DevTest2026");
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
   const code = execFileSync("node", ["scripts/dev-totp.mjs", EMAIL], { encoding: "utf8" });
   await page.getByPlaceholder("000000").fill(code.trim());
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"));
   return { context, page };
 }
@@ -55,7 +56,7 @@ test("a forged facility cookie cannot select an unowned organization", async ({ 
     await page.goto("/");
     const before = await page.locator("h1").first().innerText();
     await context.addCookies([
-      { name: "wumi_active_org", value: FORGED, url: "http://127.0.0.1:3100" },
+      { name: "wumi_active_org", value: FORGED, url: testOrigin },
     ]);
     await page.reload();
     // Either the sole valid facility is resolved, or no facility state is shown —

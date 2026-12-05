@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { refusal } from "@/lib/errors";
+import { refusal, publicErrorCode } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export async function addAssertedFact(formData: FormData) {
@@ -40,7 +40,7 @@ export async function addAssertedFact(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/medications?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/medications?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient/medications");
@@ -74,7 +74,7 @@ export async function updateAssertedFact(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/medications?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/medications?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient/medications");
@@ -103,7 +103,7 @@ export async function deleteAssertedFact(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/medications?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/medications?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient/medications");

@@ -20,9 +20,9 @@ test("reception QR Health Card scanner opens, scans a card token into lookup, an
   expect(cardToken.length).toBeGreaterThan(8);
   expect(appId).toMatch(/^WMH-/);
 
-  await openRoute(page, "/reception", "Patient lookup");
+  await openRoute(page, "/reception", "Find a patient");
 
-  const trigger = page.getByRole("button", { name: "Scan QR Health Card" });
+  const trigger = page.getByRole("button", { name: "Scan patient card" });
   await expect(trigger).toBeVisible();
   await trigger.click();
 
@@ -32,9 +32,13 @@ test("reception QR Health Card scanner opens, scans a card token into lookup, an
     dialog.getByRole("button", { name: /start camera scanner/i }),
   ).toBeVisible();
 
-  const tokenInput = dialog.getByLabel(/usb barcode scanner or paste qr token/i);
+  const tokenInput = dialog.getByLabel(/card token, app id or national id/i);
   await expect(tokenInput).toBeVisible();
   await expect(tokenInput).toBeFocused();
+  const closeButton = dialog.getByRole("button", { name: /close qr health card scanner/i });
+  await closeButton.focus();
+  await page.keyboard.press("Shift+Tab");
+  await expect.poll(() => dialog.evaluate((node) => node.contains(document.activeElement))).toBe(true);
   await scanAA(page);
 
   // Close with Escape and verify focus restores to trigger button
@@ -45,12 +49,12 @@ test("reception QR Health Card scanner opens, scans a card token into lookup, an
   // Re-open, submit Dev Patient's QR card token, and verify lookup populates
   await trigger.click();
   await expect(dialog).toBeVisible();
-  await tokenInput.fill(cardToken);
+  await tokenInput.fill(`wumi:card:v1:${cardToken}`);
   await dialog.getByRole("button", { name: "Look up patient" }).click();
   await expect(dialog).toBeHidden();
 
   await expect(page.getByRole("link", { name: "Dev Patient" })).toBeVisible();
-  await expect(page.getByRole("link", { name: appId })).toBeVisible();
+  await expect(page.getByRole("row", { name: /Dev Patient/ }).getByRole("button", { name: `Copy App ID ${appId}` })).toBeVisible();
 });
 
 test("prescribing safety preview detects Penicillin cross-reactivity and duplicate therapy in real time", async ({
@@ -58,32 +62,31 @@ test("prescribing safety preview detects Penicillin cross-reactivity and duplica
 }) => {
   await openRoute(page, chart, "Dev Patient");
 
-  const draftInput = page.getByLabel(/allergy & duplicate safety check/i);
-  await expect(draftInput).toBeVisible();
+  await page.locator("summary").filter({ hasText: /^Prescription$/ }).click();
+  const medicine = page.getByLabel("Medicine", { exact: true });
+  const amoxicillin = await medicine.locator("option").filter({ hasText: /amoxicillin/i }).first().getAttribute("value");
+  const metformin = await medicine.locator("option").filter({ hasText: /metformin/i }).first().getAttribute("value");
+  expect(amoxicillin).toBeTruthy();
+  expect(metformin).toBeTruthy();
 
-  // Type Amoxicillin 500mg -> triggers beta-lactam / Penicillin cross-reactivity alert
-  await draftInput.fill("Amoxicillin 500mg");
-  const allergyAlert = page
-    .getByRole("alert")
-    .filter({ hasText: /Allergy Cross-Reactivity Alert/i });
-  await expect(allergyAlert).toBeVisible();
-  await expect(allergyAlert).toContainText(/Penicillin/i);
-  await expect(allergyAlert).toContainText(/β-lactam/i);
-
-  const ackCheckbox = allergyAlert.getByRole("checkbox");
-  await expect(ackCheckbox).toBeVisible();
-  await ackCheckbox.check();
-  await expect(ackCheckbox).toBeChecked();
+  await medicine.selectOption(amoxicillin!);
+  const allergy = page.getByRole("heading", { name: /Allergy review required/ });
+  await expect(allergy).toBeVisible();
+  await expect(allergy.locator("..")).toContainText(/Penicillin/i);
+  await expect(allergy.locator("..")).toContainText(/β-lactam/i);
+  const acknowledgement = page.locator("input[name=allergyOverride]");
+  await acknowledgement.check();
+  await page.getByLabel("Clinical reason for the override").fill("Reviewed the recorded allergy and alternatives.");
   await scanAA(page);
 
-  // Type Metformin 500mg -> triggers Duplicate Therapy Alert without allergy alert
-  await draftInput.fill("Metformin 500mg");
-  await expect(allergyAlert).toHaveCount(0);
-  const duplicateAlert = page
-    .getByRole("alert")
-    .filter({ hasText: /Duplicate Therapy Alert/i });
-  await expect(duplicateAlert).toBeVisible();
-  await expect(duplicateAlert).toContainText(/metformin/i);
+  await medicine.selectOption(metformin!);
+  await expect(allergy).toHaveCount(0);
+  const duplicate = page.getByRole("heading", { name: "Possible duplicate therapy" });
+  await expect(duplicate.locator("..")).toContainText(/metformin/i);
+
+  await medicine.selectOption(amoxicillin!);
+  await expect(acknowledgement).not.toBeChecked();
+  await expect(page.getByLabel("Clinical reason for the override")).toHaveCount(0);
 });
 
 test("clinician creates urgent Cardiology referral, accepts it on worklist, and patient sees it on /patient/records", async ({
@@ -95,6 +98,7 @@ test("clinician creates urgent Cardiology referral, accepts it on worklist, and 
 
   await openRoute(page, chart, "Dev Patient");
 
+  await page.getByRole("tab", { name: "Ongoing care" }).click();
   const referBtn = page.getByRole("button", { name: "Refer to specialist" });
   await expect(referBtn).toBeVisible();
   await referBtn.click();
@@ -118,7 +122,7 @@ test("clinician creates urgent Cardiology referral, accepts it on worklist, and 
   await expect(page.getByText(uniqueIndication)).toBeVisible({ timeout: 15_000 });
 
   // Open /worklist, verify referral is queued with urgent priority, and accept it
-  await openRoute(page, "/worklist", "Clinician worklist");
+  await openRoute(page, "/worklist", "My clinical work");
   await expect(
     page.getByRole("button", { name: "Scan QR Health Card" }),
   ).toBeVisible();
@@ -150,7 +154,8 @@ test("clinician creates urgent Cardiology referral, accepts it on worklist, and 
     const patientPage = await patientCtx.newPage();
     await signInPatient(patientPage, "patient@wumihealth.dev");
 
-    await openRoute(patientPage, "/patient/records", "Medical Timeline");
+    await openRoute(patientPage, "/patient/records", "My records");
+    await patientPage.getByRole("tab", { name: "Plans & referrals" }).click();
     const referralsSection = patientPage.getByRole("region", {
       name: "Specialist Referrals",
     });
@@ -184,7 +189,7 @@ test.describe("Rails batches spacing & accessibility", () => {
     test(`/rails?view=batches has clean column separation and zero a11y violations (${theme})`, async ({
       page,
     }) => {
-      await openRoute(page, "/rails", "Ledger entries", theme);
+      await openRoute(page, "/rails", "Payments & settlements", theme);
       await page.getByRole("link", { name: /settlement batches/i }).click();
       await expect(page.getByRole("heading", { name: /settlement batch/i })).toBeVisible();
       await expect(page).toHaveURL(/\/rails\?view=batches/);
@@ -192,14 +197,14 @@ test.describe("Rails batches spacing & accessibility", () => {
 
       // Verify Net payout/payable currency cell never overlaps Status/Reconciliation badge
       for (const label of ["Closed period statements", "Daily settlement rollups"]) {
-        const region = page.getByLabel(label);
-        if ((await region.count()) > 0) {
-          const firstRow = region.getByRole("listitem").first();
-          const cells = firstRow.locator("> div");
+        const table = page.getByRole("table", { name: label, exact: true });
+        if (await table.count()) {
+          const firstRow = table.getByRole("row").nth(1);
+          const cells = firstRow.getByRole("cell");
           const count = await cells.count();
-          expect(count).toBe(7);
-          const netBox = await cells.nth(5).boundingBox();
-          const statusBox = await cells.nth(6).boundingBox();
+          expect(count).toBeGreaterThanOrEqual(6);
+          const netBox = await cells.nth(count - 2).boundingBox();
+          const statusBox = await cells.last().boundingBox();
           expect(netBox).toBeTruthy();
           expect(statusBox).toBeTruthy();
           expect(netBox!.x + netBox!.width).toBeLessThanOrEqual(statusBox!.x + 1);

@@ -75,7 +75,7 @@ export function buildObservations(formEntries, { orderId, reportId, sex, catalog
         p_code_system: f.system,
         p_code: f.code,
         p_code_display: displays[f.code] ?? f.clientDisplay ?? null,
-        p_value_type: "coded",
+        p_value_type: "codeable",
         p_value_codeable_system: answerSystem,
         p_value_codeable_code: answerCode,
         p_value_codeable_display: answerDisplay || null,

@@ -116,7 +116,10 @@ function DependentsSection({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <Users className="h-4 w-4 text-accent-ink" aria-hidden="true" />
-          <h2 id="family-dependents-title" className="text-sm font-semibold text-ink">
+          <h2
+            id="family-dependents-title"
+            className="text-sm font-semibold text-ink"
+          >
             Dependents I manage
           </h2>
         </div>
@@ -125,13 +128,17 @@ function DependentsSection({
 
       {dependents.length === 0 ? (
         <p className="mt-4 text-sm text-ink-3">
-          No dependents yet. Add a child or an elderly parent to manage their vaccinations and care plans from here.
+          No dependents yet. Add a child or an elderly parent to manage their
+          vaccinations and care plans from here.
         </p>
       ) : (
         <ul className="mt-4 space-y-3">
           {dependents.map((dep) => (
             <li key={dep.relationship_id}>
-              <DependentCard dependent={dep} revokeProxyAction={revokeProxyAction} />
+              <DependentCard
+                dependent={dep}
+                revokeProxyAction={revokeProxyAction}
+              />
             </li>
           ))}
         </ul>
@@ -158,7 +165,9 @@ function DependentCard({
     startTransition(async () => {
       const result = await revokeProxyAction(fd);
       if (!result.ok) {
-        setErrorMessage(result.error ?? "Unable to remove this link. Try again.");
+        setErrorMessage(
+          result.error ?? "Unable to remove this link. Try again.",
+        );
         return;
       }
       router.refresh();
@@ -172,7 +181,10 @@ function DependentCard({
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h3 id={`dependent-${dependent.relationship_id}-name`} className="text-sm font-semibold text-ink">
+          <h3
+            id={`dependent-${dependent.relationship_id}-name`}
+            className="text-sm font-semibold text-ink"
+          >
             {dependent.full_name}
           </h3>
           <span className="mt-1 inline-flex items-center rounded-[var(--radius-sm)] border border-accent-ink/35 bg-accent-surface px-2 py-0.5 text-[10px] font-semibold text-accent-ink">
@@ -192,13 +204,18 @@ function DependentCard({
         <code className="rounded-[var(--radius-sm)] border border-line-strong px-2 py-1 font-mono text-xs tabular-nums text-ink">
           {dependent.app_id}
         </code>
-        <CopyButton value={dependent.app_id} label={`Copy App ID for ${dependent.full_name}`} />
+        <CopyButton
+          value={dependent.app_id}
+          label={`Copy App ID for ${dependent.full_name}`}
+        />
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
         <div>
           <dt className="text-ink-3">Birth date</dt>
-          <dd className="mt-0.5 font-mono tabular-nums text-ink">{dependent.birth_date}</dd>
+          <dd className="mt-0.5 font-mono tabular-nums text-ink">
+            {dependent.birth_date}
+          </dd>
         </div>
         <div>
           <dt className="text-ink-3">Gender</dt>
@@ -216,16 +233,24 @@ function DependentCard({
       )}
 
       <div className="mt-4 flex justify-end border-t border-line pt-3">
-        <button
-          type="button"
-          onClick={handleRemove}
-          disabled={isPending}
-          aria-label={`Remove link to ${dependent.full_name}`}
-          className={BUTTON_DANGER}
-        >
-          <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
-          {isPending ? "Removing…" : "Remove link"}
-        </button>
+        <details>
+          <summary className="cursor-pointer py-2 text-sm font-semibold text-danger">
+            Remove dependent link
+          </summary>
+          <p className="mb-2 text-sm text-ink-2">
+            You will lose proxy access to {dependent.full_name}.
+          </p>{" "}
+          <button
+            type="button"
+            onClick={handleRemove}
+            disabled={isPending}
+            aria-label={`Remove link to ${dependent.full_name}`}
+            className={BUTTON_DANGER}
+          >
+            <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
+            {isPending ? "Removing…" : "Remove link"}
+          </button>
+        </details>
       </div>
     </article>
   );
@@ -247,18 +272,26 @@ function CaregiversSection({
     >
       <div className="flex items-center gap-2.5">
         <ShieldCheck className="h-4 w-4 text-accent-ink" aria-hidden="true" />
-        <h2 id="family-caregivers-title" className="text-sm font-semibold text-ink">
+        <h2
+          id="family-caregivers-title"
+          className="text-sm font-semibold text-ink"
+        >
           Trusted caregivers with access to my chart
         </h2>
       </div>
 
       {caregivers.length === 0 ? (
-        <p className="mt-4 text-sm text-ink-3">No caregivers have access to your chart yet.</p>
+        <p className="mt-4 text-sm text-ink-3">
+          No caregivers have access to your chart yet.
+        </p>
       ) : (
         <ul className="mt-4 space-y-3">
           {caregivers.map((cg) => (
             <li key={cg.relationship_id}>
-              <CaregiverRow caregiver={cg} revokeProxyAction={revokeProxyAction} />
+              <CaregiverRow
+                caregiver={cg}
+                revokeProxyAction={revokeProxyAction}
+              />
             </li>
           ))}
         </ul>
@@ -287,7 +320,9 @@ function CaregiverRow({
     startTransition(async () => {
       const result = await revokeProxyAction(fd);
       if (!result.ok) {
-        setErrorMessage(result.error ?? "Unable to revoke this access. Try again.");
+        setErrorMessage(
+          result.error ?? "Unable to revoke this access. Try again.",
+        );
         return;
       }
       router.refresh();
@@ -298,22 +333,34 @@ function CaregiverRow({
     <div className="rounded-[var(--radius-md)] border border-line bg-sunken p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-ink">{caregiver.caregiver_name}</p>
+          <p className="text-sm font-semibold text-ink">
+            {caregiver.caregiver_name}
+          </p>
           <p className="mt-0.5 text-xs text-ink-3">
             {relationshipLabel(caregiver.relationship)}
-            {caregiver.can_manage_consents ? " · Can manage consents" : " · View access"}
+            {caregiver.can_manage_consents
+              ? " · Can manage consents"
+              : " · View access"}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={handleRevoke}
-          disabled={isPending}
-          aria-label={`Revoke access for ${caregiver.caregiver_name}`}
-          className={BUTTON_DANGER}
-        >
-          <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
-          {isPending ? "Revoking…" : "Revoke"}
-        </button>
+        <details>
+          <summary className="cursor-pointer py-2 text-sm font-semibold text-danger">
+            Remove caregiver access
+          </summary>
+          <p className="mb-2 text-sm text-ink-2">
+            {caregiver.caregiver_name} will lose access to your record.
+          </p>{" "}
+          <button
+            type="button"
+            onClick={handleRevoke}
+            disabled={isPending}
+            aria-label={`Revoke access for ${caregiver.caregiver_name}`}
+            className={BUTTON_DANGER}
+          >
+            <Link2Off className="h-3.5 w-3.5" aria-hidden="true" />
+            {isPending ? "Revoking…" : "Revoke"}
+          </button>
+        </details>
       </div>
       {errorMessage && (
         <p
@@ -335,7 +382,9 @@ function InviteCaregiverForm({
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [email, setEmail] = useState("");
-  const [relationship, setRelationship] = useState<DependentRelationship>("caregiver");
+  const [review, setReview] = useState(false);
+  const [relationship, setRelationship] =
+    useState<DependentRelationship>("caregiver");
   const [canManageConsents, setCanManageConsents] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
@@ -352,6 +401,10 @@ function InviteCaregiverForm({
     setSuccessMessage(null);
 
     const fd = new FormData();
+    if (!review) {
+      setReview(true);
+      return;
+    }
     fd.set("proxyEmail", trimmed);
     fd.set("relationship", relationship);
     if (canManageConsents) fd.set("canManageConsents", "on");
@@ -359,13 +412,19 @@ function InviteCaregiverForm({
     startTransition(async () => {
       const result = await grantProxyAction(fd);
       if (!result.ok) {
-        setErrorMessage(result.error ?? "Unable to invite this caregiver. Check the email and try again.");
+        setErrorMessage(
+          result.error ??
+            "Unable to invite this caregiver. Check the email and try again.",
+        );
         return;
       }
+      setReview(false);
       setEmail("");
       setRelationship("caregiver");
       setCanManageConsents(false);
-      setSuccessMessage("Caregiver invited. They now have access to your chart.");
+      setSuccessMessage(
+        "Caregiver access granted. They can now view your chart.",
+      );
       router.refresh();
     });
   }
@@ -374,10 +433,14 @@ function InviteCaregiverForm({
     <div className="mt-6 border-t border-line pt-5">
       <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.06em] text-ink-3">
         <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-        Invite trusted caregiver
+        Give a caregiver access
       </h3>
 
-      <form onSubmit={handleSubmit} noValidate className="mt-3 space-y-3">
+      <form
+        onSubmit={handleSubmit}
+        onChange={() => setReview(false)}
+        className="mt-3 space-y-3"
+      >
         {errorMessage && (
           <p
             role="alert"
@@ -404,6 +467,7 @@ function InviteCaregiverForm({
               id="caregiver-proxy-email"
               name="proxyEmail"
               type="email"
+              required
               autoComplete="off"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -419,7 +483,9 @@ function InviteCaregiverForm({
               id="caregiver-relationship"
               name="relationship"
               value={relationship}
-              onChange={(e) => setRelationship(e.target.value as DependentRelationship)}
+              onChange={(e) =>
+                setRelationship(e.target.value as DependentRelationship)
+              }
               className={INPUT_CLASS}
             >
               {DEPENDENT_RELATIONSHIPS.map((r) => (
@@ -440,19 +506,35 @@ function InviteCaregiverForm({
             onChange={(e) => setCanManageConsents(e.target.checked)}
             className="mt-0.5 h-4 w-4 accent-[var(--accent-text)]"
           />
-          <label htmlFor="caregiver-can-manage-consents" className="text-xs text-ink-2">
+          <label
+            htmlFor="caregiver-can-manage-consents"
+            className="text-xs text-ink-2"
+          >
             Allow this caregiver to manage consents and sharing for my chart
           </label>
         </div>
 
+        {review && (
+          <p
+            role="status"
+            className="rounded-[var(--radius-sm)] bg-sunken p-3 text-sm"
+          >
+            Confirm that {email.trim()} may view your health record
+            {canManageConsents ? " and manage your consents" : ""}. Access
+            starts immediately.
+          </p>
+        )}
         <div className="flex justify-end">
           <button type="submit" disabled={isPending} className={BUTTON_NEUTRAL}>
             <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-            {isPending ? "Inviting…" : "Invite caregiver"}
+            {isPending
+              ? "Saving…"
+              : review
+                ? "Confirm caregiver access"
+                : "Review access"}
           </button>
         </div>
       </form>
     </div>
   );
 }
-

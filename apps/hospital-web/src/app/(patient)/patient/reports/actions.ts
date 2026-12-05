@@ -1,5 +1,6 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 
@@ -21,7 +22,7 @@ export async function openReportAttachment(formData: FormData) {
 
   if (error || typeof data !== "string" || !data) {
     redirect(
-      `/patient/reports?err=${encodeURIComponent(error?.message ?? "not_found")}`,
+      `/patient/reports?err=${encodeURIComponent(error?.message ? publicErrorCode(error?.message) : "not_found")}`,
     );
   }
 

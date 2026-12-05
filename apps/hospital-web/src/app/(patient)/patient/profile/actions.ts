@@ -1,5 +1,7 @@
 "use server";
 
+import { publicErrorCode } from "@/lib/errors";
+
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -16,7 +18,8 @@ export async function savePatientIdentity(formData: FormData) {
   const gender = String(formData.get("gender") ?? "").trim() || null;
   const birthDate = String(formData.get("birthDate") ?? "").trim() || null;
   const identifierTypeRaw = String(formData.get("identifierType") ?? "").trim();
-  const identifierValue = String(formData.get("identifierValue") ?? "").trim() || null;
+  const identifierValue =
+    String(formData.get("identifierValue") ?? "").trim() || null;
 
   const identifierType =
     identifierValue &&
@@ -26,7 +29,17 @@ export async function savePatientIdentity(formData: FormData) {
       ? identifierTypeRaw
       : null;
 
-  const { error } = await supabase.rpc("api_save_patient_identity", {
+  const versionInput = String(formData.get("baseVersion") ?? "0");
+  const version = Number(versionInput);
+  if (
+    !/^\d+$/.test(versionInput) ||
+    !Number.isSafeInteger(version) ||
+    version < 0
+  ) {
+    redirect("/patient/profile?err=conflict");
+  }
+
+  const identity = {
     p_identifier_type: identifierType,
     p_cnic: identifierType === "cnic" ? identifierValue : null,
     p_bform: identifierType === "bform" ? identifierValue : null,
@@ -35,11 +48,21 @@ export async function savePatientIdentity(formData: FormData) {
     p_family_name: familyName,
     p_gender: gender,
     p_birth_date: birthDate,
-    p_base_version: 0,
+  };
+  let { error } = await supabase.rpc("api_save_patient_identity", {
+    ...identity,
+    p_base_version: version,
   });
+  // PostgREST could not resolve the newer signature, so the first call performed no write.
+  if (error?.code === "PGRST202" && version === 0) {
+    ({ error } = await supabase.rpc("api_save_patient_identity", identity));
+  }
 
+  if (error?.code === "PGRST202" && version > 0) {
+    redirect("/patient/profile?err=identity_version_unavailable");
+  }
   if (error) {
-    redirect(`/patient/profile?err=${encodeURIComponent(error.message)}`);
+    redirect(`/patient/profile?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
   revalidatePath("/patient");
@@ -65,7 +88,9 @@ export async function updateEmergencyContact(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/profile?err=${encodeURIComponent(error.message)}`);
+    redirect(
+      `/patient/profile?section=contact&err=${encodeURIComponent(publicErrorCode(error.message))}`,
+    );
   }
 
   revalidatePath("/patient/card");
@@ -82,7 +107,7 @@ export async function probeUnclaimedRecord(formData: FormData) {
 
   const cnic = String(formData.get("claimCnic") ?? "").trim();
   if (!cnic) {
-    redirect("/patient/profile?err=invalid_cnic");
+    redirect("/patient/profile?section=link&err=invalid_cnic");
   }
 
   const { data, error } = await supabase.rpc("api_probe_unclaimed_record", {
@@ -90,7 +115,9 @@ export async function probeUnclaimedRecord(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/patient/profile?err=${encodeURIComponent(error.message)}`);
+    redirect(
+      `/patient/profile?section=link&err=${encodeURIComponent(publicErrorCode(error.message))}`,
+    );
   }
 
   const rec = (data ?? null) as {
@@ -102,7 +129,7 @@ export async function probeUnclaimedRecord(formData: FormData) {
   } | null;
 
   if (!rec?.patient_id) {
-    redirect("/patient/profile?err=not_found");
+    redirect("/patient/profile?section=link&err=not_found");
   }
 
   const params = new URLSearchParams({
@@ -128,7 +155,7 @@ export async function redeemClaimCode(formData: FormData) {
   const code = String(formData.get("claimCode") ?? "").trim();
 
   if (!patientId || !code) {
-    redirect("/patient/profile?err=invalid_argument");
+    redirect("/patient/profile?section=link&err=invalid_argument");
   }
 
   const { error } = await supabase.rpc("api_claim_with_code", {
@@ -139,7 +166,7 @@ export async function redeemClaimCode(formData: FormData) {
 
   if (error) {
     redirect(
-      `/patient/profile?probe_id=${encodeURIComponent(patientId)}&err=${encodeURIComponent(error.message)}`,
+      `/patient/profile?probe_id=${encodeURIComponent(patientId)}&err=${encodeURIComponent(publicErrorCode(error.message))}`,
     );
   }
 

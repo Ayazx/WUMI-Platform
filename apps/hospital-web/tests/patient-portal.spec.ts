@@ -16,13 +16,14 @@ test.describe("patient sign-in (AAL1 — no MFA wall)", () => {
     });
 
     await page.goto("/login");
-    await page.getByLabel("Staff email").fill("patient@wumihealth.dev");
+    await page.getByLabel("Email address").fill("patient@wumihealth.dev");
     await page.getByLabel("Password", { exact: true }).fill(seedPassword);
     await page.getByRole("button", { name: "Sign in" }).click();
 
     await page.waitForURL((url) => url.pathname === "/patient", { timeout: 30_000 });
     expect(visitedMfa).toEqual([]);
-    await expect(page.getByRole("heading", { name: /^Welcome back,/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your health overview" })).toBeVisible();
+    await page.getByText("Account and appearance", {exact:true}).click();
     await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
   });
 });
@@ -34,17 +35,23 @@ test.describe("patient web portal flows & staff isolation", () => {
     page,
   }) => {
     await page.goto("/patient");
-    await expect(page.getByRole("heading", { name: /^Welcome back,/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your health overview" })).toBeVisible();
 
-    // 4 Health Insights KPI cards
-    const main = page.locator("main");
+    const nextVisit = page.getByRole("region", { name: "Your next appointment" });
+    await expect(nextVisit).toBeVisible();
+    await expect(nextVisit.getByRole("link", { name: "Care team messages" })).toHaveAttribute("href", "/patient/messages");
+    await expect(nextVisit.getByRole("link", { name: /^(View appointments?|Book an appointment)$/ }))
+      .toHaveAttribute("href", /\/patient\/appointments#(?:upcoming-visits|book-appointment)-heading$/);
+
+    // Everyday care remains reachable from a single named section.
+    const care = page.getByRole("region", { name: "Your care" });
     for (const label of [
-      "Active Medications",
+      "Current medicines",
       "Lab Reports",
-      "Upcoming Visits",
-      "Active Consents",
+      "Upcoming visits",
+      "Sharing permissions",
     ]) {
-      await expect(main.getByRole("link", { name: new RegExp(label) })).toBeVisible();
+      await expect(care.getByRole("link", { name: new RegExp(label) })).toBeVisible();
     }
 
     // Interactive vitals chart & tab switcher
@@ -56,7 +63,9 @@ test.describe("patient web portal flows & staff isolation", () => {
     );
 
     const heartRateTab = vitalsTablist.getByRole("tab", { name: /Heart Rate/ });
-    await heartRateTab.click();
+    await vitalsTablist.getByRole("tab").first().focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(heartRateTab).toBeFocused();
     await expect(heartRateTab).toHaveAttribute("aria-selected", "true");
 
     const spo2Tab = vitalsTablist.getByRole("tab", { name: /SpO/ });
@@ -67,19 +76,12 @@ test.describe("patient web portal flows & staff isolation", () => {
     const timeframeGroup = page.getByRole("group", { name: "Vital trend timeframe" });
     await expect(timeframeGroup).toBeVisible();
 
-    await timeframeGroup.getByRole("link", { name: "30D" }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/patient" && url.searchParams.get("days") === "30");
-    await expect(timeframeGroup.getByRole("link", { name: "30D" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
-
-    await timeframeGroup.getByRole("link", { name: "90D" }).click();
-    await expect(page).toHaveURL((url) => url.pathname === "/patient" && url.searchParams.get("days") === "90");
-    await expect(timeframeGroup.getByRole("link", { name: "90D" })).toHaveAttribute(
-      "aria-current",
-      "page",
-    );
+    for (const days of [7, 14, 30, 90]) {
+      const option = timeframeGroup.getByRole("link", {name: days + "D"});
+      await option.click();
+      await expect(page).toHaveURL((url) => url.pathname === "/patient" && url.searchParams.get("days") === String(days));
+      await expect(option).toHaveAttribute("aria-current", "page");
+    }
 
     // Zero <title> elements inside SVG
     await expect(page.locator("svg title")).toHaveCount(0);
@@ -90,7 +92,7 @@ test.describe("patient web portal flows & staff isolation", () => {
   }) => {
     // 1. /patient/card: WMH- App ID, SVG QR code, CNIC reveal toggle
     await page.goto("/patient/card");
-    await expect(page.getByRole("heading", { name: "Health Card & QR" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Health card" })).toBeVisible();
 
     const cardSection = page.locator('section[aria-label="Official Wumi Health digital wallet card"]');
     await expect(cardSection).toBeVisible();
@@ -119,8 +121,8 @@ test.describe("patient web portal flows & staff isolation", () => {
 
     // 2. /patient/records: Medical Timeline + FHIR R4 export endpoint returns HTTP 200 JSON
     await page.goto("/patient/records");
-    await expect(page.getByRole("heading", { name: "Medical Timeline" })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Chronological record" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My records" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Timeline" })).toBeVisible();
     await expect(page.locator('a[href="/api/patients/me/export"]')).toBeVisible();
 
     const exportResponse = await page.request.get("/api/patients/me/export");
@@ -132,19 +134,19 @@ test.describe("patient web portal flows & staff isolation", () => {
 
     // 3. /patient/consents
     await page.goto("/patient/consents");
-    await expect(page.getByRole("heading", { name: "Consents & Vault" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Record sharing" })).toBeVisible();
 
     // 4. /patient/access-history
     await page.goto("/patient/access-history");
-    await expect(page.getByRole("heading", { name: "Who Viewed My Record" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Who viewed my record" })).toBeVisible();
 
     // 5. /patient/profile
     await page.goto("/patient/profile");
-    await expect(page.getByRole("heading", { name: "Profile & Claim" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "My profile" })).toBeVisible();
 
     // 6. /patient/security
     await page.goto("/patient/security");
-    await expect(page.getByRole("heading", { name: "Security & Sessions" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Account security" })).toBeVisible();
   });
 
   test("fail-closed staff isolation redirects patient away from / and /operations to /patient", async ({
@@ -152,10 +154,10 @@ test.describe("patient web portal flows & staff isolation", () => {
   }) => {
     await page.goto("/");
     await expect(page).toHaveURL((url) => url.pathname === "/patient");
-    await expect(page.getByRole("heading", { name: /^Welcome back,/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your health overview" })).toBeVisible();
 
     await page.goto("/operations");
     await expect(page).toHaveURL((url) => url.pathname === "/patient");
-    await expect(page.getByRole("heading", { name: /^Welcome back,/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Your health overview" })).toBeVisible();
   });
 });

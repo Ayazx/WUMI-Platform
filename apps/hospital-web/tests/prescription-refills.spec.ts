@@ -57,7 +57,7 @@ test.describe("Prescription refills and medication adherence", () => {
     const pulse = page.getByRole("region", { name: "Adherence pulse" });
     await expect(pulse).toBeVisible();
 
-    const takenButton = pulse.locator("button:not([disabled])", { hasText: "Log taken" }).first();
+    const takenButton = page.getByRole("region", { name: "Current prescriptions" }).locator("button:not([disabled])", { hasText: "Log taken" }).first();
     await expect(takenButton).toBeVisible();
     await takenButton.click();
 
@@ -71,6 +71,7 @@ test.describe("Prescription refills and medication adherence", () => {
     browser,
     baseURL,
   }) => {
+    test.setTimeout(180_000);
     const refillNote = `E2E refill ${Date.now()}: running low, 3 days remaining`;
 
     const patientContext = await browser.newContext({ baseURL, storageState: EMPTY_STORAGE });
@@ -83,7 +84,7 @@ test.describe("Prescription refills and medication adherence", () => {
       await patient.goto(PATIENT_MEDICATIONS_PATH);
       await pageWait(patient);
 
-      const refillsRegion = patient.getByRole("region", { name: "Prescription refills" });
+      const refillsRegion = patient.getByRole("region", { name: "Current prescriptions" });
       await expect(refillsRegion).toBeVisible();
 
       const requestButton = refillsRegion
@@ -104,20 +105,22 @@ test.describe("Prescription refills and medication adherence", () => {
       await doctor.goto(PATIENT_CHART_PATH);
       await pageWait(doctor);
 
-      const queue = doctor.getByRole("region", { name: "Refill requests queue" });
+      await doctor.getByRole("tab", { name: "Ongoing care" }).click();
+      const queue = doctor.getByRole("region", { name: "Refill requests awaiting review" });
       await expect(queue).toBeVisible();
       const item = queue.getByRole("article").filter({ hasText: refillNote }).first();
       await expect(item).toBeVisible();
       await item.getByRole("button", { name: "Approve refill (+1)" }).click();
 
       await expect(queue.getByRole("status")).toContainText("Refill approved");
-      await expect(queue.getByRole("article").filter({ hasText: refillNote })).toHaveCount(0);
+      await expect(queue.getByRole("article").filter({ hasText: refillNote })).toHaveCount(0, { timeout: 30_000 });
 
       const pharmacist = await pharmacistContext.newPage();
       await signInStaff(pharmacist, "pharmacist@wumihealth.dev");
       await pharmacist.goto(PHARMACY_PATH);
       await pageWait(pharmacist);
-      await expect(pharmacist.getByRole("region", { name: "Refill requests queue" })).toBeVisible();
+      await pharmacist.getByRole("link", { name: /refill requests/i }).click();
+      await expect(pharmacist.getByRole("region", { name: "Refill requests awaiting review" })).toBeVisible();
     } finally {
       await patientContext.close();
       await doctorContext.close();

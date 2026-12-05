@@ -1,7 +1,8 @@
+import { testOrigin } from "./support/local-server";
 import { expect, test, type Browser, type BrowserContext } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
-const BASE = "http://127.0.0.1:3100";
+const BASE = testOrigin;
 const PASSWORD = "Wumi@DevTest2026";
 
 async function signIn(browser: Browser, email: string) {
@@ -11,13 +12,13 @@ async function signIn(browser: Browser, email: string) {
   });
   const page = await context.newPage();
   await page.goto(`${BASE}/login`);
-  await page.getByLabel("Staff email").fill(email);
+  await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/login/mfa**");
   const code = execFileSync("node", ["scripts/dev-totp.mjs", email], { encoding: "utf8" }).trim();
   await page.getByPlaceholder("000000").fill(code);
-  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await page.getByRole("button", { name: "Verify code", exact: true }).click();
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), { timeout: 30_000 });
   return { page, context };
 }
@@ -68,12 +69,12 @@ test("every staff role sees its own distinct workspace on / (zero dead tiles)", 
   browser,
 }) => {
   const roleWorkspaces: ReadonlyArray<{ email: string; heading: string }> = [
-    { email: "nurse@wumihealth.dev", heading: "Front Desk & Triage Hub" },
-    { email: "doctor@wumihealth.dev", heading: "Clinician Desk" },
-    { email: "lab.tech@wumihealth.dev", heading: "Lab Workbench" },
-    { email: "pharmacist@wumihealth.dev", heading: "Dispensary Workbench" },
-    { email: "clinic.admin@wumihealth.dev", heading: "Facility Command Center" },
-    { email: "superadmin@wumihealth.dev", heading: "Platform Governance Console" },
+    { email: "nurse@wumihealth.dev", heading: "Front desk" },
+    { email: "doctor@wumihealth.dev", heading: "Clinical workspace" },
+    { email: "lab.tech@wumihealth.dev", heading: "Laboratory" },
+    { email: "pharmacist@wumihealth.dev", heading: "Pharmacy" },
+    { email: "clinic.admin@wumihealth.dev", heading: "Clinic administration" },
+    { email: "superadmin@wumihealth.dev", heading: "Platform administration" },
   ];
 
   for (const { email, heading } of roleWorkspaces) {
@@ -119,7 +120,8 @@ test('organization onboarding ("Smile Center Dental Clinic") -> super_admin appr
     await admin.getByLabel("Facility type").selectOption("dental");
     await admin.getByLabel("City").fill("Lahore");
     await admin.getByLabel("Verification document reference").fill(docRef);
-    await admin.getByRole("button", { name: "Submit organization application" }).click();
+    await admin.getByRole("button", { name: "Review application" }).click();
+    await admin.getByRole("dialog").getByRole("button", { name: "Submit application" }).click();
 
     await expect(
       admin.locator('[role="status"]', { hasText: "Organization application submitted." }),
@@ -134,7 +136,7 @@ test('organization onboarding ("Smile Center Dental Clinic") -> super_admin appr
     // 2. Nurse cannot review or approve organizations on /platform (fails closed)
     const { page: nurse } = track(await signIn(browser, "nurse@wumihealth.dev"));
     await nurse.goto(`${BASE}/platform`);
-    await expect(nurse.getByRole("heading", { name: "Platform governance" })).toBeVisible();
+    await expect(nurse.getByRole("heading", { name: "Organization approvals" })).toBeVisible();
     await expect(nurse.getByRole("status").first()).toContainText(
       /You do not have permission|insufficient_authority/i,
     );
@@ -143,13 +145,14 @@ test('organization onboarding ("Smile Center Dental Clinic") -> super_admin appr
     // 3. Super admin approves the organization on /platform
     const { page: superAdmin } = track(await signIn(browser, "superadmin@wumihealth.dev"));
     await superAdmin.goto(`${BASE}/platform`);
-    await expect(superAdmin.getByRole("heading", { name: "Platform governance" })).toBeVisible();
+    await expect(superAdmin.getByRole("heading", { name: "Organization approvals" })).toBeVisible();
 
     const pendingCard = superAdmin
       .locator('section[aria-labelledby="pending-apps-heading"] li', { hasText: orgName })
       .first();
     await expect(pendingCard).toBeVisible({ timeout: 15_000 });
     await expect(pendingCard).toContainText(facilityName);
+    await pendingCard.getByText(`Review application for ${orgName}`, { exact: true }).click();
     await pendingCard.getByRole("button", { name: "Approve organization" }).click();
 
     await expect(

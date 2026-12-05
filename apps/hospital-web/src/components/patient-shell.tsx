@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ArrowRightLeft, QrCode, ShieldCheck } from "lucide-react";
-import { WumiLogo } from "@/components/brand/wumi-logo";
+import { ShellBrand } from "@/components/brand/shell-brand";
 import {
   formatPatientFullName,
+  readCachedMyConsents,
   readCachedPatientContext,
 } from "@/components/patient/patient-data";
+import { PatientProfileUnavailable } from "@/components/patient/patient-profile-unavailable";
 import { PatientNavLinks } from "@/components/patient/patient-nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -28,7 +30,7 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
   const [{ facilities }, claims, consentsRes] = await Promise.all([
     readFacilitiesResult(),
     serverClaims(supabase),
-    supabase.rpc("api_list_my_consents"),
+    readCachedMyConsents(),
   ]);
 
   const hasStaffAccess =
@@ -42,40 +44,26 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
   ).length;
 
   const fullName = formatPatientFullName(ctx.patient, ctx.email);
-  const posture = ctx.patient?.record_sharing_posture ?? "private";
+  const profileUnavailable = !ctx.patient && Boolean(ctx.error);
 
   return (
-    <div className="min-h-screen bg-surface text-ink lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+    <div className="wumi-shell min-h-screen bg-surface text-ink lg:grid lg:grid-cols-[260px_minmax(0,1fr)]">
+      <a href="#patient-main" className="wumi-skip-link print:hidden">Skip to patient content</a>
       <nav
         aria-label="Patient portal navigation"
         className="border-b border-line bg-band px-4 py-3 lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-e lg:px-3.5 lg:py-5 print:hidden"
       >
         <div className="mb-3 flex items-center justify-between gap-2 lg:mb-5 lg:border-b lg:border-line lg:px-2 lg:pb-4">
-          <Link
-            href="/patient"
-            className="group flex items-center gap-2.5 rounded-[var(--radius-sm)] transition-opacity duration-150 hover:opacity-90"
-          >
-            <span
-              aria-hidden="true"
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border border-line-strong bg-raised shadow-[var(--lift-sm)] transition-transform duration-150 group-active:scale-[0.97]"
-            >
-              <WumiLogo variant="mark" size="sm" decorative />
-            </span>
-            <div className="flex flex-col leading-none">
-              <span className="text-sm font-semibold uppercase tracking-[0.14em] text-ink">
-                Wumi
-              </span>
-              <span className="mt-0.5 font-mono text-[10px] uppercase tracking-[0.06em] text-tide">
-                Patient Portal
-              </span>
-            </div>
-          </Link>
+          <ShellBrand href="/patient" label="Patient portal" />
         </div>
 
         <PatientNavLinks pendingConsentCount={pendingConsentCount} />
+        {consentsRes.error && <p role="status" className="mt-2 text-xs text-ink-2">Access request count unavailable.</p>}
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 lg:mt-4 lg:flex-col lg:items-stretch lg:gap-2 lg:pt-4">
-          {hasStaffAccess && (
+        <details className="mt-3 border-t border-line pt-2">
+          <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-2 text-sm font-medium text-ink-2 hover:bg-hover">Account and appearance</summary>
+          <div className="flex flex-wrap items-center gap-2 py-2 lg:flex-col lg:items-stretch">
+            {hasStaffAccess && (
             <Link
               href="/"
               className="inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-tide/35 bg-raised px-3 py-1.5 text-xs font-semibold text-tide shadow-[var(--lift-sm)] transition-colors hover:bg-hover"
@@ -90,11 +78,12 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
               Sign out
             </SubmitButton>
           </form>
-        </div>
+          </div>
+        </details>
       </nav>
 
-      <main className="min-h-screen min-w-0 bg-surface text-ink">
-        <header className="sticky top-0 z-10 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur-sm sm:px-8 print:hidden">
+      <main id="patient-main" tabIndex={-1} className="min-h-screen min-w-0 bg-surface text-ink">
+        <header className="wumi-shell-header sticky top-0 z-10 border-b border-line px-4 py-3 sm:px-8 print:hidden">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
             <div className="flex min-w-0 flex-wrap items-center gap-2 text-xs text-ink-3">
               <span
@@ -111,7 +100,7 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
                     {ctx.patient.app_id}
                   </span>
                 </>
-              ) : (
+              ) : profileUnavailable ? null : (
                 <>
                   <span aria-hidden="true" className="text-ink-4">
                     ·
@@ -129,29 +118,25 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
             <div className="flex shrink-0 items-center gap-2">
               <Link
                 href="/patient/consents"
-                className={`inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border px-2.5 py-1 font-mono text-[10px] font-semibold uppercase tracking-[0.08em] transition-colors ${
-                  posture === "open"
-                    ? "border-warn/40 bg-warn-surface text-warn"
-                    : "border-success/35 bg-success-surface text-success"
-                }`}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-[var(--radius-sm)] px-2 text-xs font-medium text-ink-2 hover:bg-hover"
               >
                 <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                <span>{posture === "open" ? "Open sharing" : "Private vault"}</span>
+                <span>Record sharing</span>
               </Link>
               <Link
                 href="/patient/card"
-                aria-label="Health Card"
+                aria-label="Show health card"
                 className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2.5 py-1 text-xs font-medium text-ink-2 shadow-[var(--lift-sm)] transition-colors hover:bg-hover hover:text-ink"
               >
                 <QrCode className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-                <span className="hidden sm:inline">Health Card</span>
+                <span>Show health card</span>
               </Link>
             </div>
           </div>
         </header>
 
         <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 sm:py-8">
-          {children}
+          {profileUnavailable ? <PatientProfileUnavailable>{children}</PatientProfileUnavailable> : children}
         </div>
       </main>
     </div>
