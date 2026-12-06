@@ -1,5 +1,5 @@
 export const dentalStageWorkspaceEnabled =
-  () => process.env.WUMI_DENTAL_STAGE_WORKSPACE_ENABLED === "true";
+  () => process.env.WUMI_DENTAL_STAGE_WORKSPACE_ENABLED !== "false";
 
 export const dentalStageButton =
   "rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-2 text-sm font-semibold text-ink";

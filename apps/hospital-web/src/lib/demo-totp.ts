@@ -39,8 +39,8 @@ export function isDemoTotpEnabled(): boolean {
 }
 
 export function isDentalDemoEnabled(): boolean {
-  return isDemoTotpEnabled() && process.env.WUMI_DENTAL_DEMO_MODE === "true"
-    && process.env.WUMI_DENTAL_STAGE_WORKSPACE_ENABLED === "true";
+  return isDemoTotpEnabled() && process.env.WUMI_DENTAL_DEMO_MODE !== "false"
+    && process.env.WUMI_DENTAL_STAGE_WORKSPACE_ENABLED !== "false";
 }
 
 function resolveSecretMap(): Record<string, string> {
