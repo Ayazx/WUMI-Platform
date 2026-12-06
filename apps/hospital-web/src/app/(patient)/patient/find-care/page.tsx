@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { URDU_ENABLED } from "./languages";
 import {
   Baby, Bone, Brain, CloudRain, Droplets, Ear, Eye, Hand, HeartPulse, Languages, PhoneCall, ScanFace,
   ShieldAlert, Smile, Stethoscope, Thermometer, TriangleAlert, Utensils, Venus, Wind,
@@ -187,7 +188,7 @@ export default async function FindCarePage({
   searchParams: Promise<{ lang?: string; view?: string; s?: string; r?: string; err?: string; shared?: string }>;
 }) {
   const sp = await searchParams;
-  const lang: Lang = sp.lang === "ur" ? "ur" : "en";
+  const lang: Lang = URDU_ENABLED && sp.lang === "ur" ? "ur" : "en";
   const t = COPY[lang];
   const supabase = await createServerSupabase();
   const { data: configData, error: configError } = await supabase.rpc("api_get_symptom_navigator_config", { p_locale: lang });
@@ -237,7 +238,7 @@ export default async function FindCarePage({
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}
-        actions={
+        actions={URDU_ENABLED && (
           <Link
             href={keep(lang === "ur" ? "en" : "ur")}
             className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-sm)] border border-line px-3 py-2 text-sm font-semibold text-ink-2 hover:text-ink"
@@ -245,7 +246,7 @@ export default async function FindCarePage({
             <Languages className="h-4 w-4" aria-hidden="true" />
             {lang === "ur" ? "English" : "اردو"}
           </Link>
-        }
+        )}
       />
 
       {localErr && <Banner tone="warn">{localErr}</Banner>}

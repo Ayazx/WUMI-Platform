@@ -1,6 +1,7 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
+import { URDU_ENABLED } from "./languages";
 import { redirect } from "next/navigation";
 import { resolveProvider } from "@/lib/ai-gateway/index.mjs";
 import { runSymptomNavigation } from "@/lib/ai-gateway/symptom-navigation.mjs";
@@ -8,7 +9,7 @@ import { publicErrorCode } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 const UUID_RE = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
-const LANGS = new Set(["en", "ur"]);
+const LANGS = new Set(URDU_ENABLED ? ["en", "ur"] : ["en"]);
 const QUESTION_IDS = ["age_band", "sex", "pregnant", "duration", "severity", "fever"] as const;
 
 function base(lang: string) {

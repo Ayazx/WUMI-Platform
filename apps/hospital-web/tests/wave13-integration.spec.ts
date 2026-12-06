@@ -33,6 +33,10 @@ test("patient nav reaches every wave-13 patient page, and the old symptom check 
     expect(res?.status(), path).toBeLessThan(400);
     await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
   }
+  // Urdu is held for now (founder, 2026-12-06): no language switch, and ?lang=ur still renders English.
+  await page.goto("/patient/find-care?lang=ur");
+  await expect(page.getByRole("link", { name: "اردو" })).toHaveCount(0);
+  await expect(page.locator("[lang=ur]")).toHaveCount(0);
   await page.goto("/patient/symptom-check");
   await expect(page).toHaveURL(/\/patient\/find-care/);
 });
