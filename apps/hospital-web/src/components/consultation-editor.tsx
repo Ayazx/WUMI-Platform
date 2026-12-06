@@ -1,7 +1,15 @@
 "use client";
 
 import { useActionState, useId, useRef, useState, type KeyboardEvent } from "react";
+import { ClinicalAutocompleteInput } from "@/components/clinical-autocomplete-input";
 import { SubmitButton } from "@/components/ui/submit-button";
+import {
+  CLINICAL_SPECIALTIES,
+  SPECIALTY_LABELS,
+  specialtyForVisitTemplate,
+  type ClinicalFieldKey,
+  type ClinicalSpecialty,
+} from "@/lib/clinical-autocomplete";
 import {
   consultationGroups,
   consultationSuggestions,
@@ -114,7 +122,15 @@ function TermInput({ name, id, initial, kind, describedBy }: {
   );
 }
 
-function ConsultationInput({ field, initial }: { field: Definition; initial: string }) {
+function autocompleteFieldKeyFor(field: Definition): ClinicalFieldKey | null {
+  if (field.mode === "exam") return "examFindings";
+  if (field.key === "advice") return "advice";
+  if (field.key === "returnPrecautions") return "returnPrecautions";
+  if (field.key === "followUp") return "followUp";
+  return null;
+}
+
+function ConsultationInput({ field, initial, specialty }: { field: Definition; initial: string; specialty: ClinicalSpecialty }) {
   const generatedId = useId();
   const id = field.key === "note" ? "encounter-note" : generatedId;
   const name = field.key === "note" ? "note" : `clinical-${field.key}`;
@@ -123,12 +139,24 @@ function ConsultationInput({ field, initial }: { field: Definition; initial: str
   const unmatchedOption = field.options && initial && !selectedOption;
   const initialValue = selectedOption?.value ?? (unmatchedOption ? "__retain__" : initial);
   const [value, setValue] = useState(initialValue);
+  const autocompleteKey = autocompleteFieldKeyFor(field);
   return (
     <div className={field.key === "note" || field.key.endsWith("Additional") ? "sm:col-span-2" : undefined}>
       <label htmlFor={id} className={labelClass}>{field.label}</label>
       {field.hint && <p id={hintId} className="mb-1.5 text-xs text-ink-3">{field.hint}</p>}
-      {field.mode === "symptoms" || field.mode === "exam" ? (
-        <TermInput name={name} id={id} initial={initial} kind={field.mode} describedBy={hintId} />
+      {field.mode === "symptoms" ? (
+        <TermInput name={name} id={id} initial={initial} kind="symptoms" describedBy={hintId} />
+      ) : autocompleteKey ? (
+        <ClinicalAutocompleteInput
+          id={id}
+          name={name}
+          initial={initial}
+          specialty={specialty}
+          fieldKey={autocompleteKey}
+          multiline={field.mode !== "exam"}
+          rows={2}
+          describedBy={hintId}
+        />
       ) : field.mode === "options" ? (
         <>
           {unmatchedOption && <p className="mb-1.5 text-xs text-ink-3">Previously recorded value: {initial}. Choose another value to revise this field.</p>}
@@ -165,13 +193,14 @@ export function ConsultationEditor({
 }) {
   const initialTemplate = document?.template ?? (classCode === "VR" ? "telehealth" : "acute-gp");
   const [template, setTemplate] = useState<VisitTemplate>(initialTemplate);
-  const [visitReason, setVisitReason] = useState(reason);
+  const [specialty, setSpecialty] = useState<ClinicalSpecialty>(() => specialtyForVisitTemplate(initialTemplate));
   const [visitAssessment, setVisitAssessment] = useState(assessment);
   const [state, submit] = useActionState(action, { error: null });
   const fields = new Map(document?.fields.map((entry) => [entry.key, entry.value]));
   const knownFields = new Set(consultationGroups.flatMap((group) => group.fields.map((field) => field.key)));
   const additionalFields = document?.fields.filter((field) => !knownFields.has(field.key)) ?? [];
   const templateId = useId();
+  const specialtyId = useId();
   const assessmentId = "encounter-assessment";
   return (
     <form id="consultation-editor" action={submit} className="grid gap-4 p-5">
@@ -181,19 +210,44 @@ export function ConsultationEditor({
       <input type="hidden" name="expectedUpdatedAt" value={expectedUpdatedAt ?? ""} />
       {state.error && <p role="status" className="rounded-[var(--radius-sm)] bg-warn-surface p-3 text-sm text-warn">{state.error} Your draft on this screen was kept.</p>}
       {stale && <p role="status" className="rounded-[var(--radius-sm)] bg-warn-surface p-3 text-sm text-warn">Another editor changed the narrative. Review the current note below before reorganizing it into fields.</p>}
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-3">
         <div>
           <label className={labelClass} htmlFor="encounter-reason">Reason for visit</label>
-          <input id="encounter-reason" name="reason" className={control} value={visitReason} onChange={(event) => setVisitReason(event.target.value)} maxLength={1000} placeholder="Reason for visit" data-consultation-initial={reason} />
+          <ClinicalAutocompleteInput
+            id="encounter-reason"
+            name="reason"
+            initial={reason}
+            specialty={specialty}
+            fieldKey="chiefComplaint"
+            maxLength={1000}
+            placeholder="Reason for visit"
+          />
         </div>
         <div>
           <label className={labelClass} htmlFor={templateId}>Consultation template</label>
           <select id={templateId} name="consultationTemplate" className={control} value={template} data-consultation-initial={initialTemplate} onChange={(event) => {
-            if (isVisitTemplate(event.target.value)) setTemplate(event.target.value);
+            if (isVisitTemplate(event.target.value)) {
+              setTemplate(event.target.value);
+              setSpecialty(specialtyForVisitTemplate(event.target.value));
+            }
           }}>
             {visitTemplates.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
           </select>
           <p className="mt-1.5 text-xs text-ink-3">{visitTemplates.find((entry) => entry.id === template)?.prompt}</p>
+        </div>
+        <div>
+          <label className={labelClass} htmlFor={specialtyId}>Vocabulary pack</label>
+          <select
+            id={specialtyId}
+            className={control}
+            value={specialty}
+            onChange={(event) => setSpecialty(event.target.value as ClinicalSpecialty)}
+          >
+            {CLINICAL_SPECIALTIES.map((spec) => (
+              <option key={spec} value={spec}>{SPECIALTY_LABELS[spec]}</option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs text-ink-3">Type ≥2 chars; Tab/Enter accepts. Denied &amp; laterality qualifiers are preserved.</p>
         </div>
       </div>
       {consultationGroups.map(({ title, fields: definitions }) => (
@@ -207,7 +261,7 @@ export function ConsultationEditor({
               </div>
             )}
             {definitions.map((field) => (
-              <ConsultationInput key={field.key} field={field} initial={fields.get(field.key) ?? (field.key === "note" && !document ? legacyNote : "")} />
+              <ConsultationInput key={field.key} field={field} specialty={specialty} initial={fields.get(field.key) ?? (field.key === "note" && !document ? legacyNote : "")} />
             ))}
           </div>
         </details>
