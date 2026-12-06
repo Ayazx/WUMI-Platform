@@ -48,6 +48,12 @@ export async function registerPatient(
     return { error: refusal(error.message) };
   }
 
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+    return {
+      error: "This email is already registered. Please sign in with your password or recover your account.",
+    };
+  }
+
   if (data.session) {
     redirect("/patient");
   }
