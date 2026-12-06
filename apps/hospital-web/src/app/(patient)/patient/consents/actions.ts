@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { publicErrorCode } from "@/lib/errors";
 
 import { revalidatePath } from "next/cache";
@@ -231,18 +232,28 @@ export async function revokeSingleConsent(formData: FormData) {
     redirect("/patient/consents?err=invalid_argument");
   }
 
-  const { error } = await supabase.rpc("api_revoke_consent", {
+  const reason =
+    String(formData.get("reason") ?? "Patient revoked access").trim() ||
+    "Patient revoked access";
+
+  const { data, error } = await supabase.rpc("api_revoke_consent_atomic", {
     p_consent_id: consentId,
-    p_base_version: 0,
+    p_reason: reason,
+    p_request_id: randomUUID(),
   });
 
   if (error) {
     redirect(`/patient/consents?err=${encodeURIComponent(publicErrorCode(error.message))}`);
   }
 
+  const fencedAt =
+    data && typeof data === "object" && typeof (data as { revoked_at?: unknown }).revoked_at === "string"
+      ? (data as { revoked_at: string }).revoked_at
+      : new Date().toISOString();
+
   revalidatePath("/patient");
   revalidatePath("/patient/consents");
-  redirect("/patient/consents?ok=revoked");
+  redirect(`/patient/consents?ok=revoked&fenced_at=${encodeURIComponent(fencedAt)}`);
 }
 
 export async function revokeAllConsents(formData: FormData) {

@@ -75,7 +75,7 @@ function activeGrantExpiry(value: unknown): string | null | undefined {
 export default async function PatientConsentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string; p?: string; n?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; p?: string; n?: string; fenced_at?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await readCachedPatientContext();
@@ -207,7 +207,12 @@ export default async function PatientConsentsPage({
         {sp.ok === "updated" && <Banner>Active consent scope updated.</Banner>}
         {sp.ok === "revoked" && (
           <Banner>
-            Consent revoked immediately. Future reads are blocked.
+            Consent revoked atomically and fenced against concurrent reads.
+            {sp.fenced_at && (
+              <span className="ml-2 font-mono text-xs tabular-nums">
+                Fence timestamp: {formatTimestamp(sp.fenced_at)}
+              </span>
+            )}
           </Banner>
         )}
         {sp.ok === "revoked_all" && (
@@ -453,7 +458,7 @@ export default async function PatientConsentsPage({
                               value={consent.id}
                             />
                             <SubmitButton className="rounded-[var(--radius-sm)] border border-danger/35 bg-danger-surface px-3 py-1.5 text-xs font-semibold text-danger hover:bg-danger/20">
-                              Revoke
+                              Revoke immediately
                             </SubmitButton>
                           </form>
                         </div>

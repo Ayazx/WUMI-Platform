@@ -9,6 +9,7 @@ const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const errors = new Set([
   "not_authorized", "rehabilitation_visit_not_editable", "invalid_argument", "request_conflict",
   "rehabilitation_plan_closed", "stale_rehabilitation_plan", "facility_frozen",
+  "rehab_entitlement_exhausted", "rehab_entitlement_expired",
 ]);
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -67,6 +68,38 @@ export async function updateRehabilitationPlan(id: string, form: FormData) {
     p_review_date: field(form, "review") || null,
     p_disposition: field(form, "disposition") || null,
     p_instructions: field(form, "instructions") || null,
+  });
+  finish(path, !error && data?.ok === true, error?.message);
+}
+
+export async function consumeRehabEntitlement(id: string, form: FormData) {
+  const { path, supabase, facilityId } = await context(id);
+  const entitlementId = field(form, "entitlementId");
+  if (!uuid.test(entitlementId)) finish(path, false, "invalid_argument");
+  const { data, error } = await supabase.rpc("api_consume_rehab_entitlement", {
+    p_facility_id: facilityId,
+    p_entitlement_id: entitlementId,
+  });
+  finish(path, !error && data?.ok === true, error?.message);
+}
+
+export async function recordRehabPlateauAndReferral(id: string, form: FormData) {
+  const { path, supabase, facilityId } = await context(id);
+  const request = field(form, "request");
+  const plan = field(form, "plan");
+  const eventKind = field(form, "eventKind");
+  if (!uuid.test(request) || !uuid.test(plan) || !["plateau", "interrupted"].includes(eventKind)) {
+    finish(path, false, "invalid_argument");
+  }
+  const { data, error } = await supabase.rpc("api_record_rehab_plateau_and_return_referral", {
+    p_facility_id: facilityId,
+    p_encounter_id: id,
+    p_plan_id: plan,
+    p_event_kind: eventKind,
+    p_note: field(form, "note"),
+    p_target_specialty: field(form, "targetSpecialty"),
+    p_reason_text: field(form, "reasonText"),
+    p_request_id: request,
   });
   finish(path, !error && data?.ok === true, error?.message);
 }

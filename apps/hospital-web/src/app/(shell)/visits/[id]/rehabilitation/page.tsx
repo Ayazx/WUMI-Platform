@@ -6,7 +6,12 @@ import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { createRehabilitationPlan, updateRehabilitationPlan } from "./actions";
+import {
+  consumeRehabEntitlement,
+  createRehabilitationPlan,
+  recordRehabPlateauAndReferral,
+  updateRehabilitationPlan,
+} from "./actions";
 
 export const instant = false;
 
@@ -14,7 +19,13 @@ const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const field = "rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-2 text-sm text-ink";
 const label = "grid min-w-0 gap-1.5 text-sm font-medium text-ink-2";
 const button = "rounded-[var(--radius-sm)] bg-accent px-3 py-2 text-sm font-semibold text-accent-fg";
-const chapter = { baseline: "Functional baseline", progress: "Progress", discharge: "Discharge" };
+const chapter = {
+  baseline: "Functional baseline",
+  progress: "Progress",
+  discharge: "Discharge",
+  plateau: "Progress plateau",
+  interrupted: "Interrupted care",
+};
 const dispositions = { goals_met: "Goals met", handover: "Handover to another team", discontinued: "Discontinued", other: "Other" };
 const messages: Record<string, string> = {
   not_authorized: "This visit or facility does not grant you access to rehabilitation documentation.",
@@ -24,6 +35,8 @@ const messages: Record<string, string> = {
   rehabilitation_plan_closed: "The plan has already been closed.",
   request_conflict: "This submission previously saved different information. Review the plan before trying again.",
   facility_frozen: "This facility is paused. Contact your administrator before saving.",
+  rehab_entitlement_exhausted: "Authorized rehabilitation sessions are exhausted. Renewal is required before billing another session.",
+  rehab_entitlement_expired: "This rehabilitation entitlement has expired. Renewal is required.",
 };
 
 type JournalEntry = {
@@ -62,6 +75,29 @@ export default async function RehabilitationVisit({ params, searchParams }: {
     p_facility_id: facility.id,
     p_encounter_id: id,
   });
+  const govRes = facility && await supabase.rpc("api_get_rehab_governance_context", {
+    p_facility_id: facility.id,
+    p_patient_id: null,
+  });
+  const templates = Array.isArray(govRes?.data?.templates)
+    ? (govRes.data.templates as Array<{
+        id: string;
+        discipline: string;
+        instrument_code: string;
+        required_credential: string;
+        interpreter_supported: boolean;
+      }>)
+    : [];
+  const entitlements = Array.isArray(govRes?.data?.entitlements)
+    ? (govRes.data.entitlements as Array<{
+        id: string;
+        authorized_sessions: number;
+        used_sessions: number;
+        remaining_sessions: number;
+        valid_until: string;
+        payer_ref: string;
+      }>)
+    : [];
   const plans: Plan[] = Array.isArray(result?.data?.plans) ? result.data.plans : [];
   const editable = result?.data?.editable === true;
   const now = new Date();
@@ -97,6 +133,38 @@ export default async function RehabilitationVisit({ params, searchParams }: {
               <div><SubmitButton className={button}>Save rehabilitation plan</SubmitButton></div>
             </form>
           </SectionCard>}
+          {templates.length > 0 && (
+            <SectionCard title="Credentialed discipline templates" description="Approved instruments and required credentials at this facility">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {templates.map((tpl) => (
+                  <div key={tpl.id} className="rounded-[var(--radius-sm)] border border-line bg-sunken p-3 text-xs">
+                    <p className="font-semibold capitalize text-ink">{tpl.discipline.replaceAll("_", " ")} · {tpl.instrument_code}</p>
+                    <p className="mt-0.5 text-ink-3">Credential: {tpl.required_credential}{tpl.interpreter_supported ? " · Interpreter supported" : ""}</p>
+                  </div>
+                ))}
+              </div>
+            </SectionCard>
+          )}
+          {entitlements.length > 0 && (
+            <SectionCard title="Authorized session entitlements" description="Exhausted entitlements block over-billing until renewed">
+              <div className="space-y-2">
+                {entitlements.map((ent) => (
+                  <div key={ent.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line bg-sunken p-3 text-xs">
+                    <div>
+                      <p className="font-semibold text-ink">{ent.payer_ref} · <span className="font-mono tabular-nums">{ent.used_sessions}/{ent.authorized_sessions}</span> sessions used</p>
+                      <p className="text-ink-3">Valid until {ent.valid_until} · Remaining: <span className="font-mono tabular-nums">{ent.remaining_sessions}</span></p>
+                    </div>
+                    {editable && (
+                      <form action={consumeRehabEntitlement.bind(null, id)}>
+                        <input type="hidden" name="entitlementId" value={ent.id} />
+                        <SubmitButton className={button}>Record covered session</SubmitButton>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </SectionCard>
+          )}
           {plans.length === 0 && <p className="text-sm text-ink-2">No rehabilitation plans at this facility.</p>}
           {plans.map(plan => (
             <SectionCard key={plan.id} title={plan.title} description={plan.status === "completed"
@@ -115,9 +183,34 @@ export default async function RehabilitationVisit({ params, searchParams }: {
                 </li>)}
               </ol>
               {editable && plan.status === "active" && (
-                <div className="grid gap-4 border-t border-line pt-4 lg:grid-cols-2">
-                  <PlanUpdateForm encounter={id} plan={plan} type="progress" reviewDate={reviewDate} />
-                  <PlanUpdateForm encounter={id} plan={plan} type="discharge" reviewDate={reviewDate} />
+                <div className="space-y-4 border-t border-line pt-4">
+                  <div className="grid gap-4 lg:grid-cols-2">
+                    <PlanUpdateForm encounter={id} plan={plan} type="progress" reviewDate={reviewDate} />
+                    <PlanUpdateForm encounter={id} plan={plan} type="discharge" reviewDate={reviewDate} />
+                  </div>
+                  <details className="rounded-[var(--radius-sm)] border border-line p-3 text-sm">
+                    <summary className="cursor-pointer font-semibold">Report plateau / interrupted care &amp; return referral</summary>
+                    <form action={recordRehabPlateauAndReferral.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2">
+                      <input type="hidden" name="request" value={randomUUID()} />
+                      <input type="hidden" name="plan" value={plan.id} />
+                      <label className={label}>Event type
+                        <select name="eventKind" className={field} defaultValue="plateau">
+                          <option value="plateau">Progress plateau</option>
+                          <option value="interrupted">Interrupted care</option>
+                        </select>
+                      </label>
+                      <label className={label}>Return referral specialty
+                        <input className={field} name="targetSpecialty" placeholder="e.g. orthopedics" required />
+                      </label>
+                      <label className={`${label} sm:col-span-2`}>Clinical observation note
+                        <textarea className={field} name="note" rows={2} maxLength={1000} required />
+                      </label>
+                      <label className={`${label} sm:col-span-2`}>Return referral reason (min 10 chars)
+                        <textarea className={field} name="reasonText" rows={2} minLength={10} maxLength={1000} required />
+                      </label>
+                      <div><SubmitButton className={button}>Log plateau &amp; create return referral</SubmitButton></div>
+                    </form>
+                  </details>
                 </div>
               )}
             </SectionCard>

@@ -126,3 +126,32 @@ export async function revokeFamilyProxy(formData: FormData): Promise<FamilyServe
   return { ok: true };
 }
 
+export async function setAdolescentConfidentiality(
+  formData: FormData,
+): Promise<FamilyServerActionResult> {
+  const relationshipId = readString(formData, "relationshipId");
+  const lock = readString(formData, "lock") === "true";
+  const categoriesRaw = readString(formData, "categories");
+  const categories = categoriesRaw
+    ? categoriesRaw
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean)
+    : [];
+
+  if (!UUID_RE.test(relationshipId)) {
+    return { ok: false, error: "That link could not be found. Reload the page and try again." };
+  }
+
+  const supabase = await createServerSupabase();
+  const { error } = await supabase.rpc("api_set_adolescent_confidentiality", {
+    p_relationship_id: relationshipId,
+    p_lock: lock,
+    p_confidential_categories: categories,
+  });
+  if (error) return refusal(error);
+
+  revalidateFamily();
+  return { ok: true };
+}
+

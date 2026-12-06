@@ -12,10 +12,12 @@ import {
   KeyRound,
   Menu,
   MessageSquare,
+  MessageSquareHeart,
   Pill,
   QrCode,
   Receipt,
   ShieldCheck,
+  Stethoscope,
   User,
   Users,
   X,
@@ -27,9 +29,11 @@ export type PatientNavKey =
   | "records"
   | "reports"
   | "medications"
+  | "symptom-check"
   | "appointments"
   | "messages"
   | "family"
+  | "feedback"
   | "consents"
   | "access-history"
   | "billing"
@@ -54,6 +58,7 @@ export const PATIENT_NAV_GROUPS: readonly PatientNavGroup[] = [
       { key: "records", href: "/patient/records", label: "My records" },
       { key: "reports", href: "/patient/reports", label: "Lab reports" },
       { key: "medications", href: "/patient/medications", label: "Medicines" },
+      { key: "symptom-check", href: "/patient/symptom-check", label: "Symptom check" },
     ],
   },
   {
@@ -62,6 +67,7 @@ export const PATIENT_NAV_GROUPS: readonly PatientNavGroup[] = [
       { key: "appointments", href: "/patient/appointments", label: "Appointments" },
       { key: "messages", href: "/patient/messages", label: "Care team messages" },
       { key: "family", href: "/patient/family", label: "Family and caregivers" },
+      { key: "feedback", href: "/patient/feedback", label: "Feedback and support" },
       { key: "billing", href: "/patient/billing", label: "Bills and receipts" },
     ],
   },
@@ -86,9 +92,11 @@ const ICONS: Record<PatientNavKey, React.ComponentType<{ className?: string }>> 
   records: FileHeart,
   reports: FlaskConical,
   medications: Pill,
+  "symptom-check": Stethoscope,
   appointments: Calendar,
   messages: MessageSquare,
   family: Users,
+  feedback: MessageSquareHeart,
   consents: ShieldCheck,
   "access-history": Eye,
   billing: Receipt,

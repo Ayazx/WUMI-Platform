@@ -10,6 +10,7 @@ import {
   createDependent,
   grantFamilyProxy,
   revokeFamilyProxy,
+  setAdolescentConfidentiality,
 } from "./actions";
 
 export const instant = false;
@@ -65,6 +66,7 @@ export default async function PatientFamilyPage() {
           createDependentAction={createDependent}
           grantProxyAction={grantFamilyProxy}
           revokeProxyAction={revokeFamilyProxy}
+          setAdolescentConfidentialityAction={setAdolescentConfidentiality}
         />
       )}
     </div>

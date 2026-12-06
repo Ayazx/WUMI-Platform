@@ -43,6 +43,8 @@ export type FamilyCaregiver = {
   caregiver_name: string;
   relationship: string;
   can_manage_consents: boolean;
+  adolescent_confidentiality_lock?: boolean;
+  confidential_categories?: string[];
   status: string;
   created_at: string;
 };
@@ -53,6 +55,7 @@ export type FamilyCarePanelProps = {
   createDependentAction: (formData: FormData) => Promise<DependentActionResult>;
   grantProxyAction: (formData: FormData) => Promise<FamilyActionResult>;
   revokeProxyAction: (formData: FormData) => Promise<FamilyActionResult>;
+  setAdolescentConfidentialityAction?: (formData: FormData) => Promise<FamilyActionResult>;
 };
 
 const INPUT_CLASS =
@@ -80,6 +83,7 @@ export function FamilyCarePanel({
   createDependentAction,
   grantProxyAction,
   revokeProxyAction,
+  setAdolescentConfidentialityAction,
 }: FamilyCarePanelProps) {
   return (
     <MotionEnter>
@@ -93,6 +97,7 @@ export function FamilyCarePanel({
           caregivers={caregivers}
           grantProxyAction={grantProxyAction}
           revokeProxyAction={revokeProxyAction}
+          setAdolescentConfidentialityAction={setAdolescentConfidentialityAction}
         />
       </div>
     </MotionEnter>
@@ -260,10 +265,12 @@ function CaregiversSection({
   caregivers,
   grantProxyAction,
   revokeProxyAction,
+  setAdolescentConfidentialityAction,
 }: {
   caregivers: FamilyCaregiver[];
   grantProxyAction: FamilyCarePanelProps["grantProxyAction"];
   revokeProxyAction: FamilyCarePanelProps["revokeProxyAction"];
+  setAdolescentConfidentialityAction?: FamilyCarePanelProps["setAdolescentConfidentialityAction"];
 }) {
   return (
     <section
@@ -291,6 +298,7 @@ function CaregiversSection({
               <CaregiverRow
                 caregiver={cg}
                 revokeProxyAction={revokeProxyAction}
+                setAdolescentConfidentialityAction={setAdolescentConfidentialityAction}
               />
             </li>
           ))}
@@ -305,13 +313,33 @@ function CaregiversSection({
 function CaregiverRow({
   caregiver,
   revokeProxyAction,
+  setAdolescentConfidentialityAction,
 }: {
   caregiver: FamilyCaregiver;
   revokeProxyAction: FamilyCarePanelProps["revokeProxyAction"];
+  setAdolescentConfidentialityAction?: FamilyCarePanelProps["setAdolescentConfidentialityAction"];
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const isConfidentialLocked = Boolean(caregiver.adolescent_confidentiality_lock);
+
+  function handleToggleConfidentiality() {
+    if (!setAdolescentConfidentialityAction) return;
+    setErrorMessage(null);
+    const fd = new FormData();
+    fd.set("relationshipId", caregiver.relationship_id);
+    fd.set("lock", isConfidentialLocked ? "false" : "true");
+    fd.set("categories", "mental_health,reproductive_health");
+    startTransition(async () => {
+      const result = await setAdolescentConfidentialityAction(fd);
+      if (!result.ok) {
+        setErrorMessage(result.error ?? "Unable to update confidentiality lock.");
+        return;
+      }
+      router.refresh();
+    });
+  }
 
   function handleRevoke() {
     setErrorMessage(null);
@@ -341,7 +369,23 @@ function CaregiverRow({
             {caregiver.can_manage_consents
               ? " · Can manage consents"
               : " · View access"}
+            {isConfidentialLocked
+              ? " · Adolescent confidentiality lock active"
+              : ""}
           </p>
+          {setAdolescentConfidentialityAction && (
+            <button
+              type="button"
+              onClick={handleToggleConfidentiality}
+              disabled={isPending}
+              className="mt-2 inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2.5 py-1 text-xs font-semibold text-ink hover:bg-hover disabled:opacity-60"
+            >
+              <ShieldCheck className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
+              {isConfidentialLocked
+                ? "Unlock confidential categories"
+                : "Enable adolescent confidentiality lock"}
+            </button>
+          )}
         </div>
         <details>
           <summary className="cursor-pointer py-2 text-sm font-semibold text-danger">
