@@ -3,8 +3,8 @@ import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { selectedFacility } from "@/lib/facility-context";
-import { createServerSupabase } from "@/lib/supabase/server";
+import { HospitalNav, linkStyle } from "@/components/inpatient/workstation-ui";
+import { getWorkstation, hospitalContext, hospitalPaths } from "./workstation";
 import { applyTransition, setBed } from "./actions";
 
 export const instant = false;
@@ -37,6 +37,7 @@ const errors: Record<string, string> = {
   inpatient_stay_exists: "The patient already has an active admission at this hospital.",
   inpatient_transfer_unavailable: "This admission cannot be moved. Review its current bed and clinical encounter.",
   inpatient_discharge_note_required: "The linked inpatient encounter must contain a signed note and end time before the bed can be released.",
+  inpatient_discharge_requirements_pending: "Open the discharge checks for this stay and resolve all outstanding items before releasing the bed.",
   facility_frozen: "This hospital has paused changes. Follow its downtime procedure.",
   rate_limited: "Too many changes were attempted. Wait briefly and retry.",
 };
@@ -81,9 +82,10 @@ function TransitionFields({ operation, stay }: { operation: string; stay?: Stay 
 export default async function InpatientOperationsPage({ searchParams }: {
   searchParams: Promise<{ ok?: string; err?: string }>;
 }) {
-  const supabase = await createServerSupabase();
-  const [facility, query] = await Promise.all([selectedFacility(supabase), searchParams]);
-  const response = facility ? await supabase.rpc("api_get_inpatient_board", { p_facility_id: facility.id }) : null;
+  const context = await hospitalContext();
+  const { facility, supabase } = context;
+  const [work, query, response] = await Promise.all([getWorkstation(context), searchParams,
+    facility ? supabase.rpc("api_get_inpatient_board", { p_facility_id: facility.id }) : null]);
   const board = response?.error ? null : response?.data as Board | null;
   const available = board?.beds.filter((bed) => bed.active && !bed.occupied) ?? [];
 
@@ -91,6 +93,7 @@ export default async function InpatientOperationsPage({ searchParams }: {
     <div className="space-y-5">
       <PageHeader backHref="/operations" backLabel="Back to operations" title="Inpatient bed operations"
         subtitle={facility?.name} />
+      <HospitalNav work={work} current="home" bedAccess={!!board} />
       {query.err && <Banner tone="warn">{errors[query.err] ?? "The operation could not be confirmed. Reload and review the bed board."}</Banner>}
       {query.ok && success[query.ok] && <Banner tone="success">{success[query.ok]}</Banner>}
       {!board ? (
@@ -155,6 +158,9 @@ export default async function InpatientOperationsPage({ searchParams }: {
                           <Link className="inline-block text-sm font-medium text-accent-ink underline"
                             href={signed ? `/visits/${stay.encounter_id}` : `/patients/${stay.patient_id}?visit=${stay.encounter_id}`}>
                             {signed ? "Read signed encounter" : "Open inpatient encounter"}
+                          </Link>
+                          <Link className={`block ${linkStyle}`} href={`${hospitalPaths.mar}?stay=${stay.id}`}>
+                            Review medication reconciliation and discharge checks
                           </Link>
                           {!signed && available.length > 0 && (
                             <details className="rounded-[var(--radius-sm)] border border-line p-3">

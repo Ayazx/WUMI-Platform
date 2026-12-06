@@ -10,7 +10,7 @@ const operationMessages = new Set([
   "not_authorized", "invalid_argument", "facility_frozen", "rate_limited", "conflict",
   "idempotency_conflict", "inpatient_bed_exists", "inpatient_bed_occupied",
   "inpatient_bed_unavailable", "inpatient_stay_exists", "inpatient_transfer_unavailable",
-  "inpatient_discharge_note_required", "inpatient_link_is_immutable",
+  "inpatient_discharge_note_required", "inpatient_link_is_immutable", "inpatient_discharge_requirements_pending",
 ]);
 
 function refuse(error: string): never {
