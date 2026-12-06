@@ -27,6 +27,8 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
 import { onboardingCard } from "@/lib/patient-onboarding.mjs";
 import { readOnboardingState } from "@/lib/patient-onboarding-state";
+import { STATUS_COPY } from "@/lib/practitioner-onboarding";
+import { readOnboarding } from "@/app/(onboarding)/practice/setup/data";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -85,6 +87,9 @@ export default async function PatientInsightsPage({
 
   const supabase = await createServerSupabase();
   const setupCard = ctx?.error ? null : onboardingCard(await readOnboardingState(supabase));
+  // wave13:integration: a doctor or dentist who applied from /join lands here after sign-in; point them back to their practice.
+  const practice = (await readOnboarding(supabase)).data;
+  const practiceCopy = practice?.eligible ? STATUS_COPY[practice.status] : undefined;
 
   const [analyticsRes, consentsRes, carePlansRes, nextVisit, latestReportRes] = patient
     ? await Promise.all([
@@ -149,6 +154,21 @@ export default async function PatientInsightsPage({
         <MotionEnter>
           <OnboardingCard {...setupCard} />
         </MotionEnter>
+      )}
+
+      {practiceCopy && (
+        <SectionCard title="Your practice" titleId="your-practice-heading">
+          <div className="space-y-3">
+            <p className="text-sm font-semibold text-ink">{practiceCopy.title}</p>
+            <p className="text-sm text-ink-2">{practiceCopy.body}</p>
+            <Link
+              href="/practice/setup"
+              className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] border border-line-strong bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-hover"
+            >
+              Open Your practice
+            </Link>
+          </div>
+        </SectionCard>
       )}
 
       {breakGlassCount > 0 && (

@@ -26,6 +26,23 @@ type Item = {
   confirmed_at?: string;
 };
 type Section = { key: string; answers?: Record<string, unknown>; items: Item[] };
+// wave13:integration — T5 symptom summaries the patient shared with a visit here (…0265, read via …0268).
+type SymptomSummary = {
+  session_id: string;
+  appointment_start?: string;
+  shared_at?: string;
+  category_label?: string;
+  urgency?: string;
+  specialty_codes?: string[];
+  answers?: Record<string, unknown>;
+};
+const URGENCY_LABEL: Record<string, string> = {
+  emergency: "Emergency",
+  urgent_same_day: "Same day",
+  soon_within_week: "Within a week",
+  routine: "Routine",
+  self_care_information: "Self-care information",
+};
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RETURN_RE = /^\/(visits|patients)\/[0-9a-f-]{36}(\?visit=[0-9a-f-]{36})?$/i;
@@ -147,14 +164,16 @@ export async function PatientReportedHistoryPanel({ patientId }: { patientId: st
   const supabase = await createServerSupabase();
   const facility = await selectedFacility(supabase);
   if (!facility) return null;
-  const [history, perm] = await Promise.all([
+  const [history, perm, symptoms] = await Promise.all([
     supabase.rpc("api_list_patient_reported_history", { p_patient_id: patientId, p_facility_id: facility.organization_id }),
     supabase.rpc("api_has_permission", { p_facility_id: facility.organization_id, p_permission: "encounter.write" }),
+    supabase.rpc("api_list_shared_symptom_summaries", { p_patient_id: patientId, p_facility_id: facility.organization_id }),
   ]);
   const data = history.data as { shared?: boolean; sections?: Section[] } | null;
   if (history.error || !data) return null;
   const sections = data.sections ?? [];
-  if (data.shared && sections.length === 0) return null;
+  const summaries = symptoms.error ? [] : ((symptoms.data as { items?: SymptomSummary[] } | null)?.items ?? []);
+  if (data.shared && sections.length === 0 && summaries.length === 0) return null;
   const canReview = perm.data === true;
   const open = sections.reduce((n, s) => n + s.items.filter((i) => i.verification_status === "unconfirmed" && !i.protected).length, 0);
 
@@ -168,6 +187,26 @@ export async function PatientReportedHistoryPanel({ patientId }: { patientId: st
           : undefined
       }
     >
+      {summaries.length > 0 && (
+        <section aria-labelledby="prh-symptom-check" className="mb-4">
+          <h3 id="prh-symptom-check" className="text-xs font-semibold uppercase tracking-wide text-ink-3">Symptom check shared before the visit</h3>
+          <ul className="mt-1.5 space-y-2">
+            {summaries.map((s) => (
+              <li key={s.session_id} className="rounded-[var(--radius-sm)] border border-line px-3 py-2 text-sm text-ink">
+                <p className="break-words">
+                  {s.category_label ?? "Symptoms"}
+                  {s.urgency && <> · Navigator urgency: {URGENCY_LABEL[s.urgency] ?? s.urgency}</>}
+                  {s.specialty_codes && s.specialty_codes.length > 0 && <> · Suggested: {s.specialty_codes.join(", ")}</>}
+                </p>
+                {answerLines(s.answers).length > 0 && <p className="text-xs text-ink-2">{answerLines(s.answers).join(" · ")}</p>}
+                <p className="text-xs text-ink-3">
+                  Reported by the patient{s.shared_at ? ` on ${new Date(s.shared_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" })}` : ""}. Guidance only, not a diagnosis.
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!data.shared ? (
         <p className="text-sm text-ink-2">The patient chose to share their intake only with a team treating them during an open visit here.</p>
       ) : (

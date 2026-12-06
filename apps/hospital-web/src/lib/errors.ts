@@ -177,31 +177,20 @@ const human: Record<string, string> = {
   invalid_document_kind: "That document type is not accepted here.",
   file_too_large: "Files must be 10 MB or smaller.",
   unsupported_mime: "Upload a PDF, JPEG, PNG or WebP file.",
-  aal2_required: "Confirm your sign-in with your authenticator code before reviewing practitioners.",
   self_review_forbidden: "You cannot review your own application, or give both approvals on one application.",
-  evidence_required:
-    "Record the PMDC register check: the pmdc.pk link, status, valid-until date, the screenshot, the name match and your attestation.",
   no_verified_specialty: "At least one specialty must be confirmed against the PMDC register.",
   illegal_verification_transition: "This application cannot move to that step from where it is now.",
-  version_conflict: "Someone else saved a newer version. Reload the page and try again.",
   invalid_profile_field: "One of the profile fields is not valid. Check the highlighted values.",
-  prohibited_claim:
-    "Remove words that PMDC rules do not allow in a public profile (for example \u201cbest\u201d, \u201cguaranteed\u201d or \u201cNo. 1\u201d).",
   invalid_practice_field: "One of the practice details is not valid. Check the values and try again.",
-  profile_incomplete: "Finish the remaining setup steps before sending the profile for review.",
-  practitioner_not_verified: "This practitioner is not verified right now, so bookings and availability are paused.",
   // end wave13:T3
   "Invalid login credentials": "Email or password is not valid.",
   // wave13:T1
   invalid_entry_answer: "Choose one of the answers to continue.",
   illegal_onboarding_transition: "That step is not available from where you are. Reload the page to see your next step.",
   invalid_onboarding_path: "Choose one of the two ways to set up your profile.",
-  minimum_identity_required: "Add your name, date of birth, sex, phone number and ID (or why you don't have one) first.",
-  version_conflict: "This changed on another device. Reload the page and try again.",
   invalid_identifier: "Enter the 13 digits of your CNIC or B-form, for example 35202-1234567-1.",
   otp_expired: "That code has expired. Ask for a new one, or let reception verify you.",
   claim_assist_not_pending: "This record request is no longer waiting. Refresh the list.",
-  evidence_required: "Confirm you saw an original ID document and that the photo matches before linking.",
   // wave13:T5
   invalid_red_flag_code: "One of the warning signs was not recognised. Go back and choose again.",
   session_not_found: "We could not find that check. Start a new one.",
@@ -209,7 +198,6 @@ const human: Record<string, string> = {
   invalid_answer: "One of the answers was not recognised. Check your answers and try again.",
   too_many_questions: "Too many answers were sent. Start a new check.",
   appointment_not_yours: "That visit cannot be used. Choose one of your own upcoming visits.",
-  feature_disabled: "This part of Find care is switched off right now. Use the list of areas instead.",
   prompt_not_published: "This part of Find care is not ready yet. Use the list of areas instead.",
   schema_invalid: "We could not use that answer. Your suggestion is based on the list of areas instead.",
   ai_budget_exceeded: "This part of Find care is busy. Use the list of areas instead, or try later.",
@@ -219,7 +207,6 @@ const human: Record<string, string> = {
   cannot_change_own_role: "You cannot change your own role. Ask another administrator.",
   cannot_end_own_membership: "You cannot end your own access. Ask another administrator.",
   cannot_grant_super_admin: "Only a platform administrator can grant platform administrator access.",
-  aal2_required: "Verify your authenticator before changing platform settings.",
   unknown_flag: "That feature switch does not exist. Switches are added by a database migration, not here.",
 };
 
@@ -229,7 +216,6 @@ Object.assign(human, {
   no_approved_analyzer_policy:
     "This test cannot be published yet. A lab director must approve an analyzer policy for it first.",
   invalid_offering_field: "One of the test details is missing or not valid. Check the name, specimen, price and order rule.",
-  version_conflict: "Someone else changed this while you were editing. Reload the page and try again.",
   request_conflict: "This request was already used with different details. Reload the page and try again.",
   order_required: "This test needs a doctor's order. Book it from the tests your doctor ordered.",
   self_order_disabled: "This lab does not take online bookings for this test without a doctor's order yet.",
@@ -305,11 +291,8 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   // wave13:T3
   not_pending_practitioner: 409,
   duplicate_open_request: 409,
-  version_conflict: 409,
   illegal_verification_transition: 409,
   self_review_forbidden: 403,
-  aal2_required: 401,
-  practitioner_not_verified: 409,
   file_too_large: 413,
   unsupported_mime: 415,
   // end wave13:T3
@@ -318,12 +301,9 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   invalid_entry_answer: 400,
   illegal_onboarding_transition: 409,
   invalid_onboarding_path: 400,
-  minimum_identity_required: 409,
-  version_conflict: 409,
   invalid_identifier: 400,
   otp_expired: 410,
   claim_assist_not_pending: 409,
-  evidence_required: 400,
   safety_findings_changed: 409,
   patient_already_merged: 409,
   application_not_pending: 409,
@@ -364,7 +344,6 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   invalid_answer: 400,
   too_many_questions: 400,
   appointment_not_yours: 403,
-  feature_disabled: 503,
   prompt_not_published: 503,
   schema_invalid: 502,
   ai_budget_exceeded: 429,
@@ -374,7 +353,6 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   cannot_change_own_role: 403,
   cannot_end_own_membership: 403,
   cannot_grant_super_admin: 403,
-  aal2_required: 401,
   unknown_flag: 404,
 };
 
@@ -387,10 +365,8 @@ Object.assign(human, {
   invalid_section: "That part of the health history does not exist. Go back to the list of sections.",
   invalid_section_payload: "One of the answers is not in the expected form. Check the highlighted answer and save again.",
   uncoded_entry_requires_description: "Pick an item from the list, or describe it in your own words.",
-  version_conflict: "These answers were changed somewhere else since you opened them. Load the latest answers, then make your change again.",
   invalid_status: "That choice is not available for this section.",
   invalid_mode: "This intake was opened in a different role. Reload the page and try again.",
-  minimum_identity_required: "Add the patient's full name, date of birth and sex to their profile before submitting.",
   invalid_reconcile_table: "This entry cannot be reviewed here.",
   invalid_reconcile_action: "That review action is not available.",
   not_patient_reported: "This entry was already reviewed or was not reported by the patient. Refresh to see its current state.",
@@ -399,10 +375,8 @@ Object.assign(HTTP_STATUS_BY_CODE, {
   invalid_section: 400,
   invalid_section_payload: 422,
   uncoded_entry_requires_description: 422,
-  version_conflict: 409,
   invalid_status: 400,
   invalid_mode: 400,
-  minimum_identity_required: 422,
   invalid_reconcile_table: 400,
   invalid_reconcile_action: 400,
   not_patient_reported: 409,
@@ -410,24 +384,34 @@ Object.assign(HTTP_STATUS_BY_CODE, {
 // end wave13:T2
 // wave13:T4 — public care directory and listing moderation (contracts §3.4).
 Object.assign(human, {
-  feature_disabled: "This part of Wumi is not open yet.",
   listing_not_found: "This listing is not available. It may have been removed or not published yet.",
-  aal2_required: "Confirm your sign-in with your authenticator app first, then try again.",
-  evidence_required: "Record the licence authority, licence number, the date you checked it and your attestation before publishing.",
-  practitioner_not_verified: "This doctor's PMDC registration is not currently verified, so the listing cannot be published.",
-  prohibited_claim: "Remove claims such as \"best\", \"guaranteed\" or \"No. 1\". PMDC rules do not allow them.",
-  profile_incomplete: "Some required details are missing. Fill them in, then send for review again.",
   slug_taken: "Another listing already uses that web address. Choose a different one.",
-  version_conflict: "Someone else saved a change first. Reload the page and make your change again.",
 });
 Object.assign(HTTP_STATUS_BY_CODE, {
-  feature_disabled: 404,
   listing_not_found: 404,
-  aal2_required: 403,
+  slug_taken: 409,
+});
+
+// wave13:shared — codes several wave-13 tracks raise (WAVE13-CONTRACTS v2 §6.1). One wording and one HTTP status each,
+// set last so no track block can override another; statuses follow 01-DATABASE-AND-API-STANDARDS §6/§6.1.
+Object.assign(human, {
+  aal2_required: "Confirm your sign-in with your authenticator app first, then try again.",
+  evidence_required: "Some required evidence is missing. Complete every evidence item on the form, then try again.",
+  version_conflict: "Someone else saved a change first. Reload the page and make your change again.",
+  prohibited_claim: "Remove words that PMDC rules do not allow in a public profile (for example \u201cbest\u201d, \u201cguaranteed\u201d or \u201cNo. 1\u201d).",
+  profile_incomplete: "Some required details are missing. Fill them in, then send for review again.",
+  practitioner_not_verified: "This doctor's PMDC registration is not verified right now, so the profile cannot be published or booked.",
+  minimum_identity_required: "Some identity details are missing. Add the full name, date of birth, sex and the other required details first.",
+  feature_disabled: "This part of Wumi is switched off right now.",
+});
+Object.assign(HTTP_STATUS_BY_CODE, {
+  aal2_required: 401,
   evidence_required: 422,
-  practitioner_not_verified: 422,
+  version_conflict: 409,
   prohibited_claim: 422,
   profile_incomplete: 422,
-  slug_taken: 409,
-  version_conflict: 409,
+  practitioner_not_verified: 409,
+  minimum_identity_required: 422,
+  feature_disabled: 403,
 });
+// end wave13:shared
