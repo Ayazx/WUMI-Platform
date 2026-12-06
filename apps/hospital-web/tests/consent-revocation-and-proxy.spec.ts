@@ -46,14 +46,12 @@ test.describe("Consent revocation, proxy confidentiality, symptom check & feedba
     await expect(page.getByRole("heading", { name: "Family and caregivers" })).toBeVisible();
     await expectNoAxeViolationsAcrossThemes(page, "/patient/family");
 
+    // wave13:T5 — /patient/symptom-check now redirects to Find care (the symptom navigator).
     await page.goto("/patient/symptom-check");
-    await expect(
-      page.getByRole("heading", { name: "Symptom check and care navigation" }),
-    ).toBeVisible();
-    await expect(page.getByText("Emergency guidance (always active)")).toBeVisible();
-    await page.getByRole("button", { name: "Check navigation" }).click();
-    await expect(page.getByText(/not approved|Suggested clinic pathway/i)).toBeVisible();
-    await expectNoAxeViolationsAcrossThemes(page, "/patient/symptom-check");
+    await expect(page).toHaveURL(/\/patient\/find-care/);
+    await expect(page.getByRole("heading", { name: "Find the right care" })).toBeVisible();
+    await expect(page.getByLabel("None of these are happening")).toBeVisible();
+    await expectNoAxeViolationsAcrossThemes(page, "/patient/find-care");
 
     await page.goto("/patient/feedback");
     await expect(
