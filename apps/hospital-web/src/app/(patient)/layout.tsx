@@ -6,11 +6,16 @@ import { FirstRunRedirect } from "@/components/patient/first-run-redirect";
 import { WELCOME_LATER_COOKIE } from "@/lib/patient-onboarding.mjs";
 import { readOnboardingState } from "@/lib/patient-onboarding-state";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { readOnboarding } from "@/app/(onboarding)/practice/setup/data";
 
 async function FirstRunCheck() {
   if ((await cookies()).get(WELCOME_LATER_COOKIE)) return null;
-  const state = await readOnboardingState(await createServerSupabase());
-  return state?.next_step === "answer_entry_question" ? <FirstRunRedirect /> : null;
+  const supabase = await createServerSupabase();
+  const state = await readOnboardingState(supabase);
+  if (state?.next_step !== "answer_entry_question") return null;
+  // wave13:integration: a doctor or dentist who applied from /join is sent to "Your practice" on /patient, not the patient welcome.
+  if ((await readOnboarding(supabase)).data?.eligible) return null;
+  return <FirstRunRedirect />;
 }
 
 export default function PatientPortalLayout({

@@ -91,8 +91,10 @@ export default async function PracticeSetupPage({ searchParams }: { searchParams
       </div>
     );
   }
+  // wave13:integration: after email confirmation the ?type= from /join is gone; fall back to what the applicant chose at sign-up.
+  const signedUpAs = (await supabase.auth.getUser()).data.user?.user_metadata?.role_request_reason === "solo_practice:dental" ? "dental" : "medical";
   const practiceType: PracticeType =
-    data.practice_type ?? (sp.type === "dental" ? "dental" : "medical");
+    data.practice_type ?? (sp.type ? (sp.type === "dental" ? "dental" : "medical") : signedUpAs);
   const all = await readBookableSpecialties(supabase);
   const specialties = all.filter((s) => (practiceType === "dental") === isDentalSpecialty(s.code));
   const copy = STATUS_COPY[data.status] ?? STATUS_COPY.not_started;

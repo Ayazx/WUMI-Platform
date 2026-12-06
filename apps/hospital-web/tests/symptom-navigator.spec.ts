@@ -41,7 +41,7 @@ test("dental path: tooth pain routes to a dentist", async ({ page }) => {
     "Do they have a fever?": "no",
   });
   await page.getByRole("button", { name: "See my suggestion" }).click();
-  await expect(page.getByText("Book a visit in the next few days")).toBeVisible();
+  await expect(page.getByText("Book a visit in the next few days", { exact: true })).toBeVisible();
   const find = page.getByRole("link", { name: "Find Operative Dentistry near you" });
   await expect(find).toHaveAttribute("href", "/find-care/operative-dentistry?kind=dentist");
   await expect(page.getByText("It is not a diagnosis.")).toBeVisible();

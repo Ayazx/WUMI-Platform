@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { seedQuery } from "./support/seed";
 import { seedPassword, signInStaff } from "./support/staff";
 
 /**
  * Wave 13 Track 3 gate: a solo orthodontist joins from /join/dentist, sends PMDC details,
  * a super-admin approves with register evidence, and the setup wizard ends in pending_review.
- * Needs the seeded local stack with email confirmation off, and Track 4's middleware
- * change that makes /join public.
+ * Needs the seeded local stack (email confirmation on, as in supabase/config.toml) and Track 4's
+ * middleware change that makes /join public.
  */
 test.use({ storageState: { cookies: [], origins: [] } });
 
@@ -37,6 +38,19 @@ test("solo orthodontist: join, verify with evidence, set up, send for publicatio
   await page.getByLabel("Password", { exact: true }).fill(seedPassword);
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Create my dentist account" }).click();
+  // wave13:integration — the local stack keeps email confirmation on (supabase/config.toml), so confirm
+  // the address the way the emailed link would, then sign in from /login, which returns applicants to setup.
+  await expect(page.getByText(/Your account is created\./)).toBeVisible({ timeout: 30_000 });
+  seedQuery("UPDATE auth.users SET email_confirmed_at = now() WHERE email = :'email';", { email });
+  await page.goto("/login");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password", { exact: true }).fill(seedPassword);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.waitForURL("**/practice/setup**", { timeout: 30_000 });
+  // The patient home points the applicant back to their practice instead of the patient welcome flow.
+  await page.goto("/patient");
+  await expect(page).toHaveURL(/\/patient$/);
+  await page.getByRole("link", { name: "Open Your practice" }).click();
   await page.waitForURL("**/practice/setup**");
 
   // 2. Send PMDC details with one dental specialty and its evidence.
@@ -52,7 +66,7 @@ test("solo orthodontist: join, verify with evidence, set up, send for publicatio
   await upload(page, /BDS degree/, pdf("bds.pdf"));
   await page.getByRole("button", { name: "Send for verification" }).click();
   await page.waitForURL("**/practice/setup/status**");
-  await expect(page.getByText("Application received")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Application received" })).toBeVisible();
 
   // 3. A super-admin starts the review and approves with register evidence.
   const adminContext = await browser.newContext({ baseURL, storageState: { cookies: [], origins: [] } });
@@ -60,7 +74,8 @@ test("solo orthodontist: join, verify with evidence, set up, send for publicatio
     const admin = await adminContext.newPage();
     await signInStaff(admin, "superadmin@wumihealth.dev");
     await admin.goto("/platform/practitioner-verifications");
-    await admin.getByRole("link", { name: "Ayesha Orthodontist" }).first().click();
+    // Pick this run's application by its PMDC number: earlier runs leave applicants with the same name.
+    await admin.getByRole("row").filter({ hasText: registration }).getByRole("link", { name: "Ayesha Orthodontist" }).click();
     await admin.getByRole("button", { name: "Start review" }).click();
     await expect(admin.getByText("Review started.")).toBeVisible();
     await admin.getByLabel("Register page you checked (pmdc.pk)").fill("https://www.pmdc.pk/");
