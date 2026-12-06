@@ -10,6 +10,8 @@ import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { selectedFacility } from "@/lib/facility-context";
+import { WaveTenLinks } from "@/components/command-palette";
 import { QueueViewLinks } from "@/components/queue-view-links";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -167,6 +169,7 @@ export default async function LabPage({
     { data, error },
     { data: resultsData, error: resultsError },
     { data: pollSeconds },
+    governance,
   ] = await Promise.all([
     supabase.rpc("api_get_lab_inbox", {}),
     supabase.rpc("api_get_lab_results", {
@@ -175,6 +178,10 @@ export default async function LabPage({
       p_offset: (page - 1) * pageSize,
     }),
     supabase.rpc("inbox_poll_interval_seconds"),
+    selectedFacility(supabase).then(facility => facility ? supabase.rpc("api_has_permission", {
+      p_facility_id: facility.id,
+      p_permission: "lab.specimen.manage",
+    }) : null),
   ]);
 
   const pollInterval = Number(pollSeconds ?? 30);
@@ -196,6 +203,7 @@ export default async function LabPage({
     <div>
       <InboxRefresh intervalSeconds={pollInterval} />
       <PageHeader title="Lab orders" subtitle="Claim a test, enter results, or open a report." />
+      {!governance?.error && governance?.data === true && <WaveTenLinks destinations={["catalog", "amendments"]} />}
       <QueueViewLinks label="Lab work queues" views={[
         { label: "To claim", count: error ? undefined : waiting, href: "/lab?view=claim", selected: view === "claim" },
         { label: "In progress", count: error ? undefined : inProgress, href: "/lab?view=progress", selected: view === "progress" },

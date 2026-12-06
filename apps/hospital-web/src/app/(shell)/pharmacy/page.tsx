@@ -14,6 +14,7 @@ import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { WaveTenLinks } from "@/components/command-palette";
 import { QueueViewLinks } from "@/components/queue-view-links";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -123,6 +124,11 @@ export default async function PharmacyPage({
       selectedFacility(supabase),
     ]);
 
+  const stockAccess = activeFacility ? supabase.rpc("api_has_permission", {
+    p_facility_id: activeFacility.id,
+    p_permission: "medication_dispense.write",
+  }) : Promise.resolve(null);
+
   const refillRes = activeFacility?.organization_id
     ? await supabase.rpc("api_list_prescription_refills", {
         p_patient_id: null, p_facility_id: activeFacility.organization_id, p_status: null,
@@ -198,10 +204,12 @@ export default async function PharmacyPage({
     declined: "Prescription declined.", dispensed: "Prescription dispensed.",
     resumed: "Prescription returned to pharmacy review.",
   };
+  const stock = await stockAccess;
   return (
     <div>
       <InboxRefresh intervalSeconds={pollInterval} />
       <PageHeader title="Pharmacy inbox" subtitle="Claim a prescription, review its safety checks, and confirm the handover." />
+      {!stock?.error && stock?.data === true && <WaveTenLinks destinations={["inventory", "reconciliation"]} />}
       {activeFacility?.organization_id && <QueueViewLinks label="Pharmacy work queues" views={[
         { label: "Prescription queue", href: "/pharmacy", selected: !refillsView, count: error || page > 1 || nextPage ? undefined : rows.length },
         { label: "Refill requests", href: "/pharmacy?view=refills", selected: refillsView, count: refillRes.failed ? undefined : refillRequests.filter((item) => item.status === "requested").length },

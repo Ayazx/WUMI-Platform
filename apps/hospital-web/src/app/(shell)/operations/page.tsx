@@ -9,6 +9,8 @@ import {
   ShieldCheck,
   Unlock,
 } from "lucide-react";
+import { WaveTenLinks, type WaveTenDestination } from "@/components/command-palette";
+import { readDashboardCapabilities } from "@/lib/dashboard-nav";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -103,6 +105,44 @@ const OUTCOME_TONES: Record<string, { badge: string; label: string }> = {
   },
 };
 
+async function workstationShortcuts(
+  supabase: Awaited<ReturnType<typeof createServerSupabase>>,
+  facilityId: string,
+  palette: boolean,
+): Promise<WaveTenDestination[]> {
+  async function allowed(permission: string) {
+    const { data, error } = await supabase.rpc("api_has_permission", {
+      p_permission: permission, p_facility_id: facilityId,
+    });
+    return !error && data === true;
+  }
+
+  const [hospital, configuration, capabilities, communications, pharmacy, lab] = await Promise.all([
+    supabase.rpc("api_get_hospital_workstation", { p_facility_id: facilityId }),
+    allowed("inpatient.configure"),
+    readDashboardCapabilities(supabase, facilityId),
+    allowed("comms.handoff.manage"),
+    palette && allowed("medication_dispense.write"),
+    palette && allowed("lab.specimen.manage"),
+  ]);
+  const work = hospital.error ? null : hospital.data;
+  // The hospital RPC enforces the scoped override and verifies facility type and status.
+  // Configuration-only users need the bed board's own authorization check.
+  const configure = configuration && work?.operate !== true
+    ? await supabase.rpc("api_get_inpatient_board", { p_facility_id: facilityId })
+    : null;
+  const result: WaveTenDestination[] = [];
+  if (work?.operate === true || (!configure?.error && configure?.data?.configure === true)) result.push("beds");
+  if (work?.ed === true) result.push("triage");
+  if (work?.mar === true || work?.operate === true || work?.transfer === true) result.push("mar");
+  if (work?.handover === true) result.push("handover");
+  if (capabilities?.operations === true) result.push("quality");
+  if (communications) result.push("communications");
+  if (pharmacy) result.push("inventory", "reconciliation");
+  if (lab) result.push("catalog", "amendments");
+  return result;
+}
+
 /**
  * The operations desk: stop writes, review emergency break-glass grants, record what happened.
  *
@@ -113,12 +153,16 @@ const OUTCOME_TONES: Record<string, { badge: string; label: string }> = {
 export default async function OperationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; view?: string }>;
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
 
   const facility = await selectedFacility(supabase);
+  const palette = sp.view === "workstation-shortcuts";
+  const shortcuts = facility ? workstationShortcuts(supabase, facility.id, palette) : Promise.resolve([]);
+  if (palette) return <WaveTenLinks destinations={await shortcuts} manifest />;
+
 
   const [
     { data: stateData, error: stateError },
@@ -235,10 +279,8 @@ export default async function OperationsPage({
         <div className="flex flex-wrap gap-3 text-sm font-medium text-accent-ink">
           <Link href="/operations/branding" className="underline">Facility branding</Link>
           <Link href="/operations/security-report" className="underline">Facility security report</Link>
-          {((permissionData ?? []) as { permission: string; granted: boolean }[]).some(
-            ({ permission, granted }) => granted && ["inpatient.configure", "inpatient.operate"].includes(permission),
-          ) && <Link href="/operations/inpatient" className="underline">Inpatient bed operations</Link>}
         </div>
+        <WaveTenLinks destinations={await shortcuts} />
       </MotionEnter>
 
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
