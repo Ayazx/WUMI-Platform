@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { staffExportFormat } from "@/lib/record-export";
 import { readFacilities, selectedFacility } from "@/lib/facility-context";
+import { PatientReportedHistoryPanel } from "@/components/patient-reported-history-panel";
 import { isUnreachable, refusal } from "@/lib/errors";
 import { ReviewVisitSignature } from "@/components/review-visit-signature";
 import { ChartSections } from "@/components/chart-sections";
@@ -1051,6 +1052,7 @@ export default async function PatientPage({
               </dl>
             </details>
           )}
+          <PatientReportedHistoryPanel patientId={id} />
           {/* Encounter Documentation Card */}
           {canWrite.has("encounter.write") && (
             <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">

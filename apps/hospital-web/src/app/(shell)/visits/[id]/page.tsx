@@ -17,6 +17,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
+import { PatientReportedHistoryPanel } from "@/components/patient-reported-history-panel";
 import { addAddendum } from "./actions";
 
 export const instant = false;
@@ -199,6 +200,7 @@ export default async function VisitPage({
           {sp.err ? refusal(sp.err) : "Addendum added."}
         </Banner>
       )}
+      <PatientReportedHistoryPanel patientId={visit.patient_id} />
 
       <SectionCard
         title="Visit summary"

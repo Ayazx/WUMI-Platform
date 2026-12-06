@@ -282,3 +282,30 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
 export function refusalHttpStatus(code: string | undefined | null): number {
   return HTTP_STATUS_BY_CODE[publicErrorCode(code)] ?? 400;
 }
+
+// wave13:T2 — health-history intake and reconciliation (migration 20261207000262).
+Object.assign(human, {
+  invalid_section: "That part of the health history does not exist. Go back to the list of sections.",
+  invalid_section_payload: "One of the answers is not in the expected form. Check the highlighted answer and save again.",
+  uncoded_entry_requires_description: "Pick an item from the list, or describe it in your own words.",
+  version_conflict: "These answers were changed somewhere else since you opened them. Load the latest answers, then make your change again.",
+  invalid_status: "That choice is not available for this section.",
+  invalid_mode: "This intake was opened in a different role. Reload the page and try again.",
+  minimum_identity_required: "Add the patient's full name, date of birth and sex to their profile before submitting.",
+  invalid_reconcile_table: "This entry cannot be reviewed here.",
+  invalid_reconcile_action: "That review action is not available.",
+  not_patient_reported: "This entry was already reviewed or was not reported by the patient. Refresh to see its current state.",
+});
+Object.assign(HTTP_STATUS_BY_CODE, {
+  invalid_section: 400,
+  invalid_section_payload: 422,
+  uncoded_entry_requires_description: 422,
+  version_conflict: 409,
+  invalid_status: 400,
+  invalid_mode: 400,
+  minimum_identity_required: 422,
+  invalid_reconcile_table: 400,
+  invalid_reconcile_action: 400,
+  not_patient_reported: 409,
+});
+// end wave13:T2
