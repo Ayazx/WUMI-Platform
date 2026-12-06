@@ -163,6 +163,34 @@ const human: Record<string, string> = {
     "The maximum number of active links has been reached. Remove an existing one before adding another.",
   verification_code_unavailable:
     "Could not allocate a unique verification code right now. Try again.",
+  // wave13:T3 — solo-practice doctor & dentist onboarding (migration …000263)
+  not_pending_practitioner:
+    "This account cannot start a practitioner application. Use a new account made from the Join page.",
+  specialty_required: "Add at least one PMDC-registered specialty.",
+  specialty_not_bookable: "One of the specialties chosen is not on the list patients can book.",
+  dental_specialty_required: "A dental practice needs a dental specialty.",
+  medical_specialty_required: "A medical practice needs a medical specialty.",
+  qualification_evidence_required:
+    "Each specialty needs its qualification (degree, institution and year), and the PMDC certificate and degree must be uploaded.",
+  invalid_registration_number: "Enter the PMDC registration number exactly as it appears on the certificate.",
+  duplicate_open_request: "You already have an application under review.",
+  invalid_document_kind: "That document type is not accepted here.",
+  file_too_large: "Files must be 10 MB or smaller.",
+  unsupported_mime: "Upload a PDF, JPEG, PNG or WebP file.",
+  aal2_required: "Confirm your sign-in with your authenticator code before reviewing practitioners.",
+  self_review_forbidden: "You cannot review your own application, or give both approvals on one application.",
+  evidence_required:
+    "Record the PMDC register check: the pmdc.pk link, status, valid-until date, the screenshot, the name match and your attestation.",
+  no_verified_specialty: "At least one specialty must be confirmed against the PMDC register.",
+  illegal_verification_transition: "This application cannot move to that step from where it is now.",
+  version_conflict: "Someone else saved a newer version. Reload the page and try again.",
+  invalid_profile_field: "One of the profile fields is not valid. Check the highlighted values.",
+  prohibited_claim:
+    "Remove words that PMDC rules do not allow in a public profile (for example \u201cbest\u201d, \u201cguaranteed\u201d or \u201cNo. 1\u201d).",
+  invalid_practice_field: "One of the practice details is not valid. Check the values and try again.",
+  profile_incomplete: "Finish the remaining setup steps before sending the profile for review.",
+  practitioner_not_verified: "This practitioner is not verified right now, so bookings and availability are paused.",
+  // end wave13:T3
   "Invalid login credentials": "Email or password is not valid.",
   // wave13:T1
   invalid_entry_answer: "Choose one of the answers to continue.",
@@ -233,6 +261,17 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   already_paid: 409,
   slot_taken: 409,
   idempotency_conflict: 409,
+  // wave13:T3
+  not_pending_practitioner: 409,
+  duplicate_open_request: 409,
+  version_conflict: 409,
+  illegal_verification_transition: 409,
+  self_review_forbidden: 403,
+  aal2_required: 401,
+  practitioner_not_verified: 409,
+  file_too_large: 413,
+  unsupported_mime: 415,
+  // end wave13:T3
   cnic_matches_existing_record: 409,
   // wave13:T1
   invalid_entry_answer: 400,

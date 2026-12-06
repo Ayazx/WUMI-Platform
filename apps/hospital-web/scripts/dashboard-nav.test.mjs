@@ -238,3 +238,21 @@ test("workstation and search share the same capability-filtered destinations", (
   assert.ok(administrator.some((item) => item.key === "platform"));
   assert.equal(administrator.find((item) => item.key === "staff").label, "Staff & invitations");
 });
+
+test("wave 13 destinations follow capability and role", () => {
+  const keys = (items) => items.map((item) => item.key);
+  const desk = keys(workstationDestinations({ reception: true }, [facility("clinic", "receptionist")]));
+  assert.ok(desk.includes("reception-intake") && desk.includes("reception-claims"));
+  assert.ok(!desk.some((k) => ["lab-menu", "lab-bookings", "public-profile", "practitioner-verifications"].includes(k)));
+  const lab = keys(workstationDestinations({ lab: true }, [facility("lab", "lab_technician")]));
+  assert.ok(lab.includes("lab-menu") && lab.includes("lab-bookings") && !lab.includes("reception-intake"));
+  const admin = workstationDestinations(null, [facility("clinic", "clinic_admin")]);
+  assert.equal(admin.find((item) => item.key === "public-profile").href, "/settings/public-profile");
+  assert.ok(!keys(admin).includes("feature-flags"));
+  const platform = workstationDestinations(null, [facility("clinic", "super_admin")]);
+  assert.deepEqual(
+    platform.filter((item) => item.href.startsWith("/platform/")).map((item) => item.href),
+    ["/platform/practitioner-verifications", "/platform/directory-moderation", "/platform/feature-flags"],
+  );
+  assert.equal(new Set(keys(platform)).size, platform.length);
+});

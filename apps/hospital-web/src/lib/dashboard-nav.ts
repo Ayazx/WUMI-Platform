@@ -99,8 +99,29 @@ export function workstationDestinations(capabilities: Capabilities | null, facil
     { key: "staff", href: "/staff", label: canManageStaff ? "Staff & invitations" : "Accept staff invitation", section: canManageStaff ? "Administration" : "Account", keywords: "staff roles invites permissions" },
     { key: "onboarding", href: "/onboarding/register-organization", label: "Register an organization", section: "Account", keywords: "onboarding new clinic hospital" },
   );
+  // Wave 13 destinations (contract §5): each page enforces its own authority server-side.
+  if (capabilities?.reception === true) {
+    items.push(
+      { key: "reception-intake", href: "/reception/intake", label: "Patient intake", section: "Front desk", keywords: "intake new patient walk-in form" },
+      { key: "reception-claims", href: "/reception/claims", label: "Record claims", section: "Front desk", keywords: "claim code link patient record" },
+    );
+  }
+  if (capabilities?.lab === true) {
+    items.push(
+      { key: "lab-menu", href: "/lab/menu", label: "Test menu", section: "Clinical care", keywords: "lab tests prices catalogue" },
+      { key: "lab-bookings", href: "/lab/bookings", label: "Lab bookings", section: "Clinical care", keywords: "lab appointments sample collection" },
+    );
+  }
+  if (facilities.some((f) => ["clinic_admin", "hospital_admin", "lab_admin"].includes(f.role))) {
+    items.push({ key: "public-profile", href: "/settings/public-profile", label: "Public profile", section: "Administration", keywords: "directory listing find care profile" });
+  }
   if (facilities.some((f) => f.role === "super_admin")) {
-    items.push({ key: "platform", href: "/platform", label: "Organization approvals", section: "Administration", keywords: "platform governance verification" });
+    items.push(
+      { key: "platform", href: "/platform", label: "Organization approvals", section: "Administration", keywords: "platform governance verification" },
+      { key: "practitioner-verifications", href: "/platform/practitioner-verifications", label: "Practitioner verifications", section: "Administration", keywords: "PMDC doctor dentist solo practice review" },
+      { key: "directory-moderation", href: "/platform/directory-moderation", label: "Directory moderation", section: "Administration", keywords: "public profiles publish review" },
+      { key: "feature-flags", href: "/platform/feature-flags", label: "Feature flags", section: "Administration", keywords: "flags rollout settings" },
+    );
   }
   return items;
 }
