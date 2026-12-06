@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { KeyRound, PhoneCall, ShieldCheck, User } from "lucide-react";
+import { KeyRound, PhoneCall, User } from "lucide-react";
 import { PatientSections } from "@/components/patient/patient-sections";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
@@ -11,12 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
-import {
-  probeUnclaimedRecord,
-  redeemClaimCode,
-  savePatientIdentity,
-  updateEmergencyContact,
-} from "./actions";
+import { savePatientIdentity, updateEmergencyContact } from "./actions";
 
 export const instant = false;
 
@@ -30,10 +25,6 @@ export default async function PatientProfilePage({
     ok?: string;
     err?: string;
     section?: string;
-    probe_id?: string;
-    probe_initials?: string;
-    probe_masked?: string;
-    probe_year?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -85,18 +76,13 @@ export default async function PatientProfilePage({
         {sp.ok === "emergency" && (
           <Banner>Your emergency contact has been updated.</Banner>
         )}
-        {sp.ok === "claimed" && (
-          <Banner>
-            Walk-in clinic record claimed and linked to your Wumi account.
-          </Banner>
-        )}
       </div>
 
       <PatientSections
-        key={sp.probe_id ?? sp.section ?? sp.ok ?? "profile"}
+        key={sp.section ?? sp.ok ?? "profile"}
         label="Profile sections"
         initialSection={
-          sp.probe_id || sp.section === "link"
+          sp.section === "link"
             ? "link"
             : sp.ok === "emergency" || sp.section === "contact"
               ? "contact"
@@ -314,101 +300,30 @@ export default async function PatientProfilePage({
             content: (
               <MotionEnter delayMs={120}>
                 <SectionCard
-                  title="Claim a walk-in clinic record"
+                  title="Link a clinic record"
                   titleId="claim-record-heading"
-                  description="Visited a Wumi clinic before creating an account? Look up your CNIC and enter the 6-digit claim code printed on your slip."
+                  description="Visited a Wumi clinic before creating your account? Link the record they made for you."
                 >
-                  <div className="space-y-4">
-                    <form action={probeUnclaimedRecord} className="space-y-3">
-                      <div>
-                        <label
-                          htmlFor="claimCnic"
-                          className="mb-1.5 block text-xs font-medium text-ink-2"
-                        >
-                          Step 1 · Enter CNIC registered at the clinic
-                        </label>
-                        <div className="flex gap-2">
-                          <input
-                            id="claimCnic"
-                            name="claimCnic"
-                            type="text"
-                            required
-                            placeholder="35202-1234567-1"
-                            className={`${INPUT_CLASS} font-mono tabular-nums`}
-                          />
-                          <SubmitButton className="shrink-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3.5 py-2 text-xs font-semibold text-ink hover:bg-hover">
-                            Find record
-                          </SubmitButton>
-                        </div>
-                      </div>
-                    </form>
-
-                    {sp.probe_id && (
-                      <form
-                        action={redeemClaimCode}
-                        className="space-y-3 rounded-[var(--radius-sm)] border border-accent-ink/35 bg-accent-surface/50 p-4"
+                  {patient ? (
+                    <p className="text-sm leading-relaxed text-ink-2">
+                      Your account already has a Wumi record. If a clinic also registered you separately, ask
+                      reception to merge the two records.
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      <p className="text-sm leading-relaxed text-ink-2">
+                        Search with your CNIC, then use your clinic code. No code? Reception can check your
+                        original ID and link it for you.
+                      </p>
+                      <Link
+                        href="/patient/welcome/find"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
                       >
-                        <input
-                          type="hidden"
-                          name="claimPatientId"
-                          value={sp.probe_id}
-                        />
-                        <div className="flex items-start gap-2.5 text-xs text-ink">
-                          <ShieldCheck
-                            className="mt-0.5 h-4 w-4 shrink-0 text-accent-ink"
-                            aria-hidden="true"
-                          />
-                          <div>
-                            <p className="font-semibold">
-                              Unclaimed clinic record found
-                            </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-ink-2">
-                              {[
-                                sp.probe_initials
-                                  ? `Initials: ${sp.probe_initials}`
-                                  : null,
-                                sp.probe_year
-                                  ? `Birth year: ${sp.probe_year}`
-                                  : null,
-                                sp.probe_masked
-                                  ? `CNIC: ${sp.probe_masked}`
-                                  : null,
-                              ]
-                                .filter(Boolean)
-                                .join(" · ") || "Match ready for verification"}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor="claimCode"
-                            className="mb-1.5 block text-xs font-medium text-ink-2"
-                          >
-                            Step 2 · Enter clinic claim code
-                          </label>
-                          <div className="flex gap-2">
-                            <input
-                              id="claimCode"
-                              name="claimCode"
-                              type="text"
-                              required
-                              autoComplete="one-time-code"
-                              placeholder="e.g. 482910"
-                              className={`${INPUT_CLASS} font-mono tracking-widest tabular-nums`}
-                            />
-                            <SubmitButton className="inline-flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
-                              <KeyRound
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>Claim record</span>
-                            </SubmitButton>
-                          </div>
-                        </div>
-                      </form>
-                    )}
-                  </div>
+                        <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Find my clinic record</span>
+                      </Link>
+                    </div>
+                  )}
                 </SectionCard>
               </MotionEnter>
             ),

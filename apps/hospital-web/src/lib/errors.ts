@@ -164,6 +164,16 @@ const human: Record<string, string> = {
   verification_code_unavailable:
     "Could not allocate a unique verification code right now. Try again.",
   "Invalid login credentials": "Email or password is not valid.",
+  // wave13:T1
+  invalid_entry_answer: "Choose one of the answers to continue.",
+  illegal_onboarding_transition: "That step is not available from where you are. Reload the page to see your next step.",
+  invalid_onboarding_path: "Choose one of the two ways to set up your profile.",
+  minimum_identity_required: "Add your name, date of birth, sex, phone number and ID (or why you don't have one) first.",
+  version_conflict: "This changed on another device. Reload the page and try again.",
+  invalid_identifier: "Enter the 13 digits of your CNIC or B-form, for example 35202-1234567-1.",
+  otp_expired: "That code has expired. Ask for a new one, or let reception verify you.",
+  claim_assist_not_pending: "This record request is no longer waiting. Refresh the list.",
+  evidence_required: "Confirm you saw an original ID document and that the photo matches before linking.",
 };
 
 /**
@@ -224,6 +234,16 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   slot_taken: 409,
   idempotency_conflict: 409,
   cnic_matches_existing_record: 409,
+  // wave13:T1
+  invalid_entry_answer: 400,
+  illegal_onboarding_transition: 409,
+  invalid_onboarding_path: 400,
+  minimum_identity_required: 409,
+  version_conflict: 409,
+  invalid_identifier: 400,
+  otp_expired: 410,
+  claim_assist_not_pending: 409,
+  evidence_required: 400,
   safety_findings_changed: 409,
   patient_already_merged: 409,
   application_not_pending: 409,

@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   Activity,
   Calendar,
+  ClipboardList,
   Eye,
   FileHeart,
   FlaskConical,
@@ -17,7 +18,9 @@ import {
   QrCode,
   Receipt,
   ShieldCheck,
+  Smile,
   Stethoscope,
+  TestTube,
   User,
   Users,
   X,
@@ -28,9 +31,12 @@ export type PatientNavKey =
   | "card"
   | "records"
   | "reports"
+  | "health-history"
   | "medications"
-  | "symptom-check"
+  | "find-care"
   | "appointments"
+  | "lab-tests"
+  | "dental"
   | "messages"
   | "family"
   | "feedback"
@@ -54,17 +60,20 @@ export const PATIENT_NAV_GROUPS: readonly PatientNavGroup[] = [
     heading: "My health",
     items: [
       { key: "insights", href: "/patient", label: "Health overview" },
+      { key: "health-history", href: "/patient/health-history", label: "Health history" },
       { key: "card", href: "/patient/card", label: "Health card" },
       { key: "records", href: "/patient/records", label: "My records" },
       { key: "reports", href: "/patient/reports", label: "Lab reports" },
       { key: "medications", href: "/patient/medications", label: "Medicines" },
-      { key: "symptom-check", href: "/patient/symptom-check", label: "Symptom check" },
+      { key: "find-care", href: "/patient/find-care", label: "Find care" },
     ],
   },
   {
     heading: "Care and bills",
     items: [
       { key: "appointments", href: "/patient/appointments", label: "Appointments" },
+      { key: "lab-tests", href: "/patient/lab-tests", label: "Lab tests" },
+      { key: "dental", href: "/patient/dental", label: "Dental treatment" },
       { key: "messages", href: "/patient/messages", label: "Care team messages" },
       { key: "family", href: "/patient/family", label: "Family and caregivers" },
       { key: "feedback", href: "/patient/feedback", label: "Feedback and support" },
@@ -91,9 +100,12 @@ const ICONS: Record<PatientNavKey, React.ComponentType<{ className?: string }>> 
   card: QrCode,
   records: FileHeart,
   reports: FlaskConical,
+  "health-history": ClipboardList,
   medications: Pill,
-  "symptom-check": Stethoscope,
+  "find-care": Stethoscope,
   appointments: Calendar,
+  "lab-tests": TestTube,
+  dental: Smile,
   messages: MessageSquare,
   family: Users,
   feedback: MessageSquareHeart,

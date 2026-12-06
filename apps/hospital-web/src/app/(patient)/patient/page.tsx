@@ -7,11 +7,11 @@ import {
   FlaskConical,
   Pill,
   ShieldCheck,
-  UserPlus,
 } from "lucide-react";
 import { NextVisit, readNextVisit } from "@/components/patient/next-visit";
 import { type CarePlanRecord } from "@/components/care-plans-panel";
 import { MotionEnter } from "@/components/motion/motion-enter";
+import { OnboardingCard } from "@/components/patient/onboarding-card";
 import { PatientCarePlansCard } from "@/components/patient/patient-care-plans-card";
 import {
   formatPatientFullName,
@@ -25,6 +25,8 @@ import {
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { SectionCard } from "@/components/ui/section-card";
+import { onboardingCard } from "@/lib/patient-onboarding.mjs";
+import { readOnboardingState } from "@/lib/patient-onboarding-state";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export const instant = false;
@@ -71,7 +73,7 @@ type ConsentRow = {
 export default async function PatientInsightsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ days?: string }>;
+  searchParams: Promise<{ days?: string; ok?: string }>;
 }) {
   const sp = await searchParams;
   const windows = [7, 14, 30, 90] as const;
@@ -82,6 +84,7 @@ export default async function PatientInsightsPage({
   const fullName = formatPatientFullName(patient, ctx?.email);
 
   const supabase = await createServerSupabase();
+  const setupCard = ctx?.error ? null : onboardingCard(await readOnboardingState(supabase));
 
   const [analyticsRes, consentsRes, carePlansRes, nextVisit, latestReportRes] = patient
     ? await Promise.all([
@@ -138,26 +141,13 @@ export default async function PatientInsightsPage({
         {patient && <p className="mt-1 text-sm text-ink-2">{fullName}</p>}
       </header>
 
-      {!patient && !ctx?.error && (
+      {sp.ok === "record_linked" && (
+        <Banner>Your clinic record is now linked to your account.</Banner>
+      )}
+
+      {setupCard && (
         <MotionEnter>
-          <SectionCard
-            title="Link your clinic record"
-            description="Add your details or enter the code your clinic gave you."
-            action={
-              <Link
-                href="/patient/profile"
-                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg hover:bg-accent-hover"
-              >
-                <UserPlus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Link my record</span>
-              </Link>
-            }
-          >
-            <p className="text-sm leading-relaxed text-ink-2">
-              Once your record is linked, your visits and health card will
-              appear here.
-            </p>
-          </SectionCard>
+          <OnboardingCard {...setupCard} />
         </MotionEnter>
       )}
 

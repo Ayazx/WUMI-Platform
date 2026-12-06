@@ -40,7 +40,7 @@ export async function registerPatient(
         display_name: fullName,
         full_name: fullName,
       },
-      emailRedirectTo: `${APP_URL}/login?ok=registered`,
+      emailRedirectTo: `${APP_URL}/login?ok=registered&next=/patient/welcome`,
     },
   });
 
@@ -55,7 +55,7 @@ export async function registerPatient(
   }
 
   if (data.session) {
-    redirect("/patient");
+    redirect("/patient/welcome");
   }
 
   return { error: null, needsVerification: true };

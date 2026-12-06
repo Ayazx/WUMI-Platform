@@ -17,8 +17,8 @@ export default function RegisterPage() {
   return (
     <AuthPortalShell
       eyebrow="PATIENT PORTAL"
-      heading="Already have a clinic record?"
-      subcopy="Ask your clinic for a claim code. After you sign in, enter the code in the patient portal to link your existing record."
+      heading="Been to a Wumi clinic before?"
+      subcopy="Create your account first. Next, we'll ask if a clinic already registered you and help you link that record, or set up a new profile."
     >
       <div className="wumi-enter w-full max-w-md rounded-[var(--radius-lg)] border border-line bg-raised p-5 sm:p-8 shadow-[var(--lift-md)]">
         <div className="mb-7">
@@ -140,6 +140,16 @@ export default function RegisterPage() {
             className="font-medium text-accent-ink transition-colors hover:underline"
           >
             Sign in
+          </Link>
+        </p>}
+
+        {!state.needsVerification && <p className="mt-3 flex items-center justify-between gap-2 text-xs text-ink-3">
+          <span>Are you a doctor or dentist?</span>
+          <Link
+            href="/join"
+            className="font-medium text-accent-ink transition-colors hover:underline"
+          >
+            Join as a practitioner
           </Link>
         </p>}
       </div>
