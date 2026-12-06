@@ -48,3 +48,32 @@ test("saved results preserve zero, false, qualitative codes, free text and one-s
   assert.equal(canEditSavedResult({ value_boolean: false }, "quantity"), false);
   assert.equal(canEditSavedResult({ value_quantity: 8, interpretation_overridden: true }, "quantity"), false);
 });
+
+test("the report projection verifies the order scope and preserves narrative or attachment values", async () => {
+  const { readLabReportContent, isReleasedLabReport } = await import("../src/lib/lab-report.ts");
+  const projection = {
+    id: "report",
+    service_request_id: "order",
+    status: "corrected",
+    issued_at: null,
+    collected_at: null,
+    specimen_type: null,
+    conclusion: "Visible conclusion",
+    attachments: [{ id: "file", title: "Lab report", mime: "application/pdf" }],
+    observations: [],
+  };
+  const client = { rpc: async (name, params) => {
+    assert.equal(name, "api_get_lab_report_content");
+    assert.deepEqual(params, { p_diagnostic_report_id: "report" });
+    return { data: projection, error: null };
+  } };
+  const { content, error } = await readLabReportContent(client, "report", "order");
+  assert.equal(error, null);
+  assert.equal(content.conclusion, "Visible conclusion");
+  assert.equal(content.attachments[0].id, "file");
+  assert.equal(isReleasedLabReport(content.status), true);
+  assert.equal(isReleasedLabReport("preliminary"), false);
+  const foreign = await readLabReportContent(client, "report", "different-order");
+  assert.equal(foreign.content, null);
+  assert.equal(foreign.error, "report_data_unavailable");
+});

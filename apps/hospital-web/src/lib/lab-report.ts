@@ -186,3 +186,47 @@ export function canEditSavedResult(
     ? Boolean(result.value_codeable_code)
     : result.value_quantity != null && !result.value_codeable_code;
 }
+
+type LabReportAttachment = { id: string; title: string | null; mime: string | null };
+export type LabReportContent = {
+  status: string;
+  issued_at: string | null;
+  collected_at: string | null;
+  specimen_type: string | null;
+  conclusion: string | null;
+  attachments: LabReportAttachment[];
+  observations: LabObservation[];
+};
+
+export function isReleasedLabReport(status: string): boolean {
+  return finalStatuses.has(status);
+}
+
+export async function readLabReportContent(
+  supabase: SupabaseClient,
+  reportId: string,
+  orderId: string,
+): Promise<{ content: LabReportContent | null; error: string | null }> {
+  if (!reportId) return { content: null, error: null };
+  const { data, error } = await supabase.rpc("api_get_lab_report_content", {
+    p_diagnostic_report_id: reportId,
+  });
+  if (error) return { content: null, error: error.message };
+
+  const nullableText = (value: unknown) => value === null || typeof value === "string";
+  if (
+    data?.id !== reportId ||
+    data.service_request_id !== orderId ||
+    typeof data.status !== "string" ||
+    ![data.issued_at, data.collected_at, data.specimen_type, data.conclusion].every(nullableText) ||
+    !isLabObservationList(data.observations) ||
+    !Array.isArray(data.attachments) ||
+    data.attachments.some((file: LabReportAttachment | null) =>
+      !file || typeof file.id !== "string" || !file.id || !nullableText(file.title) || !nullableText(file.mime)
+    )
+  ) {
+    return { content: null, error: "report_data_unavailable" };
+  }
+
+  return { content: data as LabReportContent, error: null };
+}

@@ -92,6 +92,16 @@ test("a clinician orders, the lab results and releases, the result is final", as
   // G-10: a saved result is still provisional until a clinician signs it.
   await expect(lab.getByText(/Saved results are provisional\./i)).toBeVisible();
 
+  await lab.getByRole("link", { name: "Review saved results" }).click();
+  await expect(lab.getByText(/required measurements missing/i)).toBeVisible();
+  await expect(lab.getByRole("button", { name: "Sign and release" })).toHaveCount(0);
+  await lab.getByRole("link", { name: "Return to result entry" }).click();
+  for (const [code, value] of [["789-8", "4.55"], ["787-2", "88.1"], ["785-6", "29.0"], ["786-4", "32.9"]]) {
+    await lab.getByLabel(`Value for ${code}`).fill(value);
+  }
+  await lab.getByRole("button", { name: "Save draft results" }).click();
+  await expect(lab.getByRole("status")).toContainText("Saved 4 result");
+
   // Signing is a step-up: the RPC refuses without a freshly verified password.
   await lab.getByRole("link", { name: "Review saved results" }).click();
   const release = lab.locator("form").filter({ has: lab.getByRole("button", { name: "Sign and release" }) });
@@ -117,6 +127,12 @@ test("a pharmacist claims a prescription and dispenses it", async ({ browser }) 
   await openChart(doctor);
   await doctor.locator("summary").filter({ hasText: /^Prescription$/ }).click();
   await doctor.getByLabel("Medicine", { exact: true }).selectOption({ label: "Paracetamol 500mg tablet" });
+  await doctor.getByLabel("Route of administration").fill("oral");
+  await doctor.getByLabel("Amount per dose").fill("1");
+  await doctor.getByLabel("Dose unit").selectOption("tablet");
+  await doctor.getByLabel("Frequency").selectOption("OD");
+  await doctor.getByLabel("Duration (days)").fill("7");
+  await doctor.getByLabel("Dispense quantity").fill("7");
   await doctor.getByRole("button", { name: "Send prescription" }).click();
   await expect(doctor.getByRole("status").filter({ hasText: /Prescription written/i })).toBeVisible({ timeout: 30_000 });
 

@@ -10,6 +10,7 @@ const CATEGORY_LABELS: Record<CarePlanRecord["category"], string> = {
   renal: "Renal",
   maternal: "Maternal",
   general: "General",
+  rehabilitation: "Rehabilitation",
 };
 
 /** Whole days from `toIso` to `fromIso` (both YYYY-MM-DD). Positive = `fromIso` is later. */
@@ -39,6 +40,7 @@ export function PatientCarePlansCard({
   todayIso = new Date().toISOString().slice(0, 10),
 }: PatientCarePlansCardProps) {
   const activePlans = plans.filter((p) => p.status === "active" || p.status === "on_hold");
+  const dischargedPlans = plans.filter((p) => p.category === "rehabilitation" && p.status === "completed");
 
   return (
     <MotionEnter>
@@ -102,6 +104,19 @@ export function PatientCarePlansCard({
               </li>
             ))}
           </ul>
+        )}
+        {dischargedPlans.length > 0 && (
+          <div className="mt-4 space-y-3 border-t border-line pt-3">
+            <h3 className="text-sm font-semibold text-ink">Rehabilitation discharge instructions</h3>
+            <ul className="space-y-3">
+              {dischargedPlans.map(plan => (
+                <li key={plan.id} className="rounded-[var(--radius-sm)] border border-line p-3 text-sm">
+                  <p className="font-semibold text-ink">{plan.title}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-ink-2">{plan.care_instructions}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
         )}
       </section>
     </MotionEnter>

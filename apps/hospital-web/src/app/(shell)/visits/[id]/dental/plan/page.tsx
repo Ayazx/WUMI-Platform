@@ -8,17 +8,41 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { selectedFacility } from "@/lib/facility-context";
 import { formatMoney } from "@/lib/money.mjs";
 import { dentalStageButton, dentalStageWorkspaceEnabled, type DentalStage } from "@/lib/dental-stage";
-import { createDentalPlan, linkDentalPlanStage } from "./actions";
+import { acceptStageLabCase, addStageLabCase, createDentalPlan, linkDentalPlanStage } from "./actions";
 
 type Plan = { id: string; title: string };
+type LabCase = {
+  id: string;
+  reference: string;
+  status: "due" | "dispatched" | "received" | "remake";
+  version: number;
+  due_at: string;
+  accepted_at: string | null;
+};
 type Stage = DentalStage & {
   plan_id: string | null;
   appointment_id: string | null;
   appointment_status: string | null;
   appointment_start: string | null;
+  lab_cases?: LabCase[];
 };
 type Booking = { id: string; start_time: string };
 const field = "rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-2 text-sm text-ink";
+const labStatus = {
+  due: "Awaiting dispatch",
+  dispatched: "Dispatched",
+  received: "Received, acceptance pending",
+  remake: "Remake requested",
+};
+const labErrors: Record<string, string> = {
+  dental_case_link_unavailable: "Save the stage with a current dental fitting before adding the lab case.",
+  dental_case_not_received: "The lab work needs to be marked received before you can accept it.",
+  stale_dental_case: "The lab case changed. Review its current status and try again.",
+  stage_completed: "This stage or lab acceptance is already complete.",
+  facility_frozen: "Contact your administrator to update a paused facility.",
+  invalid_dental_case_due_time: "Enter a valid time in the facility’s time zone.",
+  request_conflict: "This attempt changed after submission. Review the existing case before retrying.",
+};
 
 export default async function DentalPlans({ params, searchParams }: {
   params: Promise<{ id: string }>;
@@ -47,7 +71,10 @@ export default async function DentalPlans({ params, searchParams }: {
     <div className="space-y-5">
       <PageHeader title="Treatment plan" subtitle="Group priced procedures and assign the visits you have booked." backHref={`/visits/${id}/dental`} backLabel="Back to dental treatment" />
       {saved === "yes" && <Banner>Plan saved.</Banner>}
-      {(saved === "no" || err) && <Banner tone="warn">The plan could not be saved. Check treatment access and the selected appointment.</Banner>}
+      {saved === "lab-added" && <Banner>Lab case linked to the treatment stage and fitting.</Banner>}
+      {saved === "lab-accepted" && <Banner>Lab work accepted. Sign completion after the treatment is performed.</Banner>}
+      {(saved === "no" || err) && <Banner tone="warn">{err && Object.hasOwn(labErrors, err)
+        ? labErrors[err] : "The change could not be saved. Check treatment access and the selected appointment."}</Banner>}
       {!result?.data?.ok ? <Banner tone="warn">The plan is unavailable. Verify the selected facility and visit access.</Banner> : (
         <>
           {editable && (
@@ -67,8 +94,46 @@ export default async function DentalPlans({ params, searchParams }: {
                     <li key={stage.id} className="space-y-2 py-3">
                       <p className="font-medium">{stage.service_label} · Tooth {stage.tooth}</p>
                       <p className="text-sm text-ink-3">{stage.completed_at ? "Completed" : stage.decision} · {formatMoney(Number(stage.price), stage.currency)}</p>
+                      {stage.estimate_acknowledged_at && (
+                        <p className="text-sm text-ink-3">Estimate acknowledged {formatDate.format(new Date(stage.estimate_acknowledged_at))}</p>
+                      )}
                       {stage.appointment_start && (
                         <p className="text-sm text-ink-3">{formatDate.format(new Date(stage.appointment_start))} · {stage.appointment_status}</p>
+                      )}
+                      {stage.lab_cases?.map(item => (
+                        <div key={item.id} className="grid gap-2 rounded-[var(--radius-sm)] border border-line p-3 text-sm sm:flex sm:items-center sm:justify-between">
+                          <div>
+                            <p className="font-medium">Lab reference {item.reference}</p>
+                            <p className="text-ink-3">{item.accepted_at
+                              ? `Accepted ${formatDate.format(new Date(item.accepted_at))}`
+                              : `${labStatus[item.status]} · Due ${formatDate.format(new Date(item.due_at))}`}</p>
+                          </div>
+                          {editable && !stage.completed_at && item.status === "received" && !item.accepted_at && (
+                            <form action={acceptStageLabCase.bind(null, id)}>
+                              <input type="hidden" name="case" value={item.id} />
+                              <input type="hidden" name="version" value={item.version} />
+                              <SubmitButton className={dentalStageButton}>Accept lab work</SubmitButton>
+                            </form>
+                          )}
+                        </div>
+                      ))}
+                      {editable && !stage.completed_at && stage.appointment_id
+                        && ["booked", "arrived", "checked-in"].includes(stage.appointment_status ?? "")
+                        && !stage.lab_cases?.length && (
+                        <details className="rounded-[var(--radius-sm)] border border-line p-3 text-sm">
+                          <summary className="cursor-pointer font-medium">Add lab case for this fitting</summary>
+                          <form className="mt-3 flex flex-wrap items-end gap-2" action={addStageLabCase.bind(null, id)}>
+                            <input type="hidden" name="stage" value={stage.id} />
+                            <input type="hidden" name="appointment" value={stage.appointment_id} />
+                            <input type="hidden" name="request" value={randomUUID()} />
+                            <label className="grid gap-1">Laboratory<input name="lab" className={field} required maxLength={100} /></label>
+                            <label className="grid gap-1">Lab reference<input name="reference" className={field} required maxLength={48} /></label>
+                            <label className="grid gap-1">Due in {result.data.timezone}
+                              <input type="datetime-local" name="due" className={field} required />
+                            </label>
+                            <SubmitButton className={dentalStageButton}>Add linked lab case</SubmitButton>
+                          </form>
+                        </details>
                       )}
                       {editable && !stage.completed_at && plans.length > 0 && (
                         <form className="flex flex-wrap items-end gap-2" action={linkDentalPlanStage.bind(null, id)}>

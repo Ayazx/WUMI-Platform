@@ -1,6 +1,6 @@
 import { ABNORMAL_FLAGS, CRITICAL_FLAGS, ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
-import { canEditSavedResult, isLabObservationList, resolveOrderReport, savedRange, savedResultValue, type LabObservation, type LabOrder } from "@/lib/lab-report";
+import { canEditSavedResult, isLabObservationList, isReleasedLabReport, readLabReportContent, resolveOrderReport, savedRange, savedResultValue, type LabOrder } from "@/lib/lab-report";
 import "./report-print.css";
 import { readReportAlertStatus } from "@/lib/notification-actions";
 import { WumiLogo } from "@/components/brand/wumi-logo";
@@ -33,6 +33,7 @@ import {
   holdLabOrder,
   rejectLabOrder,
   releaseReport,
+  openLabAttachment,
   saveResults,
 } from "./actions";
 
@@ -42,6 +43,7 @@ type Component = {
   component_system: string;
   component_code: string;
   default_unit: string | null;
+  required_for_structured_release?: boolean;
   display_order: number;
 };
 
@@ -126,6 +128,11 @@ function tatBadgeClass(tone: TatTone): string {
   return "border-line-strong bg-raised text-ink-2";
 }
 
+function formatLabReportDate(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Unavailable" : date.toISOString();
+}
+
 export default async function LabResultPage({
   params,
   searchParams,
@@ -184,27 +191,34 @@ export default async function LabResultPage({
   const report = await resolveOrderReport(supabase, order, orderId);
   const reportId = report.id;
 
+  const { content, error: contentError } = await readLabReportContent(supabase, reportId, orderId);
+  const released = content !== null && isReleasedLabReport(content.status);
+  const active = order.status === "active" && !released && !contentError
+    && (!content || ["registered", "partial", "preliminary"].includes(content.status));
+  const reviewing = active && sp.view === "review";
+  const editResults = active && !reviewing;
   const [components, draft] = await Promise.all([
-    supabase
-      .from("panel_components")
-      .select("component_system, component_code, default_unit, display_order")
-      .eq("panel_system", order.code_system)
-      .eq("panel_code", order.code_code)
-      .order("display_order"),
-    reportId
+    active
+      ? supabase
+          .from("panel_components")
+          .select("component_system, component_code, default_unit, display_order, required_for_structured_release")
+          .eq("panel_system", order.code_system)
+          .eq("panel_code", order.code_code)
+          .order("display_order")
+      : Promise.resolve({ data: [], error: null }),
+    reportId && !released && !contentError
       ? supabase.rpc("api_get_lab_result_draft", {
           p_diagnostic_report_id: reportId,
         })
-      : Promise.resolve({ data: [] as LabObservation[], error: null }),
+      : Promise.resolve({ data: content?.observations ?? [], error: null }),
   ]);
 
   const rows = (Array.isArray(components.data) ? components.data : []) as Component[];
 
-  // Reference ranges come from the seeded catalog, which is explicitly a
-  // LAB-CONFIRMABLE PREFILL and NOT authoritative (DF-48). Showing it is the point: a tech entering
-  // a haemoglobin must see what normal looks like. Sending it with the value is what lets the
-  // database flag the result, which it can only do when it has a range to compare against.
-  const { data: rangeRows, error: rangeError } = rows.length
+  // Do not apply the legacy generic prefill to the new structured release templates.
+  // A clinically validated local range is a separate dependency.
+  const requiresValidatedRanges = rows.some(row => row.required_for_structured_release);
+  const { data: rangeRows, error: rangeError } = rows.length && !requiresValidatedRanges
     ? await supabase
         .from("analyte_reference_catalog")
         .select("loinc_code, unit, sex, normal_low, normal_high")
@@ -250,14 +264,20 @@ export default async function LabResultPage({
     }
   }
   const saved = isLabObservationList(draft.data) ? draft.data : [];
-  const released = report.final || order.status === "completed";
-  const active = order.status === "active" && !released;
-  const resultError = report.error ?? draft.error?.message ?? (!isLabObservationList(draft.data) ? "report_data_unavailable" : null)
-    ?? (active && sp.view !== "review" ? components.error?.message ?? (!Array.isArray(components.data) ? "report_data_unavailable" : null) ?? catalogError : null);
-  const reviewing = active && sp.view === "review";
-  const editResults = active && !reviewing;
+  const resultError = report.error ?? contentError ?? draft.error?.message
+    ?? (!isLabObservationList(draft.data) ? "report_data_unavailable" : null)
+    ?? (active ? components.error?.message ?? (!Array.isArray(components.data) ? "report_data_unavailable" : null) ?? catalogError : null);
+  const hasReportArtifact = Boolean(content?.conclusion?.trim() || content?.attachments.length);
+  const hasStructuredResults = saved.some(result => result.status !== "entered-in-error");
+  const missingRequired = reviewing && hasStructuredResults ? rows.filter(row =>
+    row.required_for_structured_release && !saved.some(result =>
+      result.code === row.component_code && result.code_system === row.component_system
+      && result.status !== "entered-in-error" && Number.isFinite(result.value_quantity)
+      && result.unit === row.default_unit)
+  ) : [];
+  const missingReleasedPayload = released && !resultError && !hasReportArtifact && saved.length === 0;
   const orderTat = active ? formatOrderTat(order.authored_on, order.priority) : null;
-  const backHref = released ? "/lab?view=history" : "/lab?view=progress";
+  const backHref = released || order.status === "completed" ? "/lab?view=history" : "/lab?view=progress";
 
   const flaggedAnalytes: FlaggedAnalyte[] = saved.flatMap((result) => {
     const flag = (result.interpretation ?? "").trim().toUpperCase();
@@ -326,15 +346,15 @@ export default async function LabResultPage({
                 <span>{abnormalCount} abnormal</span>
               </span>
             ) : null}
-            <StatusBadge status={released ? "signed" : order.status} />
-            {(released || reviewing) && !resultError && <PrintButton label={released ? "Print lab report" : "Print provisional results"} />}
+            <StatusBadge status={released ? content?.status ?? "signed" : order.status} />
+            {(released || reviewing) && !resultError && !missingReleasedPayload && <PrintButton label={released ? "Print lab report" : "Print provisional results"} />}
           </div>
         }
       />
 
       {/* The database owns release state; this label only restates it. Unsigned results are never
           presented as final, even after they have been saved and are readable. */}
-      {!released && (
+      {!released && !resultError && (
         <div className="flex items-start gap-3 rounded-[var(--radius-md)] border border-warn/45 bg-warn-surface px-4 py-3 text-warn shadow-[var(--lift-sm)]">
           <ShieldAlert
             className="mt-0.5 h-4 w-4 shrink-0"
@@ -379,6 +399,32 @@ export default async function LabResultPage({
         />
       )}
 
+      {content && !resultError && (hasReportArtifact || content.collected_at || content.issued_at || content.specimen_type) && (
+        <SectionCard title="Report details" titleId="lab-report-details-heading">
+          <dl className="grid gap-3 text-sm sm:grid-cols-3">
+            {[
+              ["Specimen", content.specimen_type?.replaceAll("_", " ")],
+              ["Collected", content.collected_at && formatLabReportDate(content.collected_at)],
+              ["Issued", content.issued_at && formatLabReportDate(content.issued_at)],
+            ].map(([label, value]) => value && <div key={label}><dt className="font-semibold text-ink">{label}</dt><dd className="text-ink-2">{value}</dd></div>)}
+          </dl>
+          {content.conclusion?.trim() && <div className="mt-4">
+            <h3 className="font-semibold text-ink">Laboratory conclusion</h3>
+            <p className="mt-1 whitespace-pre-wrap break-words text-sm text-ink-2">{content.conclusion}</p>
+          </div>}
+          {content.attachments.length > 0 && <ul className="mt-4 space-y-2" aria-label="Report attachments">
+            {content.attachments.map((file) => <li key={file.id}>
+              <form action={openLabAttachment}>
+                <input type="hidden" name="orderId" value={orderId} />
+                <input type="hidden" name="attachmentId" value={file.id} />
+                <span className="mr-3 break-words text-sm text-ink">{file.title || "Report attachment"}</span>
+                <SubmitButton className="print:hidden text-sm font-semibold text-accent-ink underline">Open attachment</SubmitButton>
+              </form>
+            </li>)}
+          </ul>}
+        </SectionCard>
+      )}
+
       <SectionCard
         title={released ? "Released results" : editResults ? "Enter results" : "Saved results"}
         titleId="analyte-results-heading"
@@ -413,6 +459,7 @@ export default async function LabResultPage({
                 return (
                   <div key={code} className="grid gap-3 p-4 sm:grid-cols-3 sm:items-center">
                     <label htmlFor={fieldId} className="break-words font-semibold text-ink">{name}
+                      {c.required_for_structured_release && <span className="ml-2 text-xs text-ink-2">Required for release</span>}
                       <span className="block font-mono text-xs font-normal text-ink-3">{code}</span>
                     </label>
                     <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -443,12 +490,16 @@ export default async function LabResultPage({
             </div>
             <div className="flex flex-wrap items-center gap-4 border-t border-line p-4 print:hidden">
               <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg">Save draft results</SubmitButton>
-              {reportId && saved.length > 0 && <Link className="text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}?view=review`}>Review saved results</Link>}
+              {reportId && (saved.length > 0 || (content?.attachments.length ?? 0) > 0) && <Link className="text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}?view=review`}>Review saved results</Link>}
             </div>
           </form>
         ) : saved.length === 0 ? (
-          <EmptyState icon={<FlaskConical aria-hidden="true" />} title={editResults ? "No measurements configured for this panel" : "No saved results available"}
-            description={editResults ? "Check the order and panel setup with your laboratory lead." : "This report has no saved values available to display."} />
+          missingReleasedPayload ? (
+            <div className="p-4"><Banner tone="danger">This report was released without a readable result or attachment. Contact the laboratory to verify the original report.</Banner></div>
+          ) : (
+            <EmptyState icon={<FlaskConical aria-hidden="true" />} title={editResults ? "No measurements configured for this order" : hasReportArtifact ? "No structured measurements" : "No saved results available"}
+              description={editResults ? "Check the order and catalog setup with your laboratory lead." : hasReportArtifact ? "The recorded conclusion or attachment is listed above." : "This report has no saved values available to display."} />
+          )
         ) : (
           <dl className="divide-y divide-line">
             {saved.map((result, index) => {
@@ -473,17 +524,19 @@ export default async function LabResultPage({
         )}
       </SectionCard>
 
-      {editResults && !resultError && !rows.length && reportId && saved.length > 0 &&
+      {editResults && !resultError && !rows.length && reportId && (saved.length > 0 || (content?.attachments.length ?? 0) > 0) &&
         <Link className="print:hidden text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}?view=review`}>Review saved results</Link>}
       {reviewing && <Link className="print:hidden text-sm font-semibold text-accent-ink underline" href={`/lab/${orderId}`}>Return to result entry</Link>}
-      {reviewing && !resultError && saved.some(result => result.status !== "entered-in-error") && reportId && (
+      {reviewing && !resultError && (saved.some(result => result.status !== "entered-in-error") || (content?.attachments.length ?? 0) > 0) && reportId && (
         <SectionCard
           title="Sign and release report"
           titleId="sign-release-heading"
-          description="Confirm your password to release these saved results to the patient and ordering clinician."
+          description={missingRequired.length ? "Complete the required panel measurements before release." : "Confirm your password to release the saved report to the patient and ordering clinician."}
           className="print:hidden"
         >
-          <form action={releaseReport} className="max-w-xl">
+          {missingRequired.length > 0 ? (
+            <Banner tone="warn">Required measurement{missingRequired.length === 1 ? "" : "s"} missing: {missingRequired.map(row => names.get(row.component_code) ?? row.component_code).join(", ")}.</Banner>
+          ) : <form action={releaseReport} className="max-w-xl">
             <input type="hidden" name="orderId" value={orderId} />
             <input type="hidden" name="reportId" value={reportId} />
             <div className="flex flex-wrap items-center gap-3">
@@ -505,7 +558,7 @@ export default async function LabResultPage({
                 <span>Sign and release</span>
               </SubmitButton>
             </div>
-          </form>
+          </form>}
         </SectionCard>
       )}
 

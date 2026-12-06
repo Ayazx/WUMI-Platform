@@ -536,18 +536,19 @@ a.bg-accent,
   box-shadow: var(--lift-md);
 }
 
-.workstation-loader-ring {
-  border: 1px solid var(--line);
-  border-block-start-color: var(--brand-mark-dot);
-}
-
 @media (prefers-reduced-motion: no-preference) {
-  .workstation-loader-ring {
-    animation: workstation-ring 1.8s ease-in-out infinite;
+  .workstation-loader-logo .wumi-mark-stroke {
+    stroke: var(--brand-mark-dot);
+    stroke-width: 160;
+    stroke-linecap: round;
+    stroke-dasharray: 9 91;
+    animation: workstation-trail 2.4s linear 3;
+    animation-fill-mode: forwards;
   }
 }
 
-@keyframes workstation-ring {
-  0%, 100% { opacity: .4; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.04); }
+@keyframes workstation-trail {
+  from { stroke-dashoffset: 100; }
+  85% { stroke-opacity: 1; }
+  to { stroke-dashoffset: 0; stroke-opacity: 0; }
 }

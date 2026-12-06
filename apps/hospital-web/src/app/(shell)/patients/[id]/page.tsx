@@ -1,3 +1,5 @@
+import { RoomingReadings } from "../../queue/rooming/readings";
+import type { RoomingRecord } from "../../queue/rooming/measurements";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
 import { ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
@@ -45,7 +47,9 @@ import { PrescriptionSafetyPreview } from "@/components/prescription-safety-prev
 import type { PrescriptionRefillItem } from "@/components/patient/patient-refills-and-adherence";
 import { PrintButton } from "@/components/print-button";
 import { RefillRequestsPanel } from "@/components/refill-requests-panel";
-import { SoapQuickFill } from "@/components/soap-quick-fill";
+import { ConsultationEditor } from "@/components/consultation-editor";
+import { ConsultationDiagnosis, type DiagnosisEntry } from "@/components/consultation-diagnosis";
+import { readConsultationDocument } from "@/lib/consultation";
 import {
   VitalsTrendStrip,
   type RawObservation,
@@ -73,16 +77,6 @@ import {
 export const instant = false;
 
 type FacilityOption = { id: string; name: string };
-
-const COMMON_ICD10_DIAGNOSES: readonly [string, string][] = [
-  ["I10", "Essential hypertension"],
-  ["E11.9", "Type 2 diabetes mellitus"],
-  ["J06.9", "Acute upper respiratory infection"],
-  ["A90", "Dengue fever"],
-  ["D50.9", "Iron deficiency anaemia"],
-  ["K29.7", "Gastritis"],
-  ["K02.9", "Dental caries"],
-];
 
 function normalizeFacilities(raw: unknown): FacilityOption[] {
   const list = Array.isArray(raw)
@@ -376,7 +370,8 @@ function buildTimelineEvents({
   for (const v of visits) {
     if (seenIds.has(`encounter:${v.id}`)) continue;
     seenIds.add(`encounter:${v.id}`);
-    const detail = [v.assessment, v.note].filter(Boolean).join(" — ");
+    const separateAssessment = v.assessment && !v.note?.includes(`Assessment: ${v.assessment}`) ? v.assessment : null;
+    const detail = [separateAssessment, v.note].filter(Boolean).join(" — ");
     events.push({
       id: `encounter:${v.id}`,
       category: "encounter",
@@ -914,6 +909,62 @@ export default async function PatientPage({
     writePermissions.filter((row) => row.granted).map((row) => row.permission),
   );
   const permissionUnavailable = writePermissions.some((row) => row.unavailable);
+  const [consultationRead, diagnosisCatalog, roomingRead] = draft && activeFacility && canWrite.has("encounter.write")
+    ? await Promise.all([
+        supabase.rpc("api_read_consultation", {
+          p_encounter_id: draft.id,
+          p_organization_id: activeFacility.organization_id,
+        }),
+        supabase.from("codes").select("code,display,aliases")
+          .eq("system", "http://hl7.org/fhir/sid/icd-10").order("display").limit(500),
+        supabase.rpc("api_get_consultation_rooming", {
+          p_encounter_id: draft.id,
+          p_organization_id: activeFacility.organization_id,
+        }),
+      ])
+    : [null, null, null];
+  const rooming = roomingRead?.data as RoomingRecord | null;
+  const diagnosisEntries: DiagnosisEntry[] = Array.isArray(diagnosisCatalog?.data) ? diagnosisCatalog.data : [];
+  const consultationDocument = readConsultationDocument(consultationRead?.data?.document);
+  const consultationUnavailable = Boolean(draft && (
+    consultationRead?.error
+    || !consultationRead?.data
+    || consultationRead.data.updated_at !== draft.updated_at
+    || (consultationRead.data.document && !consultationDocument)
+  ));
+  const currentConsultationContext = [
+    {
+      label: "Recent visits",
+      entries: visitsUnavailable ? null : visits.filter((visit) => visit.id !== draft?.id).slice(0, 3)
+        .map((visit) => visit.reason?.trim() || "Visit recorded"),
+    },
+    {
+      label: "Active problems",
+      entries: Array.isArray(s.active_problems)
+        ? s.active_problems.slice(0, 3).map((row) => String(row.code_display ?? row.display ?? "Recorded problem"))
+        : null,
+    },
+    {
+      label: "Recorded medicines",
+      entries: Array.isArray(s.current_medications) ? activeMedicationNames.slice(0, 3) : null,
+    },
+    {
+      label: "Recorded allergies",
+      entries: Array.isArray(s.allergies) ? allergyNames.slice(0, 3) : null,
+    },
+    {
+      label: "Recent results",
+      entries: Array.isArray(s.recent_results) ? s.recent_results.slice(0, 3).map((row) =>
+        String(row.code_display ?? row.display ?? row.title ?? "Recorded result")) : null,
+    },
+    {
+      label: "Open referrals",
+      entries: Array.isArray(facilityReferralsRaw)
+        ? patientReferrals.filter((item) => ["active", "on-hold", "accepted"].includes(item.status))
+          .slice(0, 3).map((item) => item.target_specialty || "Referral under review")
+        : null,
+    },
+  ];
   const returnToVisit =
     sp.visit && draft?.id === sp.visit ? (
       <input type="hidden" name="returnToVisit" value={draft.id} />
@@ -981,6 +1032,25 @@ export default async function PatientPage({
               viewing the clinical history.
             </p>
           )}
+          {canWrite.has("encounter.write") && (
+            <details open className="rounded-[var(--radius-md)] border border-line bg-raised">
+              <summary className="cursor-pointer px-5 py-3 font-semibold text-ink">Chart context for this consultation</summary>
+              <dl className="grid gap-4 border-t border-line p-5 text-sm sm:grid-cols-2 lg:grid-cols-3">
+                {currentConsultationContext.map(({ label, entries }) => (
+                  <div key={label} className="min-w-0">
+                    <dt className="font-semibold text-ink">{label}</dt>
+                    <dd className="mt-1 text-ink-2">
+                      {entries === null ? "Unavailable in this view" : entries.length === 0 ? "No entries visible in this view" : (
+                        <ul className="list-disc space-y-1 break-words pl-4">
+                          {entries.map((entry, index) => <li key={index}>{entry}</li>)}
+                        </ul>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </details>
+          )}
           {/* Encounter Documentation Card */}
           {canWrite.has("encounter.write") && (
             <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
@@ -1002,90 +1072,39 @@ export default async function PatientPage({
                 )}
               </div>
 
-              <form
-                key={draft?.updated_at ?? "new"}
-                action={saveEncounter}
-                className="grid gap-3.5 p-5"
-              >
-                <input type="hidden" name="patientId" value={id} />
-                {returnToVisit}
-                {/* The open draft, if there is one. Without this the form minted a NEW encounter on every
-                save — which is why a patient's history filled with empty in-progress visits. */}
-                <input
-                  type="hidden"
-                  name="encounterId"
-                  value={draft?.id ?? ""}
+              {consultationUnavailable ? (
+                <p role="status" className="p-5 text-sm text-ink-2">
+                  This consultation could not be opened for editing. Check the active facility and refresh the chart before continuing.
+                </p>
+              ) : (
+                <ConsultationEditor
+                  key={draft?.updated_at ?? "new"}
+                  action={saveEncounter}
+                  patientId={id}
+                  encounterId={draft?.id}
+                  requestId={draft ? undefined : crypto.randomUUID()}
+                  expectedUpdatedAt={draft?.updated_at}
+                  reason={draft?.reason ?? ""}
+                  assessment={draft?.assessment ?? ""}
+                  legacyNote={draft?.note ?? ""}
+                  document={consultationDocument}
+                  classCode={consultationRead?.data?.class_code}
+                  stale={consultationRead?.data?.stale === true}
                 />
-                {/* The version this page read. If a colleague saves first, the server refuses rather than
-                letting this form quietly replace their note (G-65). */}
-                <input
-                  type="hidden"
-                  name="expectedUpdatedAt"
-                  value={draft?.updated_at ?? ""}
-                />
-                <div>
-                  <label
-                    className="mb-1 block text-sm font-medium text-ink-2"
-                    htmlFor="encounter-reason"
-                  >
-                    Reason for visit
-                  </label>
-                  <input
-                    id="encounter-reason"
-                    name="reason"
-                    defaultValue={draft?.reason ?? ""}
-                    placeholder="Reason for visit"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <SoapQuickFill
-                  reasonId="encounter-reason"
-                  noteId="encounter-note"
-                  assessmentId="encounter-assessment"
-                />
-                <div>
-                  <label
-                    className="mb-1 block text-sm font-medium text-ink-2"
-                    htmlFor="encounter-note"
-                  >
-                    Clinical note
-                  </label>
-                  <textarea
-                    id="encounter-note"
-                    name="note"
-                    rows={5}
-                    defaultValue={draft?.note ?? ""}
-                    placeholder="Clinical note"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div>
-                  <label
-                    className="mb-1 block text-sm font-medium text-ink-2"
-                    htmlFor="encounter-assessment"
-                  >
-                    Assessment
-                  </label>
-                  <textarea
-                    id="encounter-assessment"
-                    name="assessment"
-                    rows={3}
-                    defaultValue={draft?.assessment ?? ""}
-                    placeholder="Assessment"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-                <div className="pt-1">
-                  <SubmitButton className="w-fit rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg transition-colors duration-150 hover:bg-accent-hover">
-                    {draft ? "Save visit note" : "Start visit and save note"}
-                  </SubmitButton>
-                </div>
-              </form>
+              )}
             </section>
           )}
 
           {draft && (
             <>
+              {rooming?.found && rooming.patient_id === id && (
+                <VisitTask title="Rooming vitals awaiting review">
+                  <div className="space-y-3 p-5">
+                    <p className="text-sm text-ink-2">These staff-captured readings do not become signed clinical observations automatically.</p>
+                    <RoomingReadings batches={rooming.batches} timeZone={rooming.timezone} />
+                  </div>
+                </VisitTask>
+              )}
               <div className="grid items-start gap-3 lg:grid-cols-2">
                 {/* Record Vitals Card */}
                 {canWrite.has("observation.write") && (
@@ -1208,28 +1227,7 @@ export default async function PatientPage({
                         value={draft.id}
                       />
                       <div className="grid gap-3.5 p-5">
-                        <div>
-                          <label
-                            htmlFor="icd10-diagnosis"
-                            className="mb-1 block text-xs font-medium text-ink-3"
-                          >
-                            ICD-10 diagnosis
-                          </label>
-                          <select
-                            id="icd10-diagnosis"
-                            name="diagnosis"
-                            required
-                            defaultValue=""
-                            className={INPUT_CLASS}
-                          >
-                            <option value="">Choose a diagnosis</option>
-                            {COMMON_ICD10_DIAGNOSES.map(([code, display]) => (
-                              <option key={code} value={`${code}|${display}`}>
-                                {code} — {display}
-                              </option>
-                            ))}
-                          </select>
-                        </div>
+                        <ConsultationDiagnosis entries={diagnosisEntries} inputClass={INPUT_CLASS} />
                         <label className="grid gap-1 text-sm font-medium text-ink-2">
                           Diagnosis note (optional)
                           <input
@@ -1331,7 +1329,10 @@ export default async function PatientPage({
                           </p>
                         )}
                         <PrescriptionSafetyPreview
+                          key={draft.id}
                           medications={meds}
+                          encounterId={draft.id}
+                          requestKey={crypto.randomUUID()}
                           allergies={allergyNames}
                           currentMedications={activeMedicationNames}
                           historyAvailable={Boolean(
@@ -1348,7 +1349,6 @@ export default async function PatientPage({
                                 type="number"
                                 min="0.000001"
                                 step="any"
-                                defaultValue="1"
                                 required
                                 className={INPUT_CLASS}
                               />
@@ -1358,8 +1358,10 @@ export default async function PatientPage({
                               <select
                                 name="frequency"
                                 aria-label="Frequency"
+                                required
                                 className={INPUT_CLASS}
                               >
+                                <option value="">Choose frequency</option>
                                 {[
                                   ["OD", "Once daily"],
                                   ["BD", "Twice daily"],
@@ -1379,7 +1381,6 @@ export default async function PatientPage({
                                 aria-label="Duration (days)"
                                 type="number"
                                 min="1"
-                                defaultValue="7"
                                 className={`${INPUT_CLASS} tabular-nums`}
                               />
                             </label>
@@ -1389,8 +1390,9 @@ export default async function PatientPage({
                                 name="dispenseQuantity"
                                 aria-label="Dispense quantity"
                                 type="number"
-                                min="1"
-                                defaultValue="14"
+                                min="0.000001"
+                                step="any"
+                                required
                                 className={`${INPUT_CLASS} tabular-nums`}
                               />
                             </label>
@@ -1399,9 +1401,10 @@ export default async function PatientPage({
                               <select
                                 name="doseUnit"
                                 aria-label="Dose unit"
-                                defaultValue="tablet"
+                                required
                                 className={INPUT_CLASS}
                               >
+                                <option value="">Choose dose unit</option>
                                 {[
                                   "tablet",
                                   "capsule",
@@ -1421,7 +1424,7 @@ export default async function PatientPage({
                             </label>
                           </div>
                           <label className="grid gap-1 text-sm font-medium text-ink-2">
-                            Patient instructions (oral route)
+                            Patient instructions
                             <input
                               name="instructions"
                               placeholder="Instructions (after meals…)"
@@ -1500,7 +1503,7 @@ export default async function PatientPage({
               {/* Sign & Close Encounter Card */}
               {/* The action existed with no control on any screen, so a visit could never be closed: every
                 patient accumulated open in-progress encounters. Signing is what makes a note final. */}
-              {canWrite.has("encounter.write") && (
+              {canWrite.has("encounter.write") && !consultationUnavailable && (
                 <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">
                   <div className="border-b border-line bg-band/60 px-5 py-3.5">
                     <h2 className="text-base font-semibold text-ink">
@@ -1511,6 +1514,7 @@ export default async function PatientPage({
                     <input type="hidden" name="patientId" value={id} />
                     {returnToVisit}
                     <input type="hidden" name="encounterId" value={draft.id} />
+                    <input type="hidden" name="expectedUpdatedAt" value={draft.updated_at} />
                     <p className="mb-4 text-sm leading-relaxed text-ink-2">
                       Signing closes the visit. Later corrections are recorded
                       in a dated addendum.

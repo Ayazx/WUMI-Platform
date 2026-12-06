@@ -1,12 +1,14 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useActionState, useRef, useState, useTransition } from "react";
 import { CalendarPlus, Clock, Loader2 } from "lucide-react";
 import {
   bookMyAppointment,
   fetchAvailableSlotsAction,
   type AvailableSlot,
+  type PatientBookingState,
 } from "@/app/(patient)/patient/appointments/actions";
+import { refusal } from "@/lib/errors";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 export type BookingSubject = {
@@ -35,9 +37,11 @@ function defaultDateStr(): string {
 export function AppointmentBookingForm({
   subjects,
   providers,
+  moveAppointmentId,
 }: {
   subjects: BookingSubject[];
   providers: BookableProvider[];
+  moveAppointmentId?: string;
 }) {
   const firstProvider = providers[0] ?? null;
   const [patientId, setPatientId] = useState(subjects[0]?.patient_id ?? "");
@@ -52,7 +56,13 @@ export function AppointmentBookingForm({
   const [slotsChecked, setSlotsChecked] = useState(false);
   const [slotsError, setSlotsError] = useState<string | null>(null);
   const [selectedSlot, setSelectedSlot] = useState("");
+  const [bookingRequestId, setBookingRequestId] = useState("");
+  const [description, setDescription] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [booking, bookingAction, isBooking] = useActionState<PatientBookingState, FormData>(
+    bookMyAppointment,
+    { requestId: "", error: null, alternatives: [] },
+  );
 
   const requestId = useRef(0);
   const currentProvider =
@@ -71,6 +81,7 @@ export function AppointmentBookingForm({
     setSlots([]);
     setSlotsChecked(false);
     setSelectedSlot("");
+    setBookingRequestId("");
     setSlotsError(null);
   }
 
@@ -105,7 +116,9 @@ export function AppointmentBookingForm({
     );
   }
 
-  const openSlots = slots.filter((s) => !s.taken);
+  const matchingFailure = booking.requestId === bookingRequestId && booking.error;
+  const timeConflict = matchingFailure === "slot_taken" || matchingFailure === "not_bookable";
+  const openSlots = (timeConflict ? booking.alternatives : slots).filter((slot) => !slot.taken);
 
   const chosen = openSlots.find(
     (slot) => slot.start + "|" + slot.end === selectedSlot,
@@ -113,7 +126,8 @@ export function AppointmentBookingForm({
   const subject = subjects.find((item) => item.patient_id === patientId);
 
   return (
-    <form action={bookMyAppointment} className="space-y-4">
+    <form action={bookingAction}>
+      <fieldset disabled={isBooking} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         {subjects.length > 1 ? (
           <div>
@@ -127,7 +141,10 @@ export function AppointmentBookingForm({
               id="bookingSubject"
               name="patientId"
               value={patientId}
-              onChange={(e) => setPatientId(e.target.value)}
+              onChange={(e) => {
+                setPatientId(e.target.value);
+                if (selectedSlot) setBookingRequestId(crypto.randomUUID());
+              }}
               className={INPUT_CLASS}
             >
               {subjects.map((sub) => (
@@ -242,6 +259,12 @@ export function AppointmentBookingForm({
         </p>
       )}
 
+      {matchingFailure && (
+        <p role="status" className="rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-3 py-2 text-xs text-warn">
+          {refusal(matchingFailure)}
+        </p>
+      )}
+
       {slotsChecked && !slotsError && (
         <div className="space-y-2 rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3.5">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">
@@ -261,7 +284,13 @@ export function AppointmentBookingForm({
                     key={value}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelectedSlot(value)}
+                    onClick={() => {
+                      if (timeConflict) setSlots(booking.alternatives);
+                      if (selectedSlot !== value || timeConflict) {
+                        setSelectedSlot(value);
+                        setBookingRequestId(crypto.randomUUID());
+                      }
+                    }}
                     className={`rounded-[var(--radius-sm)] border px-3 py-1.5 font-mono text-xs font-semibold tabular-nums transition-colors ${
                       active
                         ? "border-transparent bg-accent text-accent-fg shadow-[var(--lift-sm)]"
@@ -282,7 +311,7 @@ export function AppointmentBookingForm({
           role="status"
           className="space-y-1 rounded-[var(--radius-sm)] border border-line bg-sunken p-4 text-sm"
         >
-          <p className="font-semibold text-ink">Review your appointment</p>
+          <p className="font-semibold text-ink">{moveAppointmentId ? "Review the replacement time" : "Review your appointment"}</p>
           <p>
             {subject?.label ?? (subject?.is_self ? "You" : "Dependent")} ·{" "}
             {currentProvider?.label}
@@ -294,8 +323,10 @@ export function AppointmentBookingForm({
         </div>
       )}
       <input type="hidden" name="slotWindow" value={selectedSlot} />
+      <input type="hidden" name="requestId" value={bookingRequestId} />
+      {moveAppointmentId && <input type="hidden" name="moveAppointmentId" value={moveAppointmentId} />}
 
-      <div>
+      {!moveAppointmentId && <div>
         <label
           htmlFor="bookingDesc"
           className="mb-1.5 block text-xs font-medium text-ink-2"
@@ -307,20 +338,26 @@ export function AppointmentBookingForm({
           name="description"
           type="text"
           maxLength={120}
+          value={description}
+          onChange={(e) => {
+            setDescription(e.target.value);
+            if (selectedSlot && !timeConflict) setBookingRequestId(crypto.randomUUID());
+          }}
           placeholder="e.g. Follow-up blood pressure review"
           className={INPUT_CLASS}
         />
-      </div>
+      </div>}
 
       <div className="flex justify-end border-t border-line pt-4">
         <SubmitButton
-          disabled={!selectedSlot}
+          disabled={!chosen || !bookingRequestId || Boolean(timeConflict)}
           className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] hover:bg-accent-hover disabled:opacity-50"
         >
           <CalendarPlus className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Confirm appointment</span>
+          <span>{moveAppointmentId ? "Confirm new time" : "Confirm appointment"}</span>
         </SubmitButton>
       </div>
+      </fieldset>
     </form>
   );
 }

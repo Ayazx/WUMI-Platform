@@ -9,7 +9,7 @@ import path from "node:path";
  * 1. Reception / Nurse (`nurse@wumihealth.dev`): register walk-in, book slot, mark arrived.
  * 2. Patient Bot (`@supabase/supabase-js`): sign up, claim with code, verify QR card_token, grant facility consent.
  * 3. Doctor (`doctor@wumihealth.dev`): QR lookup -> chart -> save encounter -> order lab -> prescribe -> sign & close.
- * 4. Lab Tech (`lab.tech@wumihealth.dev`): claim order -> enter 4 CBC results -> provisional check -> sign & release.
+ * 4. Lab Tech (`lab.tech@wumihealth.dev`): claim order -> enter 8 CBC results -> provisional check -> sign & release.
  * 5. Pharmacist (`pharmacist@wumihealth.dev`): claim patient's script -> handle any safety acks -> dispense.
  * 6. Clinic Admin / Billing (`clinic.admin@wumihealth.dev`): Bill from queue -> add line -> issue -> pay cash -> receipt -> /rails -> /operations.
  * 7. Patient Bot (Post-Visit Audit): verify api_get_my_record, api_get_my_timeline, and api_get_my_access_history.
@@ -116,7 +116,7 @@ test("golden path: six roles follow one new patient from arrival through post-vi
   const psql = (statement: string) =>
     execFileSync(
       "docker",
-      ["exec", "-i", "supabase_db_wumi-health", "psql", "-U", "postgres", "-d", testDatabase, "-q", "-t", "-A", "-c", statement],
+      ["exec", "-i", process.env.WUMI_TEST_DB_CONTAINER ?? "supabase_db_wumi-health", "psql", "-U", "postgres", "-d", testDatabase, "-q", "-t", "-A", "-c", statement],
       { encoding: "utf8" },
     ).trim();
   // Use the seeded published schedule even on a weekend or after clinic hours.
@@ -195,9 +195,11 @@ test("golden path: six roles follow one new patient from arrival through post-vi
     // On /queue, find the new patient's row and click Arrive
     const nurseQueueRow = nurse.locator("tr", { has: nurse.locator(`a[href="/patients/${patientId}"]`) }).first();
     await expect(nurseQueueRow, "Expected newly booked patient on /queue").toBeVisible({ timeout: 15_000 });
+    await nurseQueueRow.getByText("Verify and check in", { exact: true }).click();
     const checkInForm = nurseQueueRow.locator("form").filter({ has: nurse.getByRole("button", { name: "Check in", exact: true }) });
     const appointmentId = await checkInForm.locator('input[name="appointmentId"]').inputValue();
-    await nurseQueueRow.getByRole("button", { name: "Check in" }).click();
+    await checkInForm.getByRole("checkbox", { name: /matched two approved patient identifiers/i }).check();
+    await checkInForm.getByRole("button", { name: "Check in", exact: true }).click();
 
     await expect(nurseQueueRow.getByText(/In waiting room|arrived/i)).toBeVisible({ timeout: 15_000 });
     await expect(nurseQueueRow.getByRole("button", { name: "Open billing" })).toBeVisible();
@@ -303,6 +305,12 @@ test("golden path: six roles follow one new patient from arrival through post-vi
     // Prescribe medication
     await doctor.locator("summary").filter({ hasText: /^Prescription$/ }).click();
     await doctor.getByLabel("Medicine", { exact: true }).selectOption({ label: "Paracetamol 500mg tablet" });
+    await doctor.getByLabel("Route of administration").fill("oral");
+    await doctor.getByLabel("Amount per dose").fill("1");
+    await doctor.getByLabel("Dose unit").selectOption("tablet");
+    await doctor.getByLabel("Frequency").selectOption("OD");
+    await doctor.getByLabel("Duration (days)").fill("7");
+    await doctor.getByLabel("Dispense quantity").fill("7");
     await doctor
       .getByPlaceholder("Instructions (after meals…)")
       .fill("Take 1 tablet daily after breakfast for 14 days");
@@ -337,11 +345,15 @@ test("golden path: six roles follow one new patient from arrival through post-vi
       ["4544-3", "37.5"],
       ["777-3", "240"],
       ["6690-2", "6.8"],
+      ["789-8", "4.33"],
+      ["787-2", "86.6"],
+      ["785-6", "27.9"],
+      ["786-4", "32.3"],
     ]) {
       await lab.getByLabel(`Value for ${code}`).fill(value);
     }
     await lab.getByRole("button", { name: "Save draft results" }).click();
-    await expect(lab.getByRole("status").first()).toContainText("Saved 4 result", { timeout: 15_000 });
+    await expect(lab.getByRole("status").first()).toContainText("Saved 8 result", { timeout: 15_000 });
     await expect(lab.getByText(/Saved results are provisional\./i)).toBeVisible();
 
     await lab.getByRole("link", { name: "Review saved results" }).click();

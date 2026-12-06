@@ -11,6 +11,7 @@ const reasons = new Set([
   "dental_case_link_unavailable", "dental_case_unavailable", "stale_dental_case",
   "invalid_dental_case_transition", "dental_case_due_required",
   "invalid_dental_case_due_time", "facility_frozen", "not_authorized", "request_conflict",
+  "stale_dental_chair", "dental_chair_unavailable", "invalid_dental_resources", "stage_completed",
 ]);
 
 function failed(error?: string): never {
@@ -59,4 +60,21 @@ export async function updateDentalLabCase(form: FormData) {
   });
   if (error || data?.ok !== true) failed(error?.message);
   redirect(`${route}?ok=updated`);
+}
+
+export async function reassignDentalChair(form: FormData) {
+  const { supabase, facility } = await caseContext(form);
+  const appointment = String(form.get("appointment") ?? "");
+  const chair = String(form.get("chair") ?? "");
+  const version = Number(form.get("chair_version"));
+  if (!uuid.test(appointment) || !uuid.test(chair) || !Number.isInteger(version)
+    || version <= 0 || version > 2147483647) failed();
+  const { error, data } = await supabase.rpc("api_reassign_dental_chair", {
+    p_organization_id: facility.id,
+    p_appointment_id: appointment,
+    p_chair_id: chair,
+    p_expected_version: version,
+  });
+  if (error || data?.ok !== true) failed(error?.message ?? data?.reason);
+  redirect(`${route}?ok=chair`);
 }

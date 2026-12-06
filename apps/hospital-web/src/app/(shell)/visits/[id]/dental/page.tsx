@@ -82,7 +82,12 @@ export default async function DentalVisit({
         } />
       {chart ? <Odontogram chart={chart} encounterId={id} canDocument={canDocument} timeZone={facility.timezone} />
         : <Banner tone="warn">The tooth chart could not be loaded. Check your facility and patient access.</Banner>}
-      {query.result && <Banner tone={query.result === "failed" ? "warn" : "success"}>{dentalStageNotice(query.result)}</Banner>}
+      {query.result === "fitting-visit" && (
+        <Banner tone="warn">Open the consultation from the fitting appointment to sign this stage.</Banner>
+      )}
+      {query.result === "lab-pending" ? (
+        <Banner tone="warn">Accept the received lab work in the treatment plan before signing this stage.</Banner>
+      ) : query.result && query.result !== "fitting-visit" && <Banner tone={query.result === "failed" ? "warn" : "success"}>{dentalStageNotice(query.result)}</Banner>}
       {query.err && <Banner tone="warn">Select the visit’s facility before saving.</Banner>}
       {stageResult.error || !stageResult.data?.ok ? (
         <Banner tone="warn">The treatment stages could not be loaded. Verify facility and chart access.</Banner>

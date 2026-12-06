@@ -19,6 +19,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
+import { savedRange, savedResultValue, type LabObservation } from "@/lib/lab-report";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { openReportAttachment } from "./actions";
 
@@ -31,6 +32,8 @@ type DiagnosticReportRow = {
   code_code: string | null;
   code_display: string | null;
   effective_time: string | null;
+  collected_at: string | null;
+  specimen_type: string | null;
   issued_at: string | null;
   created_at: string;
 };
@@ -43,6 +46,9 @@ type ObservationRow = {
   value_quantity: number | null;
   value_unit: string | null;
   value_string: string | null;
+  value_integer: number | null;
+  value_boolean: boolean | null;
+  value_codeable_code: string | null;
   value_codeable_display: string | null;
   reference_range_low: number | null;
   reference_range_high: number | null;
@@ -138,7 +144,7 @@ export default async function PatientReportsPage({
       supabase
         .from("diagnostic_reports")
         .select(
-          "id, organization_id, status, code_code, code_display, effective_time, issued_at, created_at",
+          "id, organization_id, status, code_code, code_display, effective_time, collected_at, specimen_type, issued_at, created_at",
         )
         .eq("patient_id", patient.id)
         .in("status", ["final", "amended", "corrected", "appended"])
@@ -150,6 +156,7 @@ export default async function PatientReportsPage({
         .select("id, diagnostic_report_id, title, mime, size_bytes, created_at")
         .eq("patient_id", patient.id)
         .is("diagnostic_report_id", null)
+        .eq("status", "current")
         .order("created_at", { ascending: false })
         .limit(100),
       supabase.rpc("api_get_patient_longitudinal_timeline", {
@@ -175,11 +182,11 @@ export default async function PatientReportsPage({
           supabase
             .from("observations")
             .select(
-              "id, diagnostic_report_id, code_code, code_display, value_quantity, value_unit, value_string, value_codeable_display, reference_range_low, reference_range_high, reference_range_unit, interpretation, effective_time",
+              "id, diagnostic_report_id, code_code, code_display, value_quantity, value_unit, value_string, value_integer, value_boolean, value_codeable_code, value_codeable_display, reference_range_low, reference_range_high, reference_range_unit, interpretation, effective_time",
             )
             .eq("patient_id", patient.id)
             .in("diagnostic_report_id", reportIds)
-            .neq("status", "entered-in-error")
+            .in("status", ["final", "amended", "corrected"])
             .order("created_at")
             .order("id")
             .range(from, to),
@@ -192,6 +199,7 @@ export default async function PatientReportsPage({
             )
             .eq("patient_id", patient.id)
             .in("diagnostic_report_id", reportIds)
+            .eq("status", "current")
             .order("created_at", { ascending: false })
             .order("id")
             .range(from, to),
@@ -351,11 +359,7 @@ export default async function PatientReportsPage({
                           <span>{labName}</span>
                         </span>
                         <span className="font-mono tabular-nums">
-                          {formatTimestamp(
-                            report.issued_at ??
-                              report.effective_time ??
-                              report.created_at,
-                          )}
+                          {report.issued_at ? `Issued ${formatTimestamp(report.issued_at)}` : "Issue time unavailable"}
                         </span>
                         <span className="font-mono tabular-nums">
                           {obsUnavailable
@@ -371,6 +375,12 @@ export default async function PatientReportsPage({
                   </summary>
 
                   <div className="space-y-4 border-t border-line p-5">
+                    {(report.collected_at || report.specimen_type) && (
+                      <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-3">
+                        {report.collected_at && <div><dt className="font-semibold">Collected</dt><dd>{formatTimestamp(report.collected_at)}</dd></div>}
+                        {report.specimen_type && <div><dt className="font-semibold">Specimen</dt><dd>{report.specimen_type.replaceAll("_", " ")}</dd></div>}
+                      </dl>
+                    )}
                     {conclusion && (
                       <div className="rounded-[var(--radius-sm)] border border-line bg-sunken/50 px-4 py-3 text-xs leading-relaxed text-ink-2">
                         <p className="mb-1 font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-ink-3">
@@ -387,29 +397,24 @@ export default async function PatientReportsPage({
                       >
                         {analytes.map((obs) => {
                           const flag = interpretFlag(obs.interpretation);
-                          const valStr =
-                            obs.value_quantity != null
-                              ? `${obs.value_quantity}${obs.value_unit ? ` ${obs.value_unit}` : ""}`
-                              : (obs.value_string ??
-                                obs.value_codeable_display ??
-                                "—");
-                          const {
-                            reference_range_low: low,
-                            reference_range_high: high,
-                          } = obs;
-                          const range =
-                            low != null && high != null
-                              ? `${low}–${high}`
-                              : low != null
-                                ? `≥ ${low}`
-                                : high != null
-                                  ? `≤ ${high}`
-                                  : null;
-                          const unit =
-                            obs.reference_range_unit || obs.value_unit || "";
-                          const refStr = range
-                            ? [range, unit].filter(Boolean).join(" ")
-                            : "Not supplied";
+                          const result: LabObservation = {
+                            code: obs.code_code,
+                            code_display: obs.code_display,
+                            value_quantity: obs.value_quantity,
+                            value_string: obs.value_string,
+                            value_integer: obs.value_integer,
+                            value_boolean: obs.value_boolean,
+                            value_codeable_code: obs.value_codeable_code,
+                            value_codeable_display: obs.value_codeable_display,
+                            unit: obs.value_unit,
+                            interpretation: obs.interpretation,
+                            range_low: obs.reference_range_low,
+                            range_high: obs.reference_range_high,
+                            range_unit: obs.reference_range_unit,
+                          };
+                          const value = savedResultValue(result);
+                          const valStr = obs.value_quantity !== null && obs.value_unit ? `${value} ${obs.value_unit}` : value;
+                          const refStr = savedRange(result);
                           return (
                             <li
                               key={obs.id}
@@ -445,9 +450,11 @@ export default async function PatientReportsPage({
                       </ul>
                     ) : (
                       <p className="text-xs text-ink-3">
-                        {obsUnavailable
-                          ? "Test results are unavailable."
-                          : "No individual test results are attached to this report."}
+                        {obsUnavailable || filesUnavailable
+                          ? "Some report content could not be loaded."
+                          : conclusion || files.length > 0
+                            ? "This report was issued as a conclusion or attachment."
+                            : "The laboratory released this report without readable results or attachments. Contact the laboratory for the report."}
                       </p>
                     )}
 

@@ -44,8 +44,7 @@ export function authoritativeRange(catalog, code, sex, clientUnit) {
 
   const exact = unitRows.find((r) => sex && r.sex === sex);
   const both = unitRows.find((r) => r.sex === "both");
-  const any = unitRows[0];
-  const found = exact ?? both ?? any ?? null;
+  const found = exact ?? both ?? null;
   if (!found) return null;
   return {
     mismatch: false,

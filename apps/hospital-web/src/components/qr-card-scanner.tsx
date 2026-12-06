@@ -43,6 +43,9 @@ const EMPTY_LOOKUP: ReceptionLookupState = {
   code: null,
   maskHint: null,
   verifications: {},
+  facilityId: null,
+  appointments: {},
+  appointmentsUnavailable: false,
 };
 
 export function QrCardScanner({

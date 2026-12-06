@@ -11,7 +11,7 @@ import {
   dentalStageWorkspaceEnabled,
   type DentalStage,
 } from "@/lib/dental-stage";
-import { decideDentalStage } from "./actions";
+import { acknowledgeDentalEstimate, decideDentalStage } from "./actions";
 
 export const instant = false;
 
@@ -55,6 +55,23 @@ export default async function MyDentalTreatment({
                     </>
                   )}
                 </form>
+              )}
+              {(stage.estimate_can_acknowledge || stage.estimate_acknowledged_at) && (
+                <div className="mt-3 space-y-2 border-t border-line pt-3 text-sm">
+                  <p>Estimate {formatMoney(Number(stage.price), stage.currency)}
+                    {stage.estimate_acknowledged_at && " · Acknowledged"}
+                  </p>
+                  {!stage.completed_at && stage.estimate_can_acknowledge && !stage.estimate_acknowledged_at && (
+                    <form action={acknowledgeDentalEstimate} className="space-y-2">
+                      <input type="hidden" name="organization" value={stage.organization_id} />
+                      <input type="hidden" name="stage" value={stage.id} />
+                      <input type="hidden" name="amount" value={String(stage.price)} />
+                      <input type="hidden" name="currency" value={stage.currency} />
+                      <p className="text-ink-3">Confirm you saw this amount. You can record your treatment decision separately.</p>
+                      <SubmitButton className={dentalStageButton}>Acknowledge estimate</SubmitButton>
+                    </form>
+                  )}
+                </div>
               )}
             </SectionCard>
           ))

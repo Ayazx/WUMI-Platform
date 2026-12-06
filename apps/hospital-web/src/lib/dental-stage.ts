@@ -24,6 +24,8 @@ export type DentalStage = {
   recall_due: string | null;
   recall_owner_id?: string | null;
   recall_completed_at: string | null;
+  estimate_can_acknowledge?: boolean;
+  estimate_acknowledged_at?: string | null;
 };
 
 export function dentalStageNotice(code?: string) {
@@ -40,6 +42,8 @@ export function dentalStageNotice(code?: string) {
       return "Your decision to decline was recorded.";
     case "withdrawn":
       return "Your approval was withdrawn for this stage.";
+    case "estimate-acknowledged":
+      return "You acknowledged the estimate. Your treatment decision is still recorded separately.";
     default:
       return "Wumi could not save that change. Refresh the record and check the current stage before trying again.";
   }

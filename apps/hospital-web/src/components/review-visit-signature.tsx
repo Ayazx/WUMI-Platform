@@ -15,14 +15,16 @@ export function ReviewVisitSignature({ action, children }: Props) {
       className="p-5"
       onSubmit={(event) => {
         const noteFields = document.querySelectorAll<
-          HTMLInputElement | HTMLTextAreaElement
-        >("#encounter-reason, #encounter-note, #encounter-assessment");
+          HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
+        >("#consultation-editor [data-consultation-initial]");
         const edited = Array.from(noteFields).find(
-          (field) => field.value !== field.defaultValue,
+          (field) => field.value !== field.dataset.consultationInitial,
         );
         if (edited) {
           event.preventDefault();
           setHasUnsavedNote(true);
+          const section = edited.closest("details");
+          if (section) section.open = true;
           edited.focus();
         }
       }}

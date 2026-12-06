@@ -128,9 +128,10 @@ type DashboardMetrics = {
 type RoleKpi = {
   key: string;
   label: string;
-  value: number;
+  value: number | null;
   unit: string;
   delta_pct: number | null;
+  detail: string;
 };
 
 type RoleDailyPoint = {
@@ -156,7 +157,8 @@ type LabPriorityRow = {
   priority: string;
   total: number;
   within_sla: number;
-  avg_tat_minutes: number;
+  released: number;
+  avg_tat_minutes: number | null;
 };
 
 type PharmacySafetyBreakdown = {
@@ -475,9 +477,10 @@ function parseRoleAnalytics(
           return {
             key: readString(row.key),
             label: readString(row.label),
-            value: readNumber(row.value),
+            value: readNullableNumber(row.value),
             unit: readString(row.unit, "count"),
             delta_pct: readNullableNumber(row.delta_pct),
+            detail: readString(row.detail),
           };
         })
         .filter((x): x is RoleKpi => x !== null && x.label.length > 0)
@@ -540,7 +543,8 @@ function parseRoleAnalytics(
             priority: readString(row.priority, "routine"),
             total: Math.max(0, readNumber(row.total)),
             within_sla: Math.max(0, readNumber(row.within_sla)),
-            avg_tat_minutes: Math.max(0, readNumber(row.avg_tat_minutes)),
+            released: Math.max(0, readNumber(row.released)),
+            avg_tat_minutes: readNullableNumber(row.avg_tat_minutes),
           };
         })
         .filter((x): x is LabPriorityRow => x !== null)
@@ -625,6 +629,7 @@ function percent(part: number, total: number): number {
 }
 
 function formatKpiValue(kpi: RoleKpi): string {
+  if (kpi.value === null) return "No data";
   if (kpi.unit === "PKR") return formatMoney(kpi.value, "PKR");
   if (kpi.unit === "%") return `${kpi.value}%`;
   if (kpi.unit === "min") return `${kpi.value} min`;
@@ -660,21 +665,21 @@ function DeltaPill({ delta }: { delta: number | null }) {
 function RoleKpiStrip({ kpis }: { kpis: readonly RoleKpi[] }) {
   if (kpis.length === 0) return null;
   return (
-    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-      {kpis.slice(0, 6).map((kpi) => (
+    <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {kpis.map((kpi) => (
         <div
           key={kpi.key}
           className="rounded-[var(--radius-md)] border border-line bg-raised px-4 py-3.5 shadow-[var(--lift-sm)]"
         >
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate font-mono text-[11px] font-medium uppercase tracking-[0.1em] text-ink-3">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="min-w-0 break-words text-sm font-medium text-ink-3">
               {kpi.label}
             </p>
             <DeltaPill delta={kpi.delta_pct} />
           </div>
           <p className="mt-2 font-mono text-xl font-semibold tracking-tight text-ink tabular-nums">
-            {kpi.unit === "PKR" ? (
-              formatMoney(kpi.value, "PKR")
+            {kpi.value === null || kpi.unit === "PKR" ? (
+              formatKpiValue(kpi)
             ) : (
               <AnimatedCounter
                 value={kpi.value}
@@ -685,6 +690,7 @@ function RoleKpiStrip({ kpis }: { kpis: readonly RoleKpi[] }) {
               />
             )}
           </p>
+          {kpi.detail && <p className="mt-1 text-sm text-ink-3">{kpi.detail}</p>}
         </div>
       ))}
     </div>
@@ -957,7 +963,7 @@ export default async function DashboardPage({
       id: lp.priority,
       label: humanizeCode(lp.priority),
       value: lp.total,
-      detail: `${lp.avg_tat_minutes}m avg`,
+      detail: lp.avg_tat_minutes === null ? "No eligible releases" : `${lp.avg_tat_minutes} min average`,
       tone,
     };
   });
@@ -1613,7 +1619,7 @@ export default async function DashboardPage({
                 <SectionCard
                   title={`Lab orders and reports · ${days} days`}
                   titleId="lab-volume-heading"
-                  description="Final released diagnostic reports compared against routed laboratory orders."
+                  description="Orders by placement date and first eligible reports by release date, for orders placed in this period."
                   action={
                     <Link
                       href="/lab"
@@ -1625,7 +1631,7 @@ export default async function DashboardPage({
                   }
                 >
                   <GroupedBarChart
-                    ariaLabel={`${days}-day laboratory volume: reports released vs orders received`}
+                    ariaLabel={`${days}-day laboratory volume: reports released and orders placed`}
                     data={roleAnalytics.dailySeries.map((d) => ({
                       label: shortDateLabel(d.date),
                       sublabel: d.date,
@@ -1633,7 +1639,7 @@ export default async function DashboardPage({
                     }))}
                     series={[
                       { key: "released", label: "Reports released", tone: "tide" },
-                      { key: "ordered", label: "Orders received", tone: "accent" },
+                      { key: "ordered", label: "Orders placed", tone: "accent" },
                     ]}
                     height={230}
                   />
@@ -1657,7 +1663,8 @@ export default async function DashboardPage({
                       {roleAnalytics.labPriorities.length > 0 && (
                         <div className="grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
                           {roleAnalytics.labPriorities.map((lp) => {
-                            const slaPct = percent(lp.within_sla, lp.total);
+                            const released = lp.released;
+                            const slaPct = percent(lp.within_sla, released);
                             return (
                               <div
                                 key={lp.priority}
@@ -1667,11 +1674,12 @@ export default async function DashboardPage({
                                   {lp.priority}
                                 </p>
                                 <p className="mt-1 font-mono text-lg font-semibold text-ink tabular-nums">
-                                  {lp.total > 0 ? `${slaPct}% on time` : "No orders"}
+                                  {released > 0 ? `${slaPct}% on time` : "No eligible releases"}
                                 </p>
                                 <p className="mt-0.5 font-mono text-[11px] text-ink-3 tabular-nums">
-                                  {lp.avg_tat_minutes} min average · {lp.within_sla}/
-                                  {lp.total}
+                                  {released > 0 && lp.avg_tat_minutes !== null
+                                    ? `${lp.avg_tat_minutes} min average · ${lp.within_sla} of ${released} releases on time`
+                                    : `${lp.total} orders placed`}
                                 </p>
                               </div>
                             );

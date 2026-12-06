@@ -19,3 +19,15 @@ export async function decideDentalStage(form: FormData) {
   });
   redirect(`/patient/dental?result=${!error && data?.ok ? decision : "failed"}`);
 }
+
+export async function acknowledgeDentalEstimate(form: FormData) {
+  if (!dentalStageWorkspaceEnabled()) notFound();
+  const supabase = await createServerSupabase();
+  const { data, error } = await supabase.rpc("api_acknowledge_dental_estimate", {
+    p_organization_id: String(form.get("organization") ?? ""),
+    p_stage_id: String(form.get("stage") ?? ""),
+    p_amount: String(form.get("amount") ?? ""),
+    p_currency: String(form.get("currency") ?? ""),
+  });
+  redirect(`/patient/dental?result=${!error && data?.ok ? "estimate-acknowledged" : "failed"}`);
+}

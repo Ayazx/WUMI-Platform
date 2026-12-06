@@ -5,7 +5,7 @@ import { publicErrorCode } from "@/lib/errors";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { canEditSavedResult, isLabObservationList, resolveOrderReport, type LabOrder } from "@/lib/lab-report";
+import { canEditSavedResult, isLabObservationList, readLabReportContent, resolveOrderReport, type LabOrder } from "@/lib/lab-report";
 import { buildObservations, parseResultField } from "@/lib/lab-observations.mjs";
 
 /**
@@ -32,8 +32,22 @@ export async function saveResults(formData: FormData) {
   const fields = parseResultField(entries);
   if (!fields.length) redirect(`/lab/${orderId}?err=lab_value_required`);
   const codes = [...new Set(fields.map((f) => f.code))];
+  const { data: components, error: componentsError } = await supabase
+    .from("panel_components")
+    .select("component_system, component_code, default_unit, required_for_structured_release")
+    .eq("panel_system", order.code_system)
+    .eq("panel_code", order.code_code);
+  if (componentsError || !Array.isArray(components)) {
+    redirect(`/lab/${orderId}?err=report_data_unavailable`);
+  }
+  const requiresValidatedRanges = components.some(component => component.required_for_structured_release);
+  if (fields.some(field => !components.some(component =>
+    component.component_system === field.system && component.component_code === field.code
+  ))) {
+    redirect(`/lab/${orderId}?err=report_changed`);
+  }
   const [{ data: catalog, error: rangeError }, { data: codeRows, error: nameError }] = await Promise.all([
-    codes.length
+    codes.length && !requiresValidatedRanges
       ? supabase.from("analyte_reference_catalog")
           .select("loinc_code, unit, sex, normal_low, normal_high").in("loinc_code", codes)
       : Promise.resolve({ data: [] as unknown[], error: null }),
@@ -91,6 +105,14 @@ export async function saveResults(formData: FormData) {
         continue;
       }
       row.p_code_display = prior.code_display ?? row.p_code_display;
+    }
+    if (!prior && row.p_value_type === "quantity") {
+      const definition = components.find(component =>
+        component.component_system === row.p_code_system && component.component_code === row.p_code
+      );
+      if (!definition || (definition.default_unit ?? null) !== row.p_unit) {
+        redirect(`/lab/${orderId}?err=unit_mismatch`);
+      }
     }
     changes.push(row);
   }
@@ -180,4 +202,38 @@ export async function rejectLabOrder(formData: FormData) {
   revalidatePath("/lab");
   revalidatePath(`/lab/${orderId}`);
   redirect("/lab?ok=rejected");
+}
+
+/** Authorizes the exact attachment, then signs the verified private storage path. */
+export async function openLabAttachment(formData: FormData) {
+  const orderId = String(formData.get("orderId") ?? "");
+  const attachmentId = String(formData.get("attachmentId") ?? "");
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (!uuid.test(orderId) || !uuid.test(attachmentId)) {
+    redirect("/lab?err=invalid_argument");
+  }
+
+  const back = `/lab/${orderId}`;
+  const supabase = await createServerSupabase();
+  const detail = await supabase.rpc("api_get_lab_order_detail", { p_order_id: orderId });
+  if (detail.error || !detail.data) redirect(`${back}?err=report_data_unavailable`);
+
+  const report = await resolveOrderReport(supabase, detail.data as LabOrder, orderId);
+  const { content } = await readLabReportContent(supabase, report.id, orderId);
+  if (!content?.attachments.some(file => file.id === attachmentId)) {
+    redirect(`${back}?err=report_data_unavailable`);
+  }
+
+  const { data: path, error: pathError } = await supabase.rpc("api_lab_get_attachment_signed_url", {
+    p_attachment_id: attachmentId,
+  });
+  if (pathError || typeof path !== "string" || !path) {
+    redirect(`${back}?err=report_data_unavailable`);
+  }
+
+  const { data: file, error: storageError } = await supabase.storage.from("reports").createSignedUrl(path, 60);
+  if (storageError || !file?.signedUrl || !/^https?:\/\//i.test(file.signedUrl)) {
+    redirect(`${back}?err=report_data_unavailable`);
+  }
+  redirect(file.signedUrl);
 }

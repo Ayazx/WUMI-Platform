@@ -89,21 +89,30 @@ export async function dispensePrescription(formData: FormData) {
   redirect("/pharmacy?ok=dispensed");
 }
 
-/** Places a claimed prescription on hold (optional reason stored encrypted). */
-export async function holdPrescription(formData: FormData) {
+/** Pauses or resumes a claimed prescription without clearing clinical safety holds. */
+export async function manageOperationalHold(formData: FormData) {
   const supabase = await createServerSupabase();
+  const facility = await requireActiveFacility(supabase);
   const requestId = String(formData.get("requestId") ?? "").trim();
-  const reason = String(formData.get("reason") ?? "").trim() || null;
-
-  const { data, error } = await supabase.rpc("api_hold_medication_request", {
+  const action = formData.get("holdAction");
+  const reason = String(formData.get("reason") ?? "").trim();
+  if ((action !== "hold" && action !== "resume") || reason.length < 5 || reason.length > 600) {
+    redirect("/pharmacy?err=reason_required");
+  }
+  const { data, error } = await supabase.rpc("api_manage_pharmacy_operational_hold", {
     p_medication_request_id: requestId,
+    p_organization_id: facility.organization_id,
+    p_action: action,
     p_reason: reason,
   });
   if (error) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(error.message))}`);
 
-  if (data?.id !== requestId || data.status !== "on-hold") redirect("/pharmacy?err=prescription_update_unconfirmed");
+  const expectedStatus = action === "hold" ? "on-hold" : "active";
+  if (data?.id !== requestId || data.status !== expectedStatus) {
+    redirect("/pharmacy?err=prescription_update_unconfirmed");
+  }
   revalidatePath("/pharmacy");
-  redirect("/pharmacy?ok=held");
+  redirect(action === "hold" ? "/pharmacy?ok=held" : "/pharmacy?ok=resumed");
 }
 
 /** Declines a claimed prescription with a required reason (min 10 chars). */

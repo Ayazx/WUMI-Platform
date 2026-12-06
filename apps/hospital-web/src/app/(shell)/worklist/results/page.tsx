@@ -1,0 +1,136 @@
+import { Banner } from "@/components/ui/banner";
+import { PageHeader } from "@/components/ui/page-header";
+import { SectionCard } from "@/components/ui/section-card";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { refusal } from "@/lib/errors";
+import { selectedFacility, selectedFacilityDetail } from "@/lib/facility-context";
+import { createServerSupabase } from "@/lib/supabase/server";
+import { acknowledgeResult, recordResultFollowUp } from "./actions";
+
+type CriticalResult = {
+  alert_id: string;
+  patient_app_id: string | null;
+  patient_name: string | null;
+  test: string | null;
+  status: string;
+  ack_due_at: string | null;
+  acknowledged_at: string | null;
+  follow_up_recorded_at: string | null;
+  follow_up_action: string | null;
+  can_act: boolean;
+  critical_values: Array<{
+    observation_id: string;
+    analyte: string | null;
+    value: string | null;
+    unit: string | null;
+    interpretation: string | null;
+  }> | null;
+};
+
+const pageLimit = 50;
+
+function displayTime(value: string | null, timeZone: string | undefined) {
+  if (!value) return "Not recorded";
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return "Not available";
+  return new Intl.DateTimeFormat("en-PK", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(parsed);
+}
+
+export default async function CriticalResultsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ ok?: string; err?: string }>;
+}) {
+  const [query, client] = await Promise.all([searchParams, createServerSupabase()]);
+  const facility = await selectedFacility(client);
+  const { data, error } = facility
+    ? await client.rpc("api_list_critical_follow_up_queue", { p_organization_id: facility.organization_id, p_limit: pageLimit })
+    : { data: null, error: { message: "not_authorized" } };
+  const items = (Array.isArray(data?.items) ? data.items : []) as CriticalResult[];
+  const timeZone = facility ? (await selectedFacilityDetail(client))?.timezone : undefined;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Critical result follow-up"
+        subtitle="Acknowledge receipt and record the clinical action separately."
+        backHref="/worklist"
+        backLabel="Clinical worklist"
+      />
+      {query.err && (
+        <Banner tone="danger">
+          {query.err === "critical_follow_up_changed"
+            ? "This alert has changed. Review the latest result before recording an action."
+            : refusal(query.err)}
+        </Banner>
+      )}
+      {query.ok === "acknowledged" && <Banner tone="success">Receipt acknowledged. Record clinical follow-up after the action is taken.</Banner>}
+      {query.ok === "recorded" && <Banner tone="success">Clinical follow-up recorded.</Banner>}
+      {error ? (
+        <Banner tone="danger">{refusal(error.message)}</Banner>
+      ) : (
+        <SectionCard title="Recent critical alerts">
+          {items.length === pageLimit && (
+            <p className="mb-3 text-sm text-ink-3">Showing the most recent {pageLimit} alerts. Older alerts may exist.</p>
+          )}
+          {items.length === 0 && <p className="text-sm text-ink-3">No critical alerts are visible for this facility.</p>}
+          {items.map((item) => (
+            <article key={item.alert_id} className="space-y-3 border-b border-line py-4 last:border-b-0">
+              <h3 className="font-semibold">{item.test ?? "Diagnostic result"}</h3>
+              <p className="text-sm text-ink-3">{[item.patient_name, item.patient_app_id].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm">
+                {item.acknowledged_at
+                  ? `Acknowledged ${displayTime(item.acknowledged_at, timeZone)}`
+                  : `Awaiting acknowledgement · Due ${displayTime(item.ack_due_at, timeZone)}`}
+              </p>
+              {item.can_act && (item.critical_values?.length ? (
+                <dl className="grid gap-1 text-sm">
+                  {item.critical_values.map((reading) => (
+                    <div key={reading.observation_id} className="flex flex-wrap gap-2">
+                      <dt className="font-medium">{reading.analyte ?? "Analyte"}</dt>
+                      <dd>{[reading.value, reading.unit, reading.interpretation].filter(Boolean).join(" ") || "Value unavailable"}</dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : <p className="text-sm text-ink-3">Review the current report before taking clinical action.</p>)}
+              {item.follow_up_recorded_at && (
+                <div className="space-y-1 text-sm">
+                  <p>Action recorded {displayTime(item.follow_up_recorded_at, timeZone)}</p>
+                  {item.follow_up_action && <p className="whitespace-pre-wrap break-words">{item.follow_up_action}</p>}
+                </div>
+              )}
+              {item.can_act && item.status !== "acknowledged" && (
+                <form action={acknowledgeResult}>
+                  <input type="hidden" name="alertId" value={item.alert_id} />
+                  <SubmitButton>Acknowledge receipt</SubmitButton>
+                </form>
+              )}
+              {item.can_act && item.acknowledged_at && !item.follow_up_recorded_at && (
+                <form action={recordResultFollowUp} className="grid gap-2">
+                  <input type="hidden" name="alertId" value={item.alert_id} />
+                  <input type="hidden" name="acknowledgedAt" value={item.acknowledged_at} />
+                  <label className="grid gap-1 text-sm">
+                    Clinical action taken
+                    <textarea
+                      name="action"
+                      required
+                      minLength={10}
+                      maxLength={4000}
+                      rows={3}
+                      className="rounded-[var(--radius-sm)] border border-line bg-surface p-2"
+                    />
+                  </label>
+                  <div><SubmitButton>Record follow-up</SubmitButton></div>
+                </form>
+              )}
+            </article>
+          ))}
+        </SectionCard>
+      )}
+    </div>
+  );
+}

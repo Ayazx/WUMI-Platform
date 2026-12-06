@@ -62,3 +62,21 @@ export async function updateReferralStatus(formData: FormData) {
   revalidatePath("/patient/appointments");
   redirect(`/worklist?ok=referral_${nextStatus}`);
 }
+
+
+/** Records the sending clinician's disposition for the exact receiving response. */
+export async function reviewReferralResponse(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const facility = await requireFacilityOrRedirect(supabase, "/worklist");
+  const { data, error } = await supabase.rpc("api_review_referral_response", {
+    p_facility_id: facility.organization_id,
+    p_referral_id: String(formData.get("referralId") ?? ""),
+    p_response_at: String(formData.get("responseAt") ?? ""),
+    p_disposition: String(formData.get("disposition") ?? ""),
+  });
+  if (error || data?.reviewed !== true) {
+    redirect(`/worklist?err=${encodeURIComponent(publicErrorCode(error?.message ?? "result_not_confirmed"))}`);
+  }
+  revalidatePath("/worklist");
+  redirect("/worklist?ok=referral_reviewed");
+}

@@ -38,12 +38,22 @@ export type VerificationStatus = {
   provider_code: string | null;
 };
 
+export type ReceptionAppointment = {
+  id: string;
+  status: "booked" | "arrived";
+  start_time_local: string;
+  practitioner_label: string | null;
+};
+
 export type ReceptionLookupState = {
   searched: boolean;
   rows: ReceptionRow[];
   code: string | null;
   maskHint: string | null;
   verifications: Record<string, VerificationStatus>;
+  facilityId: string | null;
+  appointments: Record<string, ReceptionAppointment[]>;
+  appointmentsUnavailable: boolean;
 };
 
 function safeBackPath(raw: FormDataEntryValue | null): string {
@@ -68,6 +78,9 @@ export async function lookupReceptionPatient(
       code: "lookup_input_required",
       maskHint: null,
       verifications: {},
+      facilityId: null,
+      appointments: {},
+      appointmentsUnavailable: false,
     };
   }
 
@@ -163,7 +176,22 @@ export async function lookupReceptionPatient(
     }
   }
 
-  return { searched: true, rows, code, maskHint, verifications };
+  const appointments: Record<string, ReceptionAppointment[]> = {};
+  let appointmentsUnavailable = false;
+  if (organizationId && !code && rows.length === 1) {
+    const patientId = rows[0].patient_id;
+    const result = await supabase.rpc("api_reception_check_in_slots", {
+      p_organization_id: organizationId,
+      p_patient_id: patientId,
+    });
+    appointmentsUnavailable = Boolean(result.error) || !Array.isArray(result.data);
+    if (!appointmentsUnavailable) appointments[patientId] = result.data as ReceptionAppointment[];
+  }
+
+  return {
+    searched: true, rows, code, maskHint, verifications,
+    facilityId: organizationId, appointments, appointmentsUnavailable,
+  };
 }
 
 /**

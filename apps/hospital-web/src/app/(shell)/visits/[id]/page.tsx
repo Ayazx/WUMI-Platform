@@ -16,6 +16,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
+import { selectedFacility } from "@/lib/facility-context";
 import { addAddendum } from "./actions";
 
 export const instant = false;
@@ -73,9 +74,10 @@ export default async function VisitPage({
   const [{ id }, sp] = await Promise.all([params, searchParams]);
   const supabase = await createServerSupabase();
 
-  const { data, error } = await supabase.rpc("api_get_encounter_visit", {
-    p_encounter_id: id,
-  });
+  const [{ data, error }, facility] = await Promise.all([
+    supabase.rpc("api_get_encounter_visit", { p_encounter_id: id }),
+    selectedFacility(supabase),
+  ]);
 
   if (error || !data) {
     const code = error?.message ?? "encounter_not_found";
@@ -122,6 +124,11 @@ export default async function VisitPage({
   const addenda = visit.addenda ?? [];
   const isSigned = visit.status === "finished" || visit.status === "signed";
   const cameFromChart = sp.from === "chart" && Boolean(visit.patient_id);
+  const rehabilitationPermission = visit.is_author && facility
+    ? await supabase.rpc("api_has_permission", {
+      p_facility_id: facility.organization_id, p_permission: "rehabilitation.plan.write",
+    })
+    : null;
 
   return (
     <div className="space-y-6">
@@ -158,6 +165,12 @@ export default async function VisitPage({
             )}
             {dentalStageWorkspaceEnabled() && visit.is_author && (
               <Link href={`/visits/${encodeURIComponent(id)}/dental`} className={dentalStageButton}>Dental treatment</Link>
+            )}
+            {rehabilitationPermission?.data === true && (
+              <Link href={`/visits/${encodeURIComponent(id)}/rehabilitation`}
+                className="rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-2 text-sm font-semibold text-ink">
+                Rehabilitation
+              </Link>
             )}
             {!isSigned && visit.status !== "in-progress" && (
               <StatusBadge status={visit.status} />

@@ -21,7 +21,7 @@ import {
   acceptPrescription,
   declinePrescription,
   dispensePrescription,
-  holdPrescription,
+  manageOperationalHold,
   reviewPrescriptionRefill,
 } from "./actions";
 import { DispenseForm } from "./dispense-form";
@@ -196,6 +196,7 @@ export default async function PharmacyPage({
   const okMessages: Record<string, string> = {
     accepted: "Prescription claimed.", held: "Prescription placed on hold.",
     declined: "Prescription declined.", dispensed: "Prescription dispensed.",
+    resumed: "Prescription returned to pharmacy review.",
   };
   return (
     <div>
@@ -278,11 +279,25 @@ export default async function PharmacyPage({
                                 action={dispensePrescription} hasMajorFindings={state === "review"} />
                             </div>
                           </div>}
+                        {r.accepted && (r.status === "active" || r.status === "on-hold") && (
+                          <details>
+                            <summary className="cursor-pointer rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-sm text-ink">
+                              {r.status === "on-hold" ? "Resume pharmacy review" : "Hold for stock or another operational issue"}
+                            </summary>
+                            <form action={manageOperationalHold} className="mt-2 grid gap-2">
+                              <input type="hidden" name="requestId" value={r.id} />
+                              <input type="hidden" name="holdAction" value={r.status === "on-hold" ? "resume" : "hold"} />
+                              <label className="grid gap-1 text-sm text-ink-2">
+                                {r.status === "on-hold" ? "How was the operational issue resolved?" : "Reason for the operational hold"}
+                                <input name="reason" required minLength={5} maxLength={600} className="min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-ink" />
+                              </label>
+                              <SubmitButton className="w-fit rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-sm text-ink">
+                                {r.status === "on-hold" ? "Return to review" : "Confirm hold"}
+                              </SubmitButton>
+                            </form>
+                          </details>
+                        )}
                         {r.accepted && r.status === "active" && <div className="flex flex-wrap items-start gap-3">
-                          <form action={holdPrescription}>
-                            <input type="hidden" name="requestId" value={r.id} />
-                            <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-sm text-ink">Hold prescription</SubmitButton>
-                          </form>
                           <details>
                             <summary className="cursor-pointer rounded-[var(--radius-sm)] border border-line-strong px-3 py-2 text-sm text-danger">Decline prescription</summary>
                             <form action={declinePrescription} className="mt-2 grid gap-2">

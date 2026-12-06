@@ -50,6 +50,7 @@ export default async function ReceptionPage({
         <Banner tone="warn">External identity verification options could not be loaded.</Banner>
       )}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+      {sp.ok === "arrived" && <Banner>Patient checked in to the waiting room.</Banner>}
       {sp.ok === "pending" && (
         <Banner tone="warn">
           Sent to {usableService?.provider_name ?? "the provider"}. It has not answered yet — the

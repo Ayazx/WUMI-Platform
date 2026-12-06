@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { ReceptionCheckIn } from "../queue/appointment-context";
 import { QrCardScanner } from "@/components/qr-card-scanner";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Banner } from "@/components/ui/banner";
@@ -33,6 +34,9 @@ const initialState: ReceptionLookupState = {
   code: null,
   maskHint: null,
   verifications: {},
+  facilityId: null,
+  appointments: {},
+  appointmentsUnavailable: false,
 };
 
 const titleCase = (s: string | null) =>
@@ -52,9 +56,7 @@ export function ReceptionLookup({
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   function handleScannedToken(token: string) {
-    if (inputRef.current) {
-      inputRef.current.value = token;
-    }
+    if (inputRef.current) inputRef.current.value = "";
     const fd = new FormData();
     fd.set("q", token);
     startTransition(() => {
@@ -208,7 +210,34 @@ export function ReceptionLookup({
                             )}
                           </div>
                         </td>
-                        <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3 text-right">
+                        <td role="cell" data-wide="true" data-label="Actions" className="px-4 py-3">
+                          {organizationId && state.facilityId === organizationId && state.rows.length === 1 && (
+                            <div className="mb-2 space-y-2 text-xs">
+                              {state.appointmentsUnavailable ? (
+                                <p className="text-warn">Today’s appointments could not be checked. Open the waiting room or try again.</p>
+                              ) : (state.appointments[r.patient_id] ?? []).length ? (
+                                <ul aria-label="Today’s appointments" className="space-y-2">
+                                  {(state.appointments[r.patient_id] ?? []).map((visit) => (
+                                    <li key={visit.id} className="rounded-[var(--radius-sm)] border border-line p-2">
+                                      <p className="font-medium text-ink">
+                                        {visit.start_time_local?.slice(11, 16) ?? "Time unavailable"} · {visit.practitioner_label || "Clinician"}
+                                      </p>
+                                      {visit.status === "arrived" ? (
+                                        <p className="text-ink-2">Already in the waiting room</p>
+                                      ) : (
+                                        <ReceptionCheckIn back="/reception" context={{
+                                          appointmentId: visit.id, patientId: r.patient_id, facilityId: organizationId,
+                                        }} />
+                                      )}
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : <p className="text-ink-2">No booked appointments here today.</p>}
+                            </div>
+                          )}
+                          {state.rows.length > 1 && (
+                            <p className="mb-2 text-xs text-warn">Verify the match with another approved identifier before check-in.</p>
+                          )}
                           <Link
                             href="/schedule"
                             className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"

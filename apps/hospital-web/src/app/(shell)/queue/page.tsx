@@ -11,7 +11,8 @@ import { StatGrid } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
-import { arriveAppointment, cancelAppointment, markNoShow } from "./actions";
+import { cancelAppointment, markNoShow, openArrivedConsultation } from "./actions";
+import { AppointmentContextFields, ReceptionCheckIn } from "./appointment-context";
 import { billAppointment } from "../billing/actions";
 
 export const instant = false;
@@ -24,7 +25,6 @@ type Appointment = {
   end_time: string | null;
   start_time_local: string | null;
   end_time_local: string | null;
-  description: string | null;
   is_overbook: boolean;
   practitioner_id: string;
 };
@@ -69,22 +69,24 @@ export default async function QueuePage({
     : {};
   const supabase = await createServerSupabase();
 
-  const [facility, { data: practitioners, error: practitionersError }] = await Promise.all([
+  const [facility, { data: practitioners, error: practitionersError }, { data: { user } }] = await Promise.all([
     selectedFacilityDetail(supabase),
-    supabase.from("practitioners").select("id, given_name, family_name").eq("active", true),
+    supabase.from("practitioners").select("id, given_name, family_name, user_id").eq("active", true),
+    supabase.auth.getUser(),
   ]);
   const people = (practitioners ?? []) as {
     id: string;
     given_name: string;
     family_name: string;
+    user_id: string;
   }[];
 
   // Reception's day board: every practitioner's book for the facility-local day,
   // merged here because api_get_provider_schedule is per-provider (and defaults `from`
   // to the facility's own local day start, which is the day reception means).
-  const schedules = facility
-    ? await Promise.all(
-        people.map((p) =>
+  const [schedules, roomingPermission] = facility
+    ? await Promise.all([
+        Promise.all(people.map((p) =>
           supabase
             .rpc("api_get_provider_schedule", {
               p_practitioner_id: p.id,
@@ -92,9 +94,11 @@ export default async function QueuePage({
               ...dateRangeArgs,
             })
             .then(({ data, error }) => ({ data, error })),
-        ),
-      )
-    : [];
+        )),
+        supabase.rpc("api_can_record_appointment_rooming", { p_organization_id: facility.id }),
+      ])
+    : [[], null];
+  const canRecordRooming = roomingPermission?.data === true && !roomingPermission.error;
 
   const scheduleError = schedules.find((s) => s.error)?.error ?? null;
   const rows = new Map<string, Appointment>();
@@ -192,6 +196,9 @@ export default async function QueuePage({
                 </button>
               </form>
             </div>
+            <Link href="/reception" className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-xs font-semibold text-ink">
+              Find or scan patient
+            </Link>
             <Link
               href={scheduleHref}
               className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] bg-accent px-3.5 py-2 text-xs font-semibold text-accent-fg transition-colors hover:bg-accent-hover"
@@ -203,7 +210,7 @@ export default async function QueuePage({
         }
       />
 
-      {sp.ok && <Banner>{sp.ok === "booked" ? `Appointment booked for ${activeDate}${facility ? ` at ${facility.name}` : ""}.` : "Updated."}</Banner>}
+      {sp.ok && <Banner>{sp.ok === "booked" ? `Appointment booked for ${activeDate}${facility ? ` at ${facility.name}` : ""}.` : sp.ok === "arrived" ? "Patient checked in to the waiting room." : "Updated."}</Banner>}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {(practitionersError || scheduleError || labelsError) && (
         <Banner tone="danger">
@@ -258,7 +265,7 @@ export default async function QueuePage({
             <table aria-label="Appointments for the selected date" role="table" className={`${styles.table} w-full text-left text-sm`}>
               <thead role="rowgroup" className="border-b border-line bg-sunken/60 font-mono text-[11px] uppercase tracking-[0.08em] text-ink-4">
                 <tr role="row">
-                  {["Local", "Patient", "Provider", "Status", "Visit", "Actions"].map((h) => (
+                  {["Local", "Patient", "Provider", "Status", "Actions"].map((h) => (
                     <th scope="col" role="columnheader" key={h} className="whitespace-nowrap px-4 py-2.5 font-medium">
                       {h}
                     </th>
@@ -269,6 +276,8 @@ export default async function QueuePage({
                 {appointments.map((a) => {
                   const open = a.status === "booked";
                   const arrived = a.status === "arrived";
+                  const assignedToMe = user && people.some((p) => p.id === a.practitioner_id && p.user_id === user.id);
+                  const context = { appointmentId: a.id, patientId: a.patient_id, facilityId: facility.id, date: selectedDate };
                   return (
                     <tr role="row"
                       key={a.id}
@@ -298,26 +307,16 @@ export default async function QueuePage({
                       <td role="cell" data-label="Status" className="whitespace-nowrap px-4 py-3">
                         <StatusBadge status={a.status} />
                       </td>
-                      <td role="cell" data-wide="true" data-label="Visit" className="max-w-xs truncate px-4 py-3 text-ink-3">
-                        {a.description ?? "—"}
-                      </td>
                       <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
                           {open && (
                             <>
-                              <form action={arriveAppointment}>
-                                <input type="hidden" name="appointmentId" value={a.id} />
-                                {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
-                                <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
-                                  Check in
-                                </SubmitButton>
-                              </form>
+                              <ReceptionCheckIn context={context} />
                               <details className="max-w-full text-sm">
                                 <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Mark as no-show</summary>
                                 <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Mark {labelFor(a.id)} as absent for this appointment?</p>
                                 <form action={markNoShow}>
-                                  <input type="hidden" name="appointmentId" value={a.id} />
-                                  {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
+                                  <AppointmentContextFields {...context} />
                                   <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
                                     Confirm no-show
                                   </SubmitButton>
@@ -330,13 +329,25 @@ export default async function QueuePage({
                               <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Cancel appointment</summary>
                               <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Cancel the appointment for {labelFor(a.id)} at {appointmentTime(a, facility?.timezone)} on {activeDate}?</p>
                               <form action={cancelAppointment}>
-                                <input type="hidden" name="appointmentId" value={a.id} />
-                                {selectedDate && <input type="hidden" name="date" value={selectedDate} />}
+                                <AppointmentContextFields {...context} />
                                 <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
                                   Confirm cancel
                                 </SubmitButton>
                               </form>
                             </details>
+                          )}
+                          {arrived && (canRecordRooming || assignedToMe) && (
+                            <Link href={`/queue/rooming/${a.id}`} className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-accent-ink hover:bg-hover">
+                              Rooming vitals
+                            </Link>
+                          )}
+                          {arrived && assignedToMe && (
+                            <form action={openArrivedConsultation}>
+                              <AppointmentContextFields {...context} />
+                              <SubmitButton className="rounded-[var(--radius-sm)] bg-accent px-2.5 py-1 text-xs font-semibold text-accent-fg hover:bg-accent-hover">
+                                Open consultation
+                              </SubmitButton>
+                            </form>
                           )}
                           {(arrived || a.status === "fulfilled") && (
                             <form action={billAppointment}>

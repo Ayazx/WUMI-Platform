@@ -74,3 +74,11 @@ test("qualitative coded analytes emit the database's codeable value type with co
   assert.equal(rows[0].p_value_codeable_code, "371244009");
   assert.equal(rows[0].p_value_codeable_display, "Yellow");
 });
+
+test("a sex-specific range is unavailable for a patient outside the matching population", () => {
+  const catalog = [{ loinc_code: "718-7", unit: "g/dL", sex: "male", normal_low: 13, normal_high: 18 }];
+  const { rows } = buildObservations([["v:|http://loinc.org|718-7|Hemoglobin|g/dL", "10"]],
+    { orderId: "o", reportId: "r", sex: "female", catalog });
+  assert.equal(rows[0].p_range_low, null);
+  assert.equal(rows[0].p_range_high, null);
+});

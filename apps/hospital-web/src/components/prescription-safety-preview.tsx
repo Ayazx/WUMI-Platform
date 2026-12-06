@@ -2,11 +2,15 @@
 
 import { useState, type ReactNode } from "react";
 import { evaluatePrescriptionSafety } from "@/lib/prescription-safety";
+import { MarketMedicationPicker } from "@/components/market-medication-picker";
+import type { MarketMedication } from "@/lib/market-medications";
 import { SubmitButton } from "@/components/ui/submit-button";
 
 type Medicine = { code: string; display: string };
 type Props = {
   medications: Medicine[];
+  encounterId: string;
+  requestKey: string;
   allergies: string[];
   currentMedications: string[];
   historyAvailable: boolean;
@@ -51,6 +55,8 @@ function AllergyReview({ id, required }: { id: string; required: boolean }) {
 
 export function PrescriptionSafetyPreview({
   medications,
+  encounterId,
+  requestKey,
   allergies,
   currentMedications,
   historyAvailable,
@@ -59,10 +65,12 @@ export function PrescriptionSafetyPreview({
   overrideCheckboxId = "prescribe-allergy-override",
 }: Props) {
   const [value, setValue] = useState("");
-  const medicine = medications.find(
+  const [marketProduct, setMarketProduct] = useState<MarketMedication | null>(null);
+  const genericMedicine = medications.find(
     (item) => item.code + "|" + item.display === value,
   );
-  const selectedValue = medicine ? value : "";
+  const medicine = marketProduct ?? genericMedicine;
+  const selectedValue = marketProduct?.id ?? (genericMedicine ? value : "");
   const evaluation = medicine
     ? evaluatePrescriptionSafety(
         medicine.display,
@@ -81,15 +89,27 @@ export function PrescriptionSafetyPreview({
 
   return (
     <>
+      <MarketMedicationPicker
+        encounterId={encounterId}
+        selected={marketProduct}
+        onSelect={(product) => {
+          setMarketProduct(product);
+          if (product) setValue("");
+        }}
+      />
       <div className="grid gap-1 text-sm font-medium text-ink">
         <label htmlFor={selectId}>Medicine</label>
+        <p className="text-sm font-normal text-ink-2">Generic Wumi formulary. Choose this or a registered product above.</p>
         <select
           id={selectId}
           name="medication"
-          value={selectedValue}
-          required
+          value={marketProduct ? "" : value}
+          required={!marketProduct}
           className={INPUT_CLASS}
-          onChange={(event) => setValue(event.target.value)}
+          onChange={(event) => {
+            setMarketProduct(null);
+            setValue(event.target.value);
+          }}
         >
           <option value="">
             {medications.length
@@ -103,11 +123,28 @@ export function PrescriptionSafetyPreview({
           ))}
         </select>
       </div>
-      <input
-        type="hidden"
-        name="medicationDraftPreview"
-        value={medicine?.display ?? ""}
-      />
+      {marketProduct && (
+        <>
+          <input type="hidden" name="productId" value={marketProduct.id} />
+          <input type="hidden" name="productSignature" value={marketProduct.selectionSignature} />
+          <input type="hidden" name="prescriptionRequestKey" value={requestKey} />
+          <input type="hidden" name="route" value={marketProduct.route} />
+          <label className="grid gap-1 text-sm font-medium text-ink">
+            Dispense unit
+            <input name="dispenseUnit" required maxLength={50} className={INPUT_CLASS} />
+          </label>
+          <label key={marketProduct.id} className="flex items-start gap-2 text-sm font-medium text-ink">
+            <input type="checkbox" name="marketProductReviewed" required className="mt-1" />
+            I reviewed this product, strength, formulation, and route of {marketProduct.route}.
+          </label>
+        </>
+      )}
+      {!marketProduct && (
+        <label className="grid gap-1 text-sm font-medium text-ink">
+          Route of administration
+          <input name="route" required maxLength={100} className={INPUT_CLASS} />
+        </label>
+      )}
       <div aria-live="polite" aria-atomic="true" className="space-y-2">
         {!historyAvailable && (
           <p className="text-sm text-warn">

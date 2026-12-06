@@ -12,7 +12,7 @@ const secret = execFileSync(
   [
     "exec",
     "-i",
-    "supabase_db_wumi-health",
+    process.env.WUMI_TEST_DB_CONTAINER ?? "supabase_db_wumi-health",
     "psql",
     "-U",
     "postgres",

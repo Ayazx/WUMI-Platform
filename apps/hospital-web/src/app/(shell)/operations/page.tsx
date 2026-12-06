@@ -235,6 +235,9 @@ export default async function OperationsPage({
         <div className="flex flex-wrap gap-3 text-sm font-medium text-accent-ink">
           <Link href="/operations/branding" className="underline">Facility branding</Link>
           <Link href="/operations/security-report" className="underline">Facility security report</Link>
+          {((permissionData ?? []) as { permission: string; granted: boolean }[]).some(
+            ({ permission, granted }) => granted && ["inpatient.configure", "inpatient.operate"].includes(permission),
+          ) && <Link href="/operations/inpatient" className="underline">Inpatient bed operations</Link>}
         </div>
       </MotionEnter>
 

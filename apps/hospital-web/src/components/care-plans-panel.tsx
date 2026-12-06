@@ -21,7 +21,7 @@ export type CarePlanRecord = {
   authored_by_name: string | null;
   title: string;
   condition_code: string | null;
-  category: CarePlanCategory;
+  category: CarePlanCategory | "rehabilitation";
   status: CarePlanStatus;
   target_metric: string;
   target_value: string;
@@ -183,7 +183,7 @@ function CarePlanItem({
             {plan.title}
           </h4>
           <p className="mt-0.5 text-xs text-ink-3">
-            {CARE_PLAN_CATEGORY_LABELS[plan.category]}
+            {plan.category === "rehabilitation" ? "Rehabilitation" : CARE_PLAN_CATEGORY_LABELS[plan.category]}
             {plan.condition_code ? ` · ${plan.condition_code}` : ""}
           </p>
         </div>
@@ -216,8 +216,10 @@ function CarePlanItem({
           </dd>
         </div>
         <div>
-          <dt className="text-ink-3">Next review</dt>
-          <dd className="mt-0.5 font-mono tabular-nums text-ink">{plan.next_review_date}</dd>
+          <dt className="text-ink-3">{plan.category === "rehabilitation" && plan.status === "completed" ? "Disposition" : "Next review"}</dt>
+          <dd className="mt-0.5 font-mono tabular-nums text-ink">
+            {plan.category === "rehabilitation" && plan.status === "completed" ? "Discharged" : plan.next_review_date}
+          </dd>
         </div>
         <div>
           <dt className="text-ink-3">Set by</dt>
@@ -239,7 +241,7 @@ function CarePlanItem({
         </p>
       )}
 
-      {isOpen && (
+      {isOpen && plan.category !== "rehabilitation" && (
         <div className="mt-4 space-y-3 border-t border-line pt-3">
           <details className="group">
             <summary className={`${BUTTON_NEUTRAL} cursor-pointer list-none`}>

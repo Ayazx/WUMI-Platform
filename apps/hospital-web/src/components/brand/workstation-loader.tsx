@@ -8,8 +8,7 @@ export function WorkstationLoader({ full = false }: { full?: boolean }) {
     >
       <div className="grid justify-items-center gap-5 text-center">
         <div className="workstation-loader-mark relative grid size-24 place-items-center rounded-3xl border border-line-strong bg-raised">
-          <WumiLogo variant="mark" size="lg" decorative className="relative z-10" />
-          <span aria-hidden="true" className="workstation-loader-ring absolute inset-[-5px] rounded-[1.75rem]" />
+          <WumiLogo variant="mark" size="lg" decorative className="workstation-loader-logo" />
         </div>
         <p className="text-sm font-semibold tracking-wide text-ink-2">Loading workstation…</p>
       </div>

@@ -30,6 +30,7 @@ export const instant = false;
 
 type AppointmentRow = {
   id: string;
+  patient_id: string;
   status: string;
   start_time: string | null;
   end_time: string | null;
@@ -68,7 +69,7 @@ function partitionAppointments(appointments: AppointmentRow[]) {
 export default async function PatientAppointmentsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ receipt?: string; moved?: string; cancelled?: string; err?: string }>;
 }) {
   const sp = await searchParams;
   const ctx = await readCachedPatientContext();
@@ -87,23 +88,32 @@ export default async function PatientAppointmentsPage({
   let historyError = false;
   if (patient) {
     const now = new Date().toISOString();
-    const columns = "id, status, start_time, end_time, description, created_at, timezone";
-    const [apptsRes, historyRes, subjectsRes, providersRes, referralsRes] =
-      await Promise.all([
+    const columns = "id, patient_id, status, start_time, end_time, description, created_at, timezone";
+    const subjectsPromise = supabase.rpc("api_list_booking_subjects").then((response) => response);
+    const appointmentsPromise = subjectsPromise.then((response) => {
+      const authorizedSubjects = Array.isArray(response.data) && !response.error
+        ? (response.data as BookingSubject[]) : [];
+      const ids = [...new Set([patient.id, ...authorizedSubjects.map((subject) => subject.patient_id)])];
+      return Promise.all([
         supabase
           .from("appointments")
           .select(columns)
-          .eq("patient_id", patient.id)
+          .in("patient_id", ids)
           .in("status", ["booked", "pending", "arrived"])
           .or(`start_time.gte.${now},start_time.is.null`)
           .order("start_time", { ascending: true, nullsFirst: false }).limit(60),
         supabase.from("appointments").select(columns)
-          .eq("patient_id", patient.id)
+          .in("patient_id", ids)
           .or(`start_time.lt.${now},status.not.in.(booked,pending,arrived)`)
           .neq("status", "entered-in-error")
           .order("start_time", { ascending: false, nullsFirst: false })
           .limit(60),
-        supabase.rpc("api_list_booking_subjects"),
+      ]);
+    });
+    const [[apptsRes, historyRes], subjectsRes, providersRes, referralsRes] =
+      await Promise.all([
+        appointmentsPromise,
+        subjectsPromise,
         supabase.rpc("api_search_providers", {
           p_query: "",
           p_mode: "provider",
@@ -162,6 +172,12 @@ export default async function PatientAppointmentsPage({
   }
 
   const { upcoming, past } = partitionAppointments(appointments);
+  const bookingReceipt = upcoming.some((visit) => visit.id === sp.receipt && visit.status === "booked");
+  const movedReceipt = upcoming.some((visit) => visit.id === sp.moved && visit.status === "booked");
+  const cancelledReceipt = past.some((visit) => visit.id === sp.cancelled && visit.status === "cancelled");
+  const subjectLabel = (visit: AppointmentRow) => visit.patient_id === patient?.id
+    ? null
+    : subjects.find((subject) => subject.patient_id === visit.patient_id)?.label ?? "Dependent";
 
   return (
     <div className="space-y-8">
@@ -177,10 +193,9 @@ export default async function PatientAppointmentsPage({
       <div>
         {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
         {loadError && <Banner tone="warn">{refusal(loadError)}</Banner>}
-        {sp.ok === "booked" && <Banner>Your appointment was booked.</Banner>}
-        {sp.ok === "cancelled" && (
-          <Banner>Your appointment has been cancelled.</Banner>
-        )}
+        {bookingReceipt && <Banner>The appointment was booked.</Banner>}
+        {movedReceipt && <Banner>The new appointment time was confirmed.</Banner>}
+        {cancelledReceipt && <Banner>The appointment was cancelled.</Banner>}
       </div>
 
       {!patient ? (
@@ -251,6 +266,7 @@ export default async function PatientAppointmentsPage({
                                 </span>
                               )}
                             </div>
+                            {subjectLabel(appt) && <p className="text-xs text-ink-2">Patient {subjectLabel(appt)}</p>}
                             <p className="inline-flex items-center gap-1.5 font-mono text-xs tabular-nums text-ink-2">
                               <Clock
                                 className="h-3.5 w-3.5 text-tide"
@@ -265,7 +281,13 @@ export default async function PatientAppointmentsPage({
                             )}
                           </div>
 
-                          <details className="max-w-sm print:hidden">
+                          <div className="max-w-sm space-y-2 print:hidden">
+                            {appt.status === "booked" && lbl?.facility_type !== "dental" && (
+                              <Link href={`/patient/appointments/move/${appt.id}`} className="rounded-[var(--radius-sm)] px-2 py-1 text-xs font-semibold text-accent-ink underline-offset-2 hover:underline">
+                                Change appointment time
+                              </Link>
+                            )}
+                          <details>
                             <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs text-ink-2">
                               Cancel appointment
                             </summary>
@@ -292,6 +314,7 @@ export default async function PatientAppointmentsPage({
                               </SubmitButton>
                             </form>
                           </details>
+                          </div>
                         </li>
                       );
                     })}
@@ -361,6 +384,7 @@ export default async function PatientAppointmentsPage({
                                 </p>
                                 <StatusBadge status={appt.status} />
                               </div>
+                              {subjectLabel(appt) && <p className="text-xs text-ink-2">Patient {subjectLabel(appt)}</p>}
                               <p className="mt-0.5 text-xs text-ink-3">
                                 {[
                                   lbl?.practitioner_specialty,

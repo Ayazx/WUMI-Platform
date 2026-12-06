@@ -22,7 +22,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { cancelOrder, updateReferralStatus } from "./actions";
+import { cancelOrder, reviewReferralResponse, updateReferralStatus } from "./actions";
 
 export const instant = false;
 
@@ -80,6 +80,10 @@ type FacilityReferralRow = {
   reason_text: string;
   clinical_notes: string | null;
   response_note: string | null;
+  responded_at: string | null;
+  can_review_response: boolean;
+  response_reviewed_at: string | null;
+  review_disposition: string | null;
   created_at: string;
   direction: string;
 };
@@ -164,7 +168,7 @@ export default async function WorklistPage({
 }) {
   const [sp, supabase] = await Promise.all([searchParams, createServerSupabase()]);
   const facility = await selectedFacility(supabase);
-  const [{ data, error }, badgeRes, referralsRes] = await Promise.all([
+  const [{ data, error }, badgeRes, referralsRes, inpatientAccess] = await Promise.all([
     facility
       ? supabase.rpc("api_get_clinician_worklist", {
           p_organization_id: facility.organization_id,
@@ -173,16 +177,20 @@ export default async function WorklistPage({
     supabase.rpc("api_get_my_provider_badge"),
     facility
       ? supabase
-          .rpc("api_list_facility_referrals", {
+          .rpc("api_list_referral_review_worklist", {
             p_facility_id: facility.organization_id,
-            p_direction: "all",
-            p_status: null,
           })
           .then(
             (res) => ({ data: res.data, unavailable: Boolean(res.error) }),
             () => ({ data: null, unavailable: true }),
           )
       : Promise.resolve({ data: null, unavailable: false }),
+    facility?.role === "doctor"
+      ? supabase.rpc("api_has_permission", {
+          p_permission: "inpatient.operate",
+          p_facility_id: facility.organization_id,
+        })
+      : Promise.resolve({ data: false, error: null }),
   ]);
 
   const providerBadge = !badgeRes.error
@@ -225,6 +233,17 @@ export default async function WorklistPage({
           }
           actions={
             <>
+              <Link
+                href="/worklist/results"
+                className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line px-3.5 py-2 text-xs font-semibold"
+              >
+                Critical results
+              </Link>
+              {!inpatientAccess.error && inpatientAccess.data === true && (
+                <Link href="/operations/inpatient" className="inline-flex items-center rounded-[var(--radius-sm)] border border-line px-3.5 py-2 text-xs font-semibold">
+                  Inpatient bed operations
+                </Link>
+              )}
               <div role="group" aria-label="Scan patient card"><QrCardScanner /></div>
               {providerBadge && <div role="group" aria-label="Show my provider badge"><ProviderBadgeModal badge={providerBadge} /></div>}
               <Link
@@ -259,7 +278,12 @@ export default async function WorklistPage({
       {sp.ok === "referral_cancelled" && (
         <Banner tone="success">Specialist referral cancelled.</Banner>
       )}
-      {sp.err && <Banner tone="danger">{refusal(sp.err)}</Banner>}
+      {sp.ok === "referral_reviewed" && <Banner tone="success">Referral response reviewed.</Banner>}
+      {sp.err && (
+        <Banner tone="danger">
+          {sp.err === "referral_response_changed" ? "The referral response has changed. Review the current response." : refusal(sp.err)}
+        </Banner>
+      )}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
       {referralsRes.unavailable && <Banner tone="warn">Referrals could not be loaded. Refresh to try again.</Banner>}
@@ -475,9 +499,15 @@ export default async function WorklistPage({
                               {ref.reason_text}
                             </p>
                             {ref.clinical_notes && (
-                              <p className="mt-0.5 text-[11px] text-ink-3">
-                                Notes: {ref.clinical_notes}
+                              <p className="mt-0.5 text-xs text-ink-3">Notes: {ref.clinical_notes}</p>
+                            )}
+                            {isTerminal && (
+                              <p className="mt-1 whitespace-pre-wrap break-words text-xs text-ink-3">
+                                {ref.response_note ? `Response: ${ref.response_note}` : "No written response was recorded."}
                               </p>
+                            )}
+                            {ref.review_disposition && (
+                              <p className="mt-1 whitespace-pre-wrap break-words text-xs text-ink-3">Disposition: {ref.review_disposition}</p>
                             )}
                           </td>
                           <td role="cell" data-label="Priority" className="whitespace-nowrap px-4 py-3">
@@ -485,12 +515,28 @@ export default async function WorklistPage({
                           </td>
                           <td role="cell" data-label="Status" className="whitespace-nowrap px-4 py-3">
                             <StatusBadge status={ref.status} />
+                            {isTerminal && ref.responded_at && (
+                              <p className="mt-1 whitespace-normal text-xs text-ink-3">
+                                {ref.response_reviewed_at ? "Response reviewed" : "Sending team review pending"}
+                              </p>
+                            )}
                           </td>
                           <td role="cell" data-label="Created" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                             {formatTimestamp(ref.created_at)}
                           </td>
                           <td role="cell" data-wide="true" data-label="Actions" className="whitespace-nowrap px-4 py-3">
                             <div className="flex flex-wrap items-center gap-1.5">
+                              {isTerminal && ref.can_review_response && ref.responded_at && !ref.response_reviewed_at && (
+                                <form action={reviewReferralResponse} className="grid gap-1">
+                                  <input type="hidden" name="referralId" value={ref.id} />
+                                  <input type="hidden" name="responseAt" value={ref.responded_at} />
+                                  <label className="grid gap-1 text-xs">
+                                    Follow-up disposition
+                                    <textarea name="disposition" rows={2} minLength={10} maxLength={4000} required className="rounded border border-line bg-surface p-1" />
+                                  </label>
+                                  <SubmitButton className="rounded border border-line px-2 py-1 text-xs font-semibold">Record review</SubmitButton>
+                                </form>
+                              )}
                               {canRespond && ref.status === "pending" && (
                                 <form action={updateReferralStatus}>
                                   <input type="hidden" name="referralId" value={ref.id} />
@@ -501,9 +547,13 @@ export default async function WorklistPage({
                                 </form>
                               )}
                               {canRespond && (
-                                <form action={updateReferralStatus}>
+                                <form action={updateReferralStatus} className="grid gap-1">
                                   <input type="hidden" name="referralId" value={ref.id} />
                                   <input type="hidden" name="status" value="completed" />
+                                  <label className="grid gap-1 text-xs">
+                                    Response to sending team
+                                    <textarea name="responseNote" rows={2} maxLength={4000} required className="rounded border border-line bg-surface p-1" />
+                                  </label>
                                   <SubmitButton className="rounded-[var(--radius-sm)] border border-success/40 bg-success-surface px-2.5 py-1 text-xs font-medium text-success hover:bg-success/15">
                                     Complete
                                   </SubmitButton>

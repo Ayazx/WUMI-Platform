@@ -43,5 +43,6 @@ export const DENTAL_DEMO_GROUP: DemoAccountGroup = {
     { role: "Dentist", email: "dentist@wumihealth.dev" },
     { role: "Dental Reception", email: "dental.reception@wumihealth.dev" },
     { role: "Dental Admin", email: "dental.admin@wumihealth.dev" },
+    { role: "Dental Patient", email: "dental.patient@wumihealth.dev" },
   ],
 };

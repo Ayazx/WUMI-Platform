@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { consultationFromForm, readConsultationDocument } from "@/lib/consultation";
 import type { RefillReviewResult } from "@/components/refill-requests-panel";
 import { refusal, publicErrorCode } from "@/lib/errors";
 import { requestEmergencyGrant } from "@/lib/emergency-grant";
@@ -24,39 +25,74 @@ function visitActionLocation(form: FormData, patientId: string, type: "ok" | "er
   return `/patients/${encodeURIComponent(patientId)}?${query.toString()}`;
 }
 
-/** Saves (or creates, when encounterId is null) an ambulatory encounter. */
-export async function saveEncounter(formData: FormData) {
+/** Saves the same encrypted document, note narrative and encounter version together. */
+export async function saveEncounter(_previous: { error: string | null }, formData: FormData) {
   const { supabase, organizationId } = await client();
   const patientId = String(formData.get("patientId") ?? "");
   const encounterId = String(formData.get("encounterId") ?? "") || null;
+  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "") || null;
+  const reason = String(formData.get("reason") ?? "").trim();
+  const assessment = String(formData.get("assessment") ?? "").trim();
 
-  const { error } = await supabase.rpc("api_save_encounter", {
+  let existing = null;
+  if (encounterId) {
+    if (!expectedUpdatedAt) return { error: refusal("encounter_conflict") };
+    const result = await supabase.rpc("api_read_consultation", {
+      p_encounter_id: encounterId,
+      p_organization_id: organizationId,
+    });
+    if (result.error) return { error: refusal(result.error.message) };
+    if (result.data?.updated_at !== expectedUpdatedAt) {
+      return { error: refusal("encounter_conflict") };
+    }
+    existing = readConsultationDocument(result.data?.document);
+    if (result.data?.document && !existing) {
+      return { error: "The saved consultation uses an unsupported format." };
+    }
+  }
+  const document = consultationFromForm(formData, existing);
+  if (!document || reason.length > 1000 || assessment.length > 6000
+    || (!reason && !assessment && document.fields.length === 0)) {
+    return { error: "Enter the reason for the visit or clinical information before saving." };
+  }
+
+  const { error, data } = await supabase.rpc("api_save_consultation", {
     p_patient_id: patientId,
     p_organization_id: organizationId,
     p_encounter_id: encounterId,
-    p_class_code: "AMB",
-    p_reason: String(formData.get("reason") ?? "") || null,
-    p_note: String(formData.get("note") ?? "") || null,
-    p_assessment: String(formData.get("assessment") ?? "") || null,
-    // Empty means "no lock" (a brand-new encounter has no version yet).
-    p_expected_updated_at: String(formData.get("expectedUpdatedAt") ?? "") || null,
+    p_expected_updated_at: expectedUpdatedAt,
+    p_class_code: document.template === "telehealth" ? "VR" : "AMB",
+    p_reason: reason || null,
+    p_assessment: assessment || null,
+    p_document: document,
+    p_request_id: encounterId ? null : String(formData.get("requestId") ?? "") || null,
   });
-  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
+  if (error) return { error: refusal(error.message) };
+  if (typeof data !== "string") return { error: "The encounter could not be confirmed. Refresh the chart before retrying." };
 
   revalidatePath(`/patients/${patientId}`);
-  redirect(visitActionLocation(formData, patientId, "ok", "saved"));
+  revalidatePath(`/visits/${data}`);
+  const query = new URLSearchParams({ ok: "saved", visit: data });
+  redirect(`/patients/${encodeURIComponent(patientId)}?${query.toString()}`);
 }
 
-/** Signs the encounter (clinician-authored, append-only). */
+/** Signs the encounter version the clinician last reviewed. */
 export async function finalizeEncounter(formData: FormData) {
-  const { supabase } = await client();
+  const { supabase, organizationId } = await client();
   const patientId = String(formData.get("patientId") ?? "");
-  const { error } = await supabase.rpc("api_finalize_encounter", {
-    p_encounter_id: String(formData.get("encounterId") ?? ""),
+  const encounterId = String(formData.get("encounterId") ?? "");
+  const expectedUpdatedAt = String(formData.get("expectedUpdatedAt") ?? "") || null;
+  if (!expectedUpdatedAt) redirect(visitActionLocation(formData, patientId, "err", "encounter_conflict"));
+
+  const { error } = await supabase.rpc("api_finalize_consultation", {
+    p_encounter_id: encounterId,
+    p_organization_id: organizationId,
+    p_expected_updated_at: expectedUpdatedAt,
   });
   if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
 
   revalidatePath(`/patients/${patientId}`);
+  revalidatePath(`/visits/${encounterId}`);
   redirect(visitActionLocation(formData, patientId, "ok", "signed"));
 }
 
@@ -83,34 +119,78 @@ export async function createOrder(formData: FormData) {
   redirect(visitActionLocation(formData, patientId, "ok", "ordered"));
 }
 
-/** Writes a prescription. Allergy and interaction refusals surface as errors. */
+/** Issues a prescription using an exact reviewed catalog product or a seeded generic. */
 export async function prescribe(formData: FormData) {
   const { supabase } = await client();
   const patientId = String(formData.get("patientId") ?? "");
-  const [code, display] = String(formData.get("medication") ?? "").split("|");
+  const encounterId = String(formData.get("encounterId") ?? "");
+  const productId = String(formData.get("productId") ?? "").trim();
   const targetPharmacyId = String(formData.get("targetPharmacyId") ?? "").trim();
-
-  const { error } = await supabase.rpc("api_create_medication_request", {
-    p_encounter_id: String(formData.get("encounterId") ?? ""),
-    p_system: "urn:wumi:formulary",
-    p_code: code,
-    p_display: display,
-    p_dose_quantity: Number(formData.get("doseQuantity") ?? 1),
-    p_dose_unit: String(formData.get("doseUnit") ?? "").trim() || "tablet",
-    p_route: "oral",
-    p_frequency: String(formData.get("frequency") ?? "OD"),
-    p_duration_days: Number(formData.get("durationDays") ?? 7),
-    p_dispense_quantity: Number(formData.get("dispenseQuantity") ?? 1),
+  const doseQuantity = Number(formData.get("doseQuantity"));
+  const dispenseQuantity = Number(formData.get("dispenseQuantity"));
+  const duration = String(formData.get("durationDays") ?? "").trim();
+  const durationDays = duration ? Number(duration) : null;
+  const doseUnit = String(formData.get("doseUnit") ?? "").trim();
+  const route = String(formData.get("route") ?? "").trim();
+  const frequency = String(formData.get("frequency") ?? "").trim();
+  const prescription = {
+    p_encounter_id: encounterId,
+    p_dose_quantity: doseQuantity,
+    p_dose_unit: doseUnit,
+    p_route: route,
+    p_frequency: frequency,
+    p_duration_days: durationDays,
+    p_dispense_quantity: dispenseQuantity,
     p_refills_allowed: 0,
     p_instructions: String(formData.get("instructions") ?? ""),
-    p_priority: "routine",
     p_allergy_override: formData.get("allergyOverride") === "on",
     p_allergy_override_reason:
-      String(formData.get("allergyOverrideReason") ?? "") || null,
+      String(formData.get("allergyOverrideReason") ?? "").trim() || null,
     p_visibility_scope: targetPharmacyId ? "targeted" : "global",
     p_target_pharmacy_ids: targetPharmacyId ? [targetPharmacyId] : null,
-  });
-  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
+  };
+  if (
+    ![doseQuantity, dispenseQuantity].every((value) =>
+      Number.isFinite(value) && value >= 0.000001 && value <= 1000000)
+    || (durationDays !== null && (!Number.isInteger(durationDays) || durationDays < 1))
+    || !doseUnit || doseUnit.length > 50 || !route || route.length > 100
+    || !["OD", "BD", "TDS", "QID"].includes(frequency)
+    || (prescription.p_allergy_override && !prescription.p_allergy_override_reason)
+  ) redirect(visitActionLocation(formData, patientId, "err", "invalid_argument"));
+
+  if (productId) {
+    const dispenseUnit = String(formData.get("dispenseUnit") ?? "").trim();
+    if (formData.get("marketProductReviewed") !== "on" || !dispenseUnit || dispenseUnit.length > 50) {
+      redirect(visitActionLocation(formData, patientId, "err", "medication_product_review_required"));
+    }
+    const { error } = await supabase.rpc("api_create_catalog_medication_request", {
+      ...prescription,
+      p_product_id: productId,
+      p_selection_signature: String(formData.get("productSignature") ?? ""),
+      p_request_key: String(formData.get("prescriptionRequestKey") ?? ""),
+      p_dispense_unit: dispenseUnit,
+    });
+    if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
+  } else {
+    const [code] = String(formData.get("medication") ?? "").split("|");
+    const { data: generic, error: lookupError } = await supabase
+      .from("codes")
+      .select("code, display")
+      .eq("system", "urn:wumi:formulary")
+      .eq("code", code)
+      .maybeSingle();
+    if (lookupError || !generic) {
+      redirect(visitActionLocation(formData, patientId, "err", "medication_product_unavailable"));
+    }
+    const { error } = await supabase.rpc("api_create_medication_request", {
+      ...prescription,
+      p_system: "urn:wumi:formulary",
+      p_code: generic.code,
+      p_display: generic.display,
+      p_priority: "routine",
+    });
+    if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
+  }
 
   revalidatePath(`/patients/${patientId}`);
   redirect(visitActionLocation(formData, patientId, "ok", "prescribed"));

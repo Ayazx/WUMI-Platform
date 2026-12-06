@@ -34,6 +34,12 @@ export async function completeDentalStage(id: string, form: FormData) {
     p_stage_id: field(form, "stage"),
     p_completion_encounter_id: id,
   });
+  if (error?.message === "dental_lab_acceptance_required") {
+    redirect(`${path}?result=lab-pending`);
+  }
+  if (error?.message === "dental_fitting_encounter_required") {
+    redirect(`${path}?result=fitting-visit`);
+  }
   redirect(`${path}?result=${!error && data?.ok ? "completed" : "failed"}`);
 }
 
