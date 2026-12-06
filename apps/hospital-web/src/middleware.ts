@@ -2,12 +2,15 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { authCookieOptions, RETURN_COOKIE, sessionGate } from "@/lib/auth/session";
 import { workstationRetryPath } from "@/lib/workstation-retry";
+import { isPublicDirectoryPath } from "@/lib/public-directory.mjs";
 
-const publicPages = new Set(["/login", "/login/mfa", "/login/forgot-password", "/login/reset-password", "/register", "/auth/signout", "/unavailable", "/api/demo/totp", "/api/integrations/whatsapp", "/api/integrations/whatsapp/dispatch"]);
+const publicPages = new Set(["/login", "/login/mfa", "/login/forgot-password", "/login/reset-password", "/register", "/auth/signout", "/unavailable", "/api/demo/totp", "/api/integrations/whatsapp", "/api/integrations/whatsapp/dispatch", "/sitemap.xml", "/robots.txt"]);
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/\/$/, "") || "/";
   if (publicPages.has(path) && path !== "/login") return NextResponse.next({ request });
+  // Wave 13: the public directory and join pages are signed-out pages (prefix match, contract §5).
+  if (isPublicDirectoryPath(path)) return NextResponse.next({ request });
   const isApi = path.startsWith("/api/");
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;

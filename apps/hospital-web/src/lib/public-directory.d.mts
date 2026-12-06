@@ -1,0 +1,64 @@
+export type DirectoryKind = "doctor" | "dentist" | "clinic" | "hospital";
+export type Fee = { amount_minor: number; currency: string } | null;
+export type Specialty = { code: string; display: string };
+export type Card = {
+  kind: DirectoryKind;
+  slug: string;
+  display_name: string;
+  title: string | null;
+  photo_url: string | null;
+  specialties: Specialty[];
+  practice_name: string | null;
+  area: string | null;
+  city: string | null;
+  fee: Fee;
+  consultation_modes: string[];
+  languages: string[];
+  next_available: "today" | "tomorrow" | "this_week" | "later" | null;
+  verification: { pmdc_verified: boolean; pmdc_registration_no: string; verified_on: string } | null;
+  practice_label: "solo_practice" | null;
+};
+export type BookingFacility = { id: string; name: string; area: string | null; city: string | null; slug: string | null };
+export type PractitionerProfile = Card & {
+  bio: string | null;
+  qualifications: { degree: string | null; institution: string | null; year: number | string | null }[];
+  affiliations: { kind: "clinic" | "hospital"; slug: string; name: string; area: string | null; city: string | null }[];
+  years_in_practice: number | null;
+  booking: { practitioner_id: string; facility_ids: string[]; facilities: BookingFacility[] };
+};
+export type HoursSpan = { open: string; close: string };
+export type FacilityProfile = {
+  kind: "clinic" | "hospital";
+  slug: string;
+  name: string;
+  description: string | null;
+  photos: string[];
+  services: string[];
+  hours: Partial<Record<string, HoursSpan[]>>;
+  address: { area: string | null; city: string | null; province: string | null };
+  map_pin?: { lat: number; lng: number };
+  appointment_phone?: string;
+  departments?: string[];
+  practitioners: Card[];
+};
+export type SearchArgs = {
+  p_query: string | null; p_specialty_code: string | null; p_city: string | null; p_kind: DirectoryKind | null;
+  p_mode: "in_person" | "video" | null; p_gender: "female" | "male" | null; p_language: string | null;
+  p_available_within_days: number | null; p_cursor: string | null; p_limit: number;
+};
+
+export const PUBLIC_PREFIXES: string[];
+export function isPublicDirectoryPath(path: unknown): boolean;
+export const KINDS: DirectoryKind[];
+export const SLUG: RegExp;
+export function listingPath(kind: string, slug: string): string | null;
+export function clientIpFrom(forwardedFor: string | null | undefined, realIp: string | null | undefined): string;
+export function searchArgs(sp: Record<string, string | string[] | undefined>, specialtyFromPath?: string | null): SearchArgs;
+export function formatFee(fee: Fee | undefined): string | null;
+export const NEXT_AVAILABLE_LABEL: Record<string, string>;
+export const MODE_LABEL: Record<string, string>;
+export function practitionerJsonLd(p: PractitionerProfile | Card, baseUrl: string): Record<string, unknown>;
+export function facilityJsonLd(f: FacilityProfile, baseUrl: string): Record<string, unknown>;
+export function jsonLdText(value: unknown): string;
+export const DAY_KEYS: string[];
+export const DAY_LABEL: Record<string, string>;

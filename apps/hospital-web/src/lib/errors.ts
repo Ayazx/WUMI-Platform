@@ -348,3 +348,26 @@ Object.assign(HTTP_STATUS_BY_CODE, {
   not_patient_reported: 409,
 });
 // end wave13:T2
+// wave13:T4 — public care directory and listing moderation (contracts §3.4).
+Object.assign(human, {
+  feature_disabled: "This part of Wumi is not open yet.",
+  listing_not_found: "This listing is not available. It may have been removed or not published yet.",
+  aal2_required: "Confirm your sign-in with your authenticator app first, then try again.",
+  evidence_required: "Record the licence authority, licence number, the date you checked it and your attestation before publishing.",
+  practitioner_not_verified: "This doctor's PMDC registration is not currently verified, so the listing cannot be published.",
+  prohibited_claim: "Remove claims such as \"best\", \"guaranteed\" or \"No. 1\". PMDC rules do not allow them.",
+  profile_incomplete: "Some required details are missing. Fill them in, then send for review again.",
+  slug_taken: "Another listing already uses that web address. Choose a different one.",
+  version_conflict: "Someone else saved a change first. Reload the page and make your change again.",
+});
+Object.assign(HTTP_STATUS_BY_CODE, {
+  feature_disabled: 404,
+  listing_not_found: 404,
+  aal2_required: 403,
+  evidence_required: 422,
+  practitioner_not_verified: 422,
+  prohibited_claim: 422,
+  profile_incomplete: 422,
+  slug_taken: 409,
+  version_conflict: 409,
+});
