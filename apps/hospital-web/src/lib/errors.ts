@@ -202,6 +202,17 @@ const human: Record<string, string> = {
   otp_expired: "That code has expired. Ask for a new one, or let reception verify you.",
   claim_assist_not_pending: "This record request is no longer waiting. Refresh the list.",
   evidence_required: "Confirm you saw an original ID document and that the photo matches before linking.",
+  // wave13:T5
+  invalid_red_flag_code: "One of the warning signs was not recognised. Go back and choose again.",
+  session_not_found: "We could not find that check. Start a new one.",
+  session_closed: "This check is already finished. Start a new one to change your answers.",
+  invalid_answer: "One of the answers was not recognised. Check your answers and try again.",
+  too_many_questions: "Too many answers were sent. Start a new check.",
+  appointment_not_yours: "That visit cannot be used. Choose one of your own upcoming visits.",
+  feature_disabled: "This part of Find care is switched off right now. Use the list of areas instead.",
+  prompt_not_published: "This part of Find care is not ready yet. Use the list of areas instead.",
+  schema_invalid: "We could not use that answer. Your suggestion is based on the list of areas instead.",
+  ai_budget_exceeded: "This part of Find care is busy. Use the list of areas instead, or try later.",
 };
 
 /**
@@ -316,6 +327,17 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   rate_limited: 429,
   rate_limit_exceeded: 429,
   safety_check_failed: 503,
+  // wave13:T5
+  invalid_red_flag_code: 400,
+  session_not_found: 404,
+  session_closed: 409,
+  invalid_answer: 400,
+  too_many_questions: 400,
+  appointment_not_yours: 403,
+  feature_disabled: 503,
+  prompt_not_published: 503,
+  schema_invalid: 502,
+  ai_budget_exceeded: 429,
 };
 
 export function refusalHttpStatus(code: string | undefined | null): number {

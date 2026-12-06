@@ -10,11 +10,22 @@ const nextConfig: NextConfig = {
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "no-referrer" },
         { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
-        { key: "X-Robots-Tag", value: "noindex, nofollow" },
         ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
       ] },
+      // Wave 13 (T4 request via T5, which owns this file): everything stays noindex except the public
+      // care directory, which emits its own robots meta while the public_directory flag is off.
+      { source: "/", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      {
+        source: "/:path((?!find-care(?:/|$)|doctors/|dentists/|clinics/|hospitals/|labs/|sitemap\\.xml$|robots\\.txt$).*)",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
+      },
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "private, no-store, max-age=0" }] },
     ];
+  },
+  async redirects() {
+    // Wave 13 T5: the symptom check became the "Find care" navigator; its red-flag list lives on in
+    // authz.red_flag_catalog (the four original codes are carried over as approved).
+    return [{ source: "/patient/symptom-check", destination: "/patient/find-care", permanent: true }];
   },
   cacheComponents: true,
   partialPrefetching: true,
