@@ -60,8 +60,9 @@ window.wumiApplyRouteTheme = function () {
   }
   var saved;
   try { saved = localStorage.getItem("wumi-theme"); } catch (_) {}
+  var facility = document.querySelector("[data-facility-default-theme]")?.dataset.facilityDefaultTheme;
   root.dataset.theme = ["dark", "light", "sky", "navy"].includes(saved)
-    ? saved : (siteTheme === "light" ? "sky" : "dark");
+    ? saved : (facility || (siteTheme === "light" ? "sky" : "dark"));
 };
 window.wumiApplyRouteTheme();
 window.addEventListener("pageshow", function (event) {

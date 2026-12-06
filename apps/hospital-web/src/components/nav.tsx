@@ -22,6 +22,7 @@ export function Nav({ links, hasPatientAccount }: { links: readonly WorkstationD
         {hasPatientAccount && <Link href="/patient" className="rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium text-accent-ink hover:bg-hover">
           Switch to patient portal
         </Link>}
+        <Link href="/staff/profile" className="rounded-[var(--radius-sm)] px-3 py-2 text-sm font-medium text-ink-2 hover:bg-hover">My profile</Link>
         <details>
           <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-2 text-sm font-medium text-ink-2 hover:bg-hover">Appearance & help</summary>
           <div className="space-y-2 p-2">

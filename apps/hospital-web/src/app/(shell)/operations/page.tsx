@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -231,6 +232,10 @@ export default async function OperationsPage({
           title="Operations"
           subtitle={`${facility ? `${facility.name}.` : "No facility is visible to your account."} Review emergency access, incidents and facility-wide controls.`}
         />
+        <div className="flex flex-wrap gap-3 text-sm font-medium text-accent-ink">
+          <Link href="/operations/branding" className="underline">Facility branding</Link>
+          <Link href="/operations/security-report" className="underline">Facility security report</Link>
+        </div>
       </MotionEnter>
 
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}

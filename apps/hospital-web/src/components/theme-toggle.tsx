@@ -1,16 +1,13 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
-import { Check, ChevronsUpDown } from "lucide-react";
+import { ChevronsUpDown } from "lucide-react";
 
 export type Theme = "dark" | "light" | "sky" | "navy";
 
 export type ThemeOption = {
   id: Theme;
   label: string;
-  shortLabel: string;
-  subtitle: string;
-  swatchClass: string;
   keywords: string;
 };
 
@@ -18,33 +15,21 @@ export const THEMES: readonly ThemeOption[] = [
   {
     id: "dark",
     label: "Lagoon Ink",
-    shortLabel: "Lagoon Ink",
-    subtitle: "Dark clinical",
-    swatchClass: "theme-swatch-dark",
     keywords: "dark lagoon ink default night",
   },
   {
     id: "light",
     label: "Clinic Paper",
-    shortLabel: "Clinic Paper",
-    subtitle: "Warm paper",
-    swatchClass: "theme-swatch-light",
     keywords: "light clinic paper daylight warm",
   },
   {
     id: "sky",
     label: "Sky Clinical",
-    shortLabel: "Sky Clinical",
-    subtitle: "Light teal",
-    swatchClass: "theme-swatch-sky",
     keywords: "sky clinical light teal crisp",
   },
   {
     id: "navy",
     label: "Teal · Navy · Gold",
-    shortLabel: "Teal · Navy",
-    subtitle: "Institutional dark",
-    swatchClass: "theme-swatch-navy",
     keywords: "navy teal gold institutional dark hospital",
   },
 ] as const;
@@ -72,8 +57,7 @@ function subscribe(callback: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY) {
-      const next = parseTheme(event.newValue);
-      document.documentElement.dataset.theme = next;
+      window.wumiApplyRouteTheme?.();
       callback();
     }
   };
@@ -93,6 +77,16 @@ export function applyTheme(next: Theme) {
   } catch {
     // Ignore storage failures in restricted browsing contexts.
   }
+  window.dispatchEvent(new Event(THEME_EVENT));
+}
+
+function restoreDefaultTheme() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Skip persistent changes when storage is unavailable.
+  }
+  window.wumiApplyRouteTheme?.();
   window.dispatchEvent(new Event(THEME_EVENT));
 }
 
@@ -147,12 +141,8 @@ export function ThemeToggle() {
         className="inline-flex items-center justify-between gap-2 rounded-full border border-line-strong bg-raised px-3 py-1.5 text-xs font-medium text-ink-2 shadow-[var(--lift-sm)] transition-[background-color,border-color,color,transform] duration-150 ease-[var(--ease-out-expo)] hover:bg-hover hover:text-ink active:scale-[0.98] lg:w-full"
       >
         <span className="inline-flex min-w-0 items-center gap-2">
-          <span
-            aria-hidden="true"
-            className={`h-3.5 w-3.5 shrink-0 rounded-full border border-line-strong ${current.swatchClass}`}
-          />
           <span className="sr-only">Theme: </span>
-          <span className="truncate">{current.shortLabel}</span>
+          <span className="truncate">{current.label}</span>
         </span>
         <ChevronsUpDown
           aria-hidden="true"
@@ -186,30 +176,17 @@ export function ThemeToggle() {
                       : "text-ink-2 hover:bg-hover hover:text-ink"
                   }`}
                 >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      aria-hidden="true"
-                      className={`h-4 w-4 shrink-0 rounded-full border border-line-strong ${option.swatchClass}`}
-                    />
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-medium text-ink">
-                        {option.label}
-                      </span>
-                      <span className="block truncate text-[11px] text-ink-3">
-                        {option.subtitle}
-                      </span>
-                    </span>
-                  </span>
-                  {isActive && (
-                    <Check
-                      aria-hidden="true"
-                      className="h-3.5 w-3.5 shrink-0 text-accent-ink"
-                    />
-                  )}
+                  <span className="truncate text-sm">{option.label}</span>
                 </button>
               );
             })}
           </div>
+          <button type="button" role="menuitem" className="mt-1 w-full rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-sm text-ink-2 hover:bg-hover" onClick={() => {
+            restoreDefaultTheme();
+            setOpen(false);
+          }}>
+            Use default theme
+          </button>
         </div>
       )}
     </div>

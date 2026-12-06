@@ -1,3 +1,6 @@
+import Image from "next/image";
+import { FacilityThemeSync } from "@/components/brand/facility-theme-sync";
+import { readFacilityBranding } from "@/lib/facility-branding";
 import { CommandPalette } from "@/components/command-palette";
 import { LiveClock } from "@/components/live-clock";
 import { Nav } from "@/components/nav";
@@ -75,21 +78,25 @@ export async function Shell({ children, hasPatientAccount = false }: { children:
   const organizationId = await activeOrganization(facilities);
   const current = facilities.find((row) => row.organization_id === organizationId);
 
-  const [capabilities, notificationFeed] = await Promise.all([
+  const [capabilities, notificationFeed, result] = await Promise.all([
     organizationId ? readCachedDashboardCapabilities(organizationId) : null,
     readNotificationsSafe(),
+    organizationId ? createServerSupabase().then(client => readFacilityBranding(client, organizationId)) : null,
   ]);
 
+  const branding = result?.branding;
   const commandRoutes = workstationDestinations(capabilities, facilities);
 
   return (
-    <div className="wumi-shell min-h-screen w-full min-w-0 bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+    <div data-facility-default-theme={branding?.theme ?? undefined} className="wumi-shell min-h-screen w-full min-w-0 bg-surface text-ink lg:grid lg:grid-cols-[248px_minmax(0,1fr)]">
+      <FacilityThemeSync theme={branding?.theme} />
       <a href="#staff-main" className="wumi-skip-link print:hidden">Skip to clinical content</a>
       <Nav links={commandRoutes} hasPatientAccount={hasPatientAccount} />
       <main id="staff-main" tabIndex={-1} className="min-w-0 min-h-screen bg-surface text-ink">
         <header className="wumi-shell-header sticky top-0 z-10 border-b border-line px-4 py-3 sm:px-8 print:hidden">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
-            <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+              {branding?.has_logo && <Image src={`/api/facility-logo?facility=${organizationId}&v=${branding.revision}`} unoptimized alt="" width={40} height={40} className="size-10 rounded-[var(--radius-sm)] bg-raised object-contain" />}
               {facilities.length > 1 ? (
                 <form
                   action={switchFacility}

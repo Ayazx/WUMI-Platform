@@ -20,8 +20,10 @@ export async function verifyTotp(
     await supabase.auth.mfa.listFactors();
   if (listError) return { error: refusal(listError.message) };
 
-  const factor = list?.totp?.find((f) => f.status === "verified");
-  if (!factor) return { error: "No authenticator is enrolled for this account." };
+  const verified = list?.totp?.filter(f => f.status === "verified") ?? [];
+  const chosen = formData.get("factorId");
+  const factor = chosen ? verified.find(f => f.id === chosen) : verified[0];
+  if (!factor) return { error: "Select an authenticator enrolled for this account." };
 
   const { error } = await supabase.auth.mfa.challengeAndVerify({
     factorId: factor.id,

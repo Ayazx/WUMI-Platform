@@ -308,22 +308,6 @@ a.bg-accent,
 }
 
 /* Theme picker swatches — defined here so components stay free of raw colour literals. */
-.theme-swatch-dark {
-  background: linear-gradient(135deg, #0b0d0e 55%, #c7ff2e 55%);
-}
-
-.theme-swatch-light {
-  background: linear-gradient(135deg, #f7f7f1 55%, #1a7b4d 55%);
-}
-
-.theme-swatch-sky {
-  background: linear-gradient(135deg, #f2fafc 55%, #0a6f6d 55%);
-}
-
-.theme-swatch-navy {
-  background: linear-gradient(135deg, #0a1822 50%, #2dd4bf 50%, #2dd4bf 78%, #d9a93a 78%);
-}
-
 /* Official full Wumi wordmark logo treatment — identical to wumihealth.com:
  * white ink on dark/navy surfaces, deep black ink on light/sky/print surfaces.
  */
@@ -546,4 +530,24 @@ a.bg-accent,
     font-size: 11px;
     line-height: 1.3;
   }
+}
+
+.workstation-loader-mark {
+  box-shadow: var(--lift-md);
+}
+
+.workstation-loader-ring {
+  border: 1px solid var(--line);
+  border-block-start-color: var(--brand-mark-dot);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .workstation-loader-ring {
+    animation: workstation-ring 1.8s ease-in-out infinite;
+  }
+}
+
+@keyframes workstation-ring {
+  0%, 100% { opacity: .4; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.04); }
 }

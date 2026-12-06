@@ -15,7 +15,7 @@ export type CommandRoute = {
 
 type Command = { id: string; label: string; section: string; searchText: string } & (
   | { kind: "route"; href: string }
-  | { kind: "theme"; theme: Theme; swatch: string }
+  | { kind: "theme"; theme: Theme }
 );
 
 const subscribePlatform = () => () => {};
@@ -45,9 +45,9 @@ export function CommandPalette({ routes }: { routes: readonly CommandRoute[] }) 
     }
     for (const option of THEMES) {
       result.push({
-        id: `theme-${option.id}`, kind: "theme", theme: option.id, swatch: option.swatchClass,
+        id: `theme-${option.id}`, kind: "theme", theme: option.id,
         label: `Use ${option.label} theme`, section: "Appearance",
-        searchText: `theme ${option.label} ${option.subtitle} ${option.keywords} appearance`.toLowerCase(),
+        searchText: `theme ${option.label} ${option.keywords} appearance`.toLowerCase(),
       });
     }
     return result;
@@ -114,7 +114,6 @@ export function CommandPalette({ routes }: { routes: readonly CommandRoute[] }) 
             onClick={() => choose(entry)}
             className={`flex cursor-pointer items-center justify-between gap-3 rounded-[var(--radius-sm)] px-3 py-2.5 text-sm text-ink hover:bg-hover ${position === index ? "bg-accent-surface font-semibold" : ""}`}>
             <span className="flex min-w-0 items-center gap-2">
-              {entry.kind === "theme" && <span aria-hidden="true" className={`h-4 w-4 shrink-0 rounded-full border border-line-strong ${entry.swatch}`} />}
               {entry.label}
             </span>
             <span className="text-xs text-ink-2">{entry.section}</span>

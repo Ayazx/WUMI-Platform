@@ -18,6 +18,12 @@ const DEFAULT_DEMO_TOTP_SECRETS: Readonly<Record<string, string>> = {
   "pharmacist@wumihealth.dev": "QFSXG5DJNZSXG5DJNZSXG5DJNZSXG5DJ",
 };
 
+const DENTAL_DEMO_TOTP_SECRETS: Readonly<Record<string, string>> = {
+  "dentist@wumihealth.dev": "KZ4R4CHJY2SY6EJYGT34WYOX65XO75K5",
+  "dental.reception@wumihealth.dev": "LH6WHBZXRS6YKBFJVV3XAQ3ZW6KVXRVG",
+  "dental.admin@wumihealth.dev": "NCCRQPHYV6SEWK57QECNSLKAYX74JY7F",
+};
+
 export type DemoTotpResult = {
   email: string;
   code: string;
@@ -32,8 +38,16 @@ export function isDemoTotpEnabled(): boolean {
   return process.env.WUMI_DEMO_MODE === "true";
 }
 
+export function isDentalDemoEnabled(): boolean {
+  return isDemoTotpEnabled() && process.env.WUMI_DENTAL_DEMO_MODE === "true"
+    && process.env.WUMI_DENTAL_STAGE_WORKSPACE_ENABLED === "true";
+}
+
 function resolveSecretMap(): Record<string, string> {
-  const merged: Record<string, string> = { ...DEFAULT_DEMO_TOTP_SECRETS };
+  const merged: Record<string, string> = {
+    ...DEFAULT_DEMO_TOTP_SECRETS,
+    ...(isDentalDemoEnabled() ? DENTAL_DEMO_TOTP_SECRETS : {}),
+  };
   const rawOverride = process.env.WUMI_DEMO_TOTP_SECRETS_JSON;
   if (!rawOverride) return merged;
 
@@ -43,7 +57,7 @@ function resolveSecretMap(): Record<string, string> {
       for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
         const normalizedEmail = key.trim().toLowerCase();
         if (
-          normalizedEmail in DEFAULT_DEMO_TOTP_SECRETS &&
+          Object.hasOwn(merged, normalizedEmail) &&
           typeof value === "string" &&
           value.trim().length > 0
         ) {
@@ -106,7 +120,7 @@ export function getDemoTotpForEmail(
   if (!normalized) return null;
 
   const secretMap = resolveSecretMap();
-  const secret = secretMap[normalized];
+  const secret = Object.hasOwn(secretMap, normalized) ? secretMap[normalized] : null;
   if (!secret) return null;
 
   try {

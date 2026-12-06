@@ -36,3 +36,12 @@ export const DEMO_ACCOUNT_GROUPS: readonly DemoAccountGroup[] = [
   },
 ];
 
+
+export const DENTAL_DEMO_GROUP: DemoAccountGroup = {
+  label: "Dental facility",
+  accounts: [
+    { role: "Dentist", email: "dentist@wumihealth.dev" },
+    { role: "Dental Reception", email: "dental.reception@wumihealth.dev" },
+    { role: "Dental Admin", email: "dental.admin@wumihealth.dev" },
+  ],
+};

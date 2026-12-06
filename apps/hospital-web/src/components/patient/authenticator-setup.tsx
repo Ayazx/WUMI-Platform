@@ -7,7 +7,7 @@ import { enrollAuthenticator, finishAuthenticator } from "@/lib/auth/enrollment-
 const BUTTON =
   "rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-sm font-semibold text-ink hover:bg-hover disabled:opacity-60";
 
-export function AuthenticatorSetup() {
+export function AuthenticatorSetup({ additional = false }: { additional?: boolean }) {
   const router = useRouter();
   const [setup, setSetup] = useState<{ id: string; secret: string } | null>(
     null,
@@ -111,7 +111,7 @@ export function AuthenticatorSetup() {
       ) : (
         <>
           <p className="text-sm text-ink-2">
-            You currently use your password to sign in.
+            {additional ? "Keep your current authenticator while you verify the new one." : "You currently use your password to sign in."}
           </p>
           <button
             type="button"

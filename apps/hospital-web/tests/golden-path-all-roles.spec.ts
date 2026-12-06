@@ -342,13 +342,13 @@ test("golden path: six roles follow one new patient from arrival through post-vi
     }
     await lab.getByRole("button", { name: "Save draft results" }).click();
     await expect(lab.getByRole("status").first()).toContainText("Saved 4 result", { timeout: 15_000 });
-    await expect(lab.getByText(/Provisional results\./i)).toBeVisible();
+    await expect(lab.getByText(/Saved results are provisional\./i)).toBeVisible();
 
     await lab.getByRole("link", { name: "Review saved results" }).click();
     await lab.getByLabel("Password to sign the report").fill(PASSWORD);
     await lab.getByRole("button", { name: "Sign and release" }).click();
     await expect(lab.getByRole("status").first()).toContainText("Report released.", { timeout: 15_000 });
-    await expect(lab.getByText(/Provisional results\./i)).not.toBeVisible();
+    await expect(lab.getByText(/Saved results are provisional\./i)).not.toBeVisible();
 
     test.info().annotations.push({ type: "verified", description: "Laboratory claim, draft and release" });
 

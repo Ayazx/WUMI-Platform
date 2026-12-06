@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { KeyRound, PhoneCall, ShieldCheck, User } from "lucide-react";
 import { PatientSections } from "@/components/patient/patient-sections";
 import { MotionEnter } from "@/components/motion/motion-enter";
@@ -63,6 +64,10 @@ export default async function PatientProfilePage({
         title="My profile"
         subtitle="Update your details, choose an emergency contact, or link a clinic record."
       />
+
+      <Link href="/patient/security" className="font-medium text-accent-ink underline">
+        Account settings · Email, phone, password and devices
+      </Link>
 
       <div>
         {sp.err && (

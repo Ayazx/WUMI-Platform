@@ -207,7 +207,7 @@ function DemoTotpAssistant({
   );
 }
 
-export function MfaForm({ demo }: { demo: boolean }) {
+export function MfaForm({ demo, factors }: { demo: boolean; factors: { id: string; label: string }[] }) {
   const [state, action, pending] = useActionState(verifyTotp, initial);
   const hydrated = useHydrated();
   const [code, setCode] = useState("");
@@ -258,6 +258,12 @@ export function MfaForm({ demo }: { demo: boolean }) {
             </p>
           </div>
 
+          {factors.length > 1 && <label className="mb-5 block text-sm font-medium text-ink">
+            Authenticator
+            <select name="factorId" className="mt-2 block w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken p-2">
+              {factors.map(factor => <option key={factor.id} value={factor.id}>{factor.label}</option>)}
+            </select>
+          </label>}
           <div className="mb-5">
             <MfaCodeInput
               id="mfa-code"
