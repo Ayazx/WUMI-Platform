@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { createAuthSupabase } from "@/lib/supabase/server";
+import { PublicShell } from "@/app/(public)/find-care/_components/public-shell";
 import { formatPrice } from "../../../(patient)/patient/lab-tests/lab-booking.mjs";
 import { publicClientKey } from "../../find-care/labs/client-key";
 
@@ -51,7 +52,8 @@ export default async function LabProfilePage({ params }: { params: Promise<{ slu
   const place = [lab.address.area, lab.address.city, lab.address.province].filter(Boolean).join(", ");
 
   return (
-    <main id="main-content" className="mx-auto min-h-screen w-full max-w-4xl space-y-5 bg-surface px-4 py-8 sm:px-6">
+    <PublicShell>
+      <div className="mx-auto w-full max-w-4xl space-y-5">
       <PageHeader kicker="Lab" title={lab.name} subtitle={place || undefined} backHref="/find-care/labs" backLabel="All labs"
         actions={<Link href={`/patient/lab-tests/book?lab=${lab.slug}`}
           className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
@@ -108,6 +110,7 @@ export default async function LabProfilePage({ params }: { params: Promise<{ slu
       <p className="text-xs leading-relaxed text-ink-3">
         A lab test is not a diagnosis. Discuss every result with a doctor. If you feel very unwell, go to the nearest emergency department now.
       </p>
-    </main>
+      </div>
+    </PublicShell>
   );
 }

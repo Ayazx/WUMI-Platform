@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { controlClass, fieldClass, primaryButtonClass } from "@/components/pharmacy/copy";
 import { refusal } from "@/lib/errors";
 import { createAuthSupabase } from "@/lib/supabase/server";
+import { PublicShell } from "@/app/(public)/find-care/_components/public-shell";
 import { publicClientKey } from "./client-key";
 
 export const instant = false;
@@ -37,7 +38,8 @@ export default async function FindLabsPage({
     : null;
 
   return (
-    <main id="main-content" className="mx-auto min-h-screen w-full max-w-4xl bg-surface px-4 py-8 sm:px-6">
+    <PublicShell>
+      <div className="mx-auto w-full max-w-4xl">
       <PageHeader kicker="Find care" title="Find a lab"
         subtitle="Labs on Wumi are registered facilities checked by Wumi. See which tests each lab offers, how to prepare, and the price when the lab publishes it." />
 
@@ -92,6 +94,7 @@ export default async function FindLabsPage({
           </p>
         </>
       )}
-    </main>
+      </div>
+    </PublicShell>
   );
 }
