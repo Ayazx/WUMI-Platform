@@ -1,3 +1,4 @@
+import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
 import { ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
 import {
@@ -154,6 +155,9 @@ export default async function VisitPage({
               >
                 Continue visit
               </Link>
+            )}
+            {dentalStageWorkspaceEnabled() && visit.is_author && (
+              <Link href={`/visits/${encodeURIComponent(id)}/dental`} className={dentalStageButton}>Dental treatment</Link>
             )}
             {!isSigned && visit.status !== "in-progress" && (
               <StatusBadge status={visit.status} />

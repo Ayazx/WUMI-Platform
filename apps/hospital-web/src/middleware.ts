@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { authCookieOptions, RETURN_COOKIE, sessionGate } from "@/lib/auth/session";
 import { workstationRetryPath } from "@/lib/workstation-retry";
 
-const publicPages = new Set(["/login", "/login/mfa", "/login/forgot-password", "/login/reset-password", "/register", "/auth/signout", "/unavailable", "/api/demo/totp"]);
+const publicPages = new Set(["/login", "/login/mfa", "/login/forgot-password", "/login/reset-password", "/register", "/auth/signout", "/unavailable", "/api/demo/totp", "/api/integrations/whatsapp", "/api/integrations/whatsapp/dispatch"]);
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/\/$/, "") || "/";

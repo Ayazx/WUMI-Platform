@@ -135,13 +135,19 @@ export default async function SchedulePage({
         title="Book an appointment"
         subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"}`}
         actions={
-          <Link
-            href={`/queue?date=${encodeURIComponent(date)}`}
-            className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
-          >
-            <ListOrdered className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-            <span>View waiting room</span>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/schedule/dental" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover">
+              <CalendarClock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+              <span>Dental schedule</span>
+            </Link>
+            <Link
+              href={`/queue?date=${encodeURIComponent(date)}`}
+              className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"
+            >
+              <ListOrdered className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+              <span>View waiting room</span>
+            </Link>
+          </div>
         }
       />
 

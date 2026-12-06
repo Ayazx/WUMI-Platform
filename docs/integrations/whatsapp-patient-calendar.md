@@ -1,0 +1,17 @@
+# WhatsApp patient calendar and calling
+
+A patient can message the facility's connected WhatsApp number with BOOK, MOVE, CANCEL or MENU. The signed webhook resolves the exact facility from the approved account and sender asset configuration. The reply contains a fixed HTTPS link. Follow the link and sign in to select the facility's appointments and availability. WhatsApp receives no chart contents, credentials, payment information or appointment transaction data. Use APPOINTMENTS, REPORTS, MEDICINES, BILLS, PROFILE, SHARING, FAMILY or SUPPORT for signed-in navigation.
+
+## Test deployment
+
+1. Apply migration 00235 on isolated Wumi staging. Authorize one online team per enabled dental facility in the private `authz.dental_online_team`. Set its organization, practitioner, chair and assistant to active scoped resources and set enabled. Confirm clinic hours and test under a synthetic patient account. Confirm date and capacity in Wumi first.
+2. The existing Meta worker remains disabled until its runbook is satisfied. Set `WUMI_WHATSAPP_PATIENT_PORTAL_ORIGIN` to the exact authorized HTTPS origin. It adds reactive commands within the WhatsApp service window. The worker uses its existing account/number checks, claims incoming event IDs once and keeps a short-lived per-sender reply budget. Review reply retention and operational monitoring before scaling.
+3. Send BOOK to the approved test number. Open the facility-bound link and sign in. Confirm one proposed time and check that reception sees the same appointment and resource reservation. Send MOVE and confirm a second time. Check the original booking and chair release. Send CANCEL and verify the current appointment and released resources. Repeat with a second patient trying to claim the same slot, an unrelated facility and a duplicated command.
+
+Current support is one approved team per facility and a patient booking for their own linked profile. Existing portal authorization applies to other self-service functions. WhatsApp native booking buttons, provider-to-patient booking receipts, account linking for in-chat actions and multi-team appointment discovery are separate developments.
+
+## Inbound WhatsApp calling
+
+The clinic can use the same WhatsApp number for calling if its Meta account and number have the Calling API enabled. Calling needs its own signaling and media integration. Meta supports Graph/webhook signaling with WebRTC, or configured SIP with supported media options. A WebRTC or SIP endpoint, a live voice runtime, staff transfer and an authorized test number are needed for an observed call. The reminder webhook alone does not answer calls. [Meta Cloud API Calling](https://developers.facebook.com/documentation/business-messaging/whatsapp/calling/)
+
+Resolve a call to one facility from the called asset. Disclose automated assistance. Offer the facility's supported languages and a person. Use a short, explicit verification session before private tasks or writes. The number that calls does not prove patient or guardian identity. For bookings and moves, read back the date, local time and site. Commit only on confirmation against the canonical scheduler, and provide a receipt only after a committed operation. Handle an interrupted call through the same operation key or a staffed callback. Govern reports, records, card and identity information in the authenticated portal and follow the site's clinical escalation rules. [WhatsApp Business Messaging Policy](https://business.whatsapp.com/policy/)

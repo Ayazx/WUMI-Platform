@@ -1,0 +1,46 @@
+export const dentalStageWorkspaceEnabled =
+  () => process.env.WUMI_DENTAL_STAGE_WORKSPACE_ENABLED === "true";
+
+export const dentalStageButton =
+  "rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-2 text-sm font-semibold text-ink";
+
+export type DentalStage = {
+  id: string;
+  patient_id: string;
+  organization_id: string;
+  organization_name?: string;
+  patient_name?: string;
+  encounter_id: string;
+  tooth: string;
+  surface: string;
+  service_label: string;
+  price: number;
+  currency: string;
+  decision: string | null;
+  decision_id?: string | null;
+  completed_at: string | null;
+  invoice_id: string | null;
+  invoice_voided?: boolean;
+  recall_due: string | null;
+  recall_owner_id?: string | null;
+  recall_completed_at: string | null;
+};
+
+export function dentalStageNotice(code?: string) {
+  switch (code) {
+    case "saved":
+      return "The treatment plan was saved.";
+    case "completed":
+      return "The treatment stage was signed as complete.";
+    case "recalled":
+      return "The follow-up was marked complete.";
+    case "approved":
+      return "Your approval was recorded for this stage.";
+    case "declined":
+      return "Your decision to decline was recorded.";
+    case "withdrawn":
+      return "Your approval was withdrawn for this stage.";
+    default:
+      return "Wumi could not save that change. Refresh the record and check the current stage before trying again.";
+  }
+}

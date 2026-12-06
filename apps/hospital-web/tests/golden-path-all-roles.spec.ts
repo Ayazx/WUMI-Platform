@@ -109,10 +109,14 @@ test("golden path: six roles follow one new patient from arrival through post-vi
     return session;
   };
 
+  const testDatabase = process.env.WUMI_TEST_DATABASE ?? "postgres";
+  if (!/^(postgres|wumi_erp_[a-z0-9_]+|wumi_dental_release)$/.test(testDatabase)) {
+    throw new Error("The shift simulation requires a local synthetic database.");
+  }
   const psql = (statement: string) =>
     execFileSync(
       "docker",
-      ["exec", "-i", "supabase_db_wumi-health", "psql", "-U", "postgres", "-d", "postgres", "-q", "-t", "-A", "-c", statement],
+      ["exec", "-i", "supabase_db_wumi-health", "psql", "-U", "postgres", "-d", testDatabase, "-q", "-t", "-A", "-c", statement],
       { encoding: "utf8" },
     ).trim();
   // Use the seeded published schedule even on a weekend or after clinic hours.
@@ -168,7 +172,8 @@ test("golden path: six roles follow one new patient from arrival through post-vi
     for (const [date, practitioner] of scheduleCandidates) {
       const params = new URLSearchParams({ date, practitioner });
       await nurse.goto(`${BASE}/schedule?${params}`);
-      const availability = nurse.getByRole("heading", { name: /^Open slots|^No published availability|^Choose a facility to see available times/ }).first();
+      const availability = nurse.getByRole("heading", { name: /^Open slots/ })
+        .or(nurse.getByText(/^No published availability|^Choose a facility to see available times/)).first();
       await expect(availability).toBeVisible({ timeout: 15_000 });
       if ((await availability.innerText()).startsWith("Open slots")) {
         openDay = true;

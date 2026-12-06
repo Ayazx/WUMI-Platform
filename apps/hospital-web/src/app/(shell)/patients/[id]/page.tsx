@@ -1,3 +1,4 @@
+import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
 import { ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -987,6 +988,9 @@ export default async function PatientPage({
                 <h2 className="text-base font-semibold text-ink">
                   {draft ? "Continue visit" : "Start a visit"}
                 </h2>
+                {draft && dentalStageWorkspaceEnabled() && (
+                  <Link className={dentalStageButton} href={`/visits/${encodeURIComponent(draft.id)}/dental`}>Dental treatment</Link>
+                )}
                 {draft && (
                   <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-medium uppercase tracking-wide text-accent-ink">
                     <span

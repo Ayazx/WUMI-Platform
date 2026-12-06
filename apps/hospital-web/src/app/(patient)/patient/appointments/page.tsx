@@ -1,3 +1,5 @@
+import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
+import Link from "next/link";
 import { Building2, Calendar, Clock, Stethoscope, XCircle } from "lucide-react";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
@@ -166,6 +168,10 @@ export default async function PatientAppointmentsPage({
       <PageHeader
         title="Appointments"
         subtitle="Choose a time with your clinic or review a visit you have already booked."
+        actions={dentalStageWorkspaceEnabled() ? <>
+          <Link className={dentalStageButton} href="/patient/dental">Dental treatment</Link>
+          <Link className={dentalStageButton} href="/patient/appointments/whatsapp">WhatsApp reminders</Link>
+        </> : undefined}
       />
 
       <div>

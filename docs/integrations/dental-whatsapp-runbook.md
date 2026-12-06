@@ -1,0 +1,32 @@
+# Dental WhatsApp reminder pilot
+
+This candidate implements one direct Meta Cloud API connection per worker deployment, for explicitly opted-in dental patients. Reception can close callbacks, missed-visit follow-ups and failed or unresolved delivery reviews at `/schedule/dental/followups`. The signed webhook records supported statuses and accepts the neutral template's callback button and STOP. The authenticated patient page at `/patient/appointments/whatsapp` controls preferences for participating practices. Chat and voice, patient-driven booking changes, Embedded Signup and multi-connection dispatch remain future channel work.
+
+## Authorized test environment
+
+1. Apply backend migration `20261206000229_dental_whatsapp_reminders.sql` and deploy the matching web code at an authorized isolated HTTPS staging endpoint. Verify dental scheduling, replay, chosen organization and local timezone. A facility's dental enablement and separately enabled Meta connection must both be present before dispatch.
+2. In Meta configure a test WhatsApp Business Platform account and test number. Pin a currently supported Graph release validated for the account, register the messages webhook, subscribe the correct assets and approve a localized utility template. The template has fixed neutral body text and one quick reply button at index 0 requesting a callback. Include the site's approved opt-out notice. Omit patient names, treatment, clinician names, times, locations, identifiers, results and payment data. Review the sender display name for shared-phone disclosure.
+3. Provision the DB connection via the facility deployment operator. Set account and phone-number IDs from verified Meta settings. SQL configuration defaults to disabled. Explicitly set `enabled` only after acceptance in the intended environment. Environment configuration and the DB mapping must identify the same assets. Review tenant/asset mappings independently when connecting or changing a number.
+4. Provision server-only variables through the hosting secret store. Do not include credentials in test outputs, launch commands, docs, source archives, or client variables.
+
+| Server variable | Setting |
+|---|---|
+| `WUMI_DENTAL_WHATSAPP_ENABLED` | `1` activates the HTTP endpoints when other settings are valid. Omit it to disable them. |
+| `WUMI_WHATSAPP_ACCOUNT_ID`, `WUMI_WHATSAPP_NUMBER_ID` | Current Meta messaging account and sender phone-number IDs. This release binds exactly one pair. |
+| `WUMI_WHATSAPP_GRAPH_VERSION`, `WUMI_WHATSAPP_REMINDER_TEMPLATE`, `WUMI_WHATSAPP_REMINDER_LANGUAGE` | Pinned Graph API release and approved template identity. |
+| `WUMI_WHATSAPP_ACCESS_TOKEN`, `WUMI_WHATSAPP_APP_SECRET` | Provider credential and app signing secret. |
+| `WUMI_WHATSAPP_WEBHOOK_TOKEN`, `WUMI_WHATSAPP_WORKER_TOKEN` | Separate independent secrets, each at least 32 characters. The first verifies webhook subscription, the second authenticates the scheduler. |
+| `WUMI_WHATSAPP_SUPABASE_URL`, `WUMI_WHATSAPP_DATABASE_KEY` | Authorized Supabase project and server-only credential permitted to call worker RPCs. Isolate the credential, rotate it and monitor worker usage. |
+
+5. Register `GET /api/integrations/whatsapp` for Meta verification and `POST` on the same URL for raw-body signed events. Configure the approved scheduler separately to call `POST /api/integrations/whatsapp/dispatch` with the worker bearer secret. Each call claims at most one current booked appointment, with a 24-hour lookahead, at least one hour before the appointment and between 09:00 and 20:00 facility time. Set bounded cadence to match pilot volume and limits. The endpoints require neither patient web sessions nor patient cookies, and authenticate their own callers. Ensure DNS, logs and tracing omit credentials, webhook verification query strings, request bodies and private data.
+6. Use a synthetic appointment for a patient you control. Verify that simply having an account phone does not enroll the user. Opt in, then test correct provider correlation and receipt ordering. Check callback, STOP, opt-in replay behavior, changed account phone, unavailable provider and an acknowledged callback disposition. Verify a manually recorded no-show appears in the staff queue and needs a staff action. Record actual delivery and provider charges separately from appointment outcome.
+
+## Recovery and emergency stop
+
+Disable the DB connection to stop new claims while retaining inbound STOP and status handling. For a full shutdown remove the runtime enablement variable as well. Revocation or contact rotation suppresses future claims. Once a provider has accepted a message, the facility should treat delivery as potentially irreversible. Work the reception review queue for failed or unknown deliveries, including claims stale for ten minutes. A timed-out provider response may have accepted the message. Correlate a later signed receipt using the provider message ID or the opaque intent ID. The worker never automatically repeats an ambiguous send. Record any manual follow-up through an approved path.
+
+Before enabling live, the facility owns the legally applicable consent and template review, contact and after-hours workflow, retention windows, clinical escalation, cost cap and provider verification. Pilot review must inspect stale jobs, repeated preferences, replay across pause/resume, provider template changes, and operational reconcilability. Add approved retention handling for operational records before scaling. Validate current Meta policies and supported webhook fields against sandbox evidence. [Meta webhook documentation](https://developers.facebook.com/documentation/business-messaging/whatsapp/webhooks/overview/) · [WhatsApp Business Messaging Policy](https://business.whatsapp.com/policy) · [Graph API versions](https://developers.facebook.com/docs/graph-api/changelog/versions/)
+
+## Local checks
+
+Run `node --test scripts/erp-whatsapp-http.test.mjs` inside the hospital web app. This exercises request and response behavior with an injected provider HTTP client. Run `supabase/tests/dental_whatsapp_test.sql` using the repository's isolated PostgreSQL pgTAP harness. Local checks establish authentication handling, correlation, queue behavior and privacy boundaries under fixtures. Actual Meta registration, template approval, external delivery and scheduler deployment require authorized credentials and evidence.
