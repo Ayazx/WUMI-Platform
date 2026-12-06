@@ -1,6 +1,6 @@
 import tableStyles from "@/components/ui/desk-table.module.css";
 import { ReviewForm } from "@/components/ui/review-form";
-import { KeyRound, ShieldAlert, ShieldCheck, Trash2, UserCheck, UserX } from "lucide-react";
+import { KeyRound, LogOut, ShieldAlert, ShieldCheck, Trash2, UserCheck, UserCog, UserX } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,7 +10,13 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { readFacilities, selectedFacility, selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { approveStaffDetail, clearStaffOverride, setStaffOverride } from "./actions";
+import {
+  approveStaffDetail,
+  changeStaffRole,
+  clearStaffOverride,
+  endStaffAccess,
+  setStaffOverride,
+} from "./actions";
 
 export const instant = false;
 
@@ -49,6 +55,12 @@ type AdminUserRow = {
   specialties?: AdminUserSpecialty[];
   overrides?: AdminUserOverride[];
 };
+
+type MembershipRow = { id: string; role: string };
+type EndedMembership = { role: string; ended_at: string };
+
+const roleLabel = (role: string) =>
+  INVITABLE_ROLES.find((r) => r.value === role)?.label ?? role.replace(/_/g, " ");
 
 type PermissionCatalogItem = {
   permission: string;
@@ -138,15 +150,69 @@ export default async function StaffDetailPage({
     );
   }
 
-  const [{ data: usersData, error: usersError }, { data: catalogData, error: catalogError }] =
-    await Promise.all([
-      supabase.rpc("api_list_admin_users"),
-      supabase.rpc("api_get_permission_catalog"),
-    ]);
+  const [
+    { data: usersData, error: usersError },
+    { data: catalogData, error: catalogError },
+    {
+      data: { user: me },
+    },
+    membershipsRes,
+    endedRes,
+  ] = await Promise.all([
+    supabase.rpc("api_list_admin_users"),
+    supabase.rpc("api_get_permission_catalog"),
+    supabase.auth.getUser(),
+    // RLS (facility_memberships_select / p_membership_history_select) limits both reads to staff.manage.
+    activeFacilityId
+      ? supabase
+          .from("facility_memberships")
+          .select("id, role")
+          .eq("user_id", userId)
+          .eq("facility_id", activeFacilityId)
+      : Promise.resolve({ data: [], error: null }),
+    activeFacilityId
+      ? supabase
+          .from("membership_history")
+          .select("role, ended_at")
+          .eq("user_id", userId)
+          .eq("facility_id", activeFacilityId)
+          .order("ended_at", { ascending: false })
+          .limit(1)
+      : Promise.resolve({ data: [], error: null }),
+  ]);
 
   const users = parseArray<AdminUserRow>(usersData);
   const catalog = parseCatalog(catalogData);
   const user = users.find((u) => u.id === userId) ?? null;
+  const memberships = parseArray<MembershipRow>(membershipsRes.data);
+  const ended =
+    memberships.length === 0 ? (parseArray<EndedMembership>(endedRes.data)[0] ?? null) : null;
+  const isSelf = me?.id === userId;
+
+  if (!user && ended) {
+    return (
+      <div className="space-y-8">
+        <PageHeader
+          kicker="Workforce & Access"
+          title="Access ended"
+          backHref="/staff"
+          backLabel="Back to staff & invites"
+        />
+        {sp.ok === "access_ended" && (
+          <Banner>Access ended. Their sessions were signed out and the change is in the audit log.</Banner>
+        )}
+        <SectionCard>
+          <EmptyState
+            icon={<LogOut className="h-5 w-5" aria-hidden="true" />}
+            title={`No longer on staff at ${activeFacilityName ?? "this facility"}`}
+            description={`Their ${roleLabel(ended.role)} access ended on ${ended.ended_at.slice(0, 10)}. To bring them back, send a new staff invite.`}
+            actionHref="/staff"
+            actionLabel="Return to staff & invites"
+          />
+        </SectionCard>
+      </div>
+    );
+  }
 
   if (!user) {
     return (
@@ -210,18 +276,16 @@ export default async function StaffDetailPage({
       />
 
       <div>
-        {sp.err === "reauth_failed" && (
-          <Banner tone="warn">
-            Step-up password verification failed. Your password was not accepted, so no permission
-            override was written. (reauth_failed)
-          </Banner>
-        )}
-        {sp.err && sp.err !== "reauth_failed" && <Banner tone="warn">{refusal(sp.err)}</Banner>}
+        {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
         {sp.ok === "approved" && <Banner>Staff member approved and role assigned.</Banner>}
         {sp.ok === "override_set" && (
           <Banner>Permission override applied and recorded in the audit log.</Banner>
         )}
         {sp.ok === "override_cleared" && <Banner>Permission override cleared.</Banner>}
+        {sp.ok === "role_changed" && <Banner>Role changed and recorded in the audit log.</Banner>}
+        {sp.ok === "access_ended" && (
+          <Banner>Access ended. Their sessions were signed out and the change is in the audit log.</Banner>
+        )}
         {usersError && <Banner tone="warn">{refusal(usersError.message)}</Banner>}
         {catalogError && <Banner tone="warn">{refusal(catalogError.message)}</Banner>}
       </div>
@@ -274,6 +338,76 @@ export default async function StaffDetailPage({
               </SubmitButton>
             </form>
           </div>
+        </SectionCard>
+      )}
+
+      {(memberships.length > 0 || ended) && (
+        <SectionCard
+          title={`Access at ${activeFacilityName ?? "this facility"}`}
+          titleId="facility-access-heading"
+          description={
+            isSelf
+              ? "This is your own account. Another administrator has to change your role or end your access."
+              : "Change this person’s role here, or end their access when they leave. Both need your password."
+          }
+        >
+          {ended && (
+            <p className="text-sm text-ink-2">
+              {roleLabel(ended.role)} access ended on {ended.ended_at.slice(0, 10)}.
+            </p>
+          )}
+          {!isSelf && (
+            <div className="space-y-6">
+              {memberships.map((m) => (
+                <div key={m.id} className="flex flex-wrap items-end gap-3">
+                  <ReviewForm
+                    action={changeStaffRole}
+                    title="Change role"
+                    description={`Change the role of ${user.display_name || user.email} at ${activeFacilityName ?? "this facility"}. Their permissions change on their next request.`}
+                    confirmLabel="Change role"
+                    password
+                    fields={[["role", "New role"]]}
+                    className="flex flex-wrap items-end gap-3"
+                  >
+                    <input type="hidden" name="targetUserId" value={user.id} />
+                    <input type="hidden" name="membershipId" value={m.id} />
+                    <label className="min-w-[200px] max-w-xs flex-1 text-sm">
+                      <span className="mb-1.5 block text-xs font-medium text-ink-2">
+                        Role (now {roleLabel(m.role)})
+                      </span>
+                      <select name="role" defaultValue={m.role} className={INPUT_CLASS}>
+                        {INVITABLE_ROLES.map((item) => (
+                          <option key={item.value} value={item.value}>
+                            {item.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-4 py-2 text-sm font-semibold text-ink hover:bg-hover">
+                      <UserCog className="h-4 w-4" aria-hidden="true" />
+                      <span>Change role</span>
+                    </SubmitButton>
+                  </ReviewForm>
+
+                  <ReviewForm
+                    action={endStaffAccess}
+                    title="End access at this facility"
+                    description={`End ${user.display_name || user.email}’s ${roleLabel(m.role)} access at ${activeFacilityName ?? "this facility"}. They will be signed out of this facility now. Their Wumi sessions on every device end, and their past work stays in the record.`}
+                    confirmLabel="End access"
+                    password
+                    fields={[]}
+                  >
+                    <input type="hidden" name="targetUserId" value={user.id} />
+                    <input type="hidden" name="membershipId" value={m.id} />
+                    <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-danger/40 bg-surface px-4 py-2 text-sm font-semibold text-danger hover:bg-danger-surface">
+                      <LogOut className="h-4 w-4" aria-hidden="true" />
+                      <span>End access at this facility</span>
+                    </SubmitButton>
+                  </ReviewForm>
+                </div>
+              ))}
+            </div>
+          )}
         </SectionCard>
       )}
 

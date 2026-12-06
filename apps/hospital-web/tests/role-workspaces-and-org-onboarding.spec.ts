@@ -124,7 +124,7 @@ test('organization onboarding ("Smile Center Dental Clinic") -> super_admin appr
     await admin.getByRole("dialog").getByRole("button", { name: "Submit application" }).click();
 
     await expect(
-      admin.locator('[role="status"]', { hasText: "Organization application submitted." }),
+      admin.locator('[role="status"]', { hasText: "Application received." }),
     ).toBeVisible({ timeout: 15_000 });
 
     const pendingRow = admin.locator("tr", { hasText: orgName }).first();

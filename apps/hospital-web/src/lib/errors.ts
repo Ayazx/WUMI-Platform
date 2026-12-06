@@ -213,6 +213,14 @@ const human: Record<string, string> = {
   prompt_not_published: "This part of Find care is not ready yet. Use the list of areas instead.",
   schema_invalid: "We could not use that answer. Your suggestion is based on the list of areas instead.",
   ai_budget_exceeded: "This part of Find care is busy. Use the list of areas instead, or try later.",
+  // wave13:T8
+  reauth_failed: "Your password was not accepted, so nothing was changed.",
+  unknown_role: "That role does not exist. Choose a role from the list.",
+  cannot_change_own_role: "You cannot change your own role. Ask another administrator.",
+  cannot_end_own_membership: "You cannot end your own access. Ask another administrator.",
+  cannot_grant_super_admin: "Only a platform administrator can grant platform administrator access.",
+  aal2_required: "Verify your authenticator before changing platform settings.",
+  unknown_flag: "That feature switch does not exist. Switches are added by a database migration, not here.",
 };
 
 // wave13:T6 — lab discovery and patient lab booking (…0266). Object.assign, not literal keys, so
@@ -360,6 +368,14 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   prompt_not_published: 503,
   schema_invalid: 502,
   ai_budget_exceeded: 429,
+  // wave13:T8
+  reauth_failed: 401,
+  unknown_role: 400,
+  cannot_change_own_role: 403,
+  cannot_end_own_membership: 403,
+  cannot_grant_super_admin: 403,
+  aal2_required: 401,
+  unknown_flag: 404,
 };
 
 export function refusalHttpStatus(code: string | undefined | null): number {

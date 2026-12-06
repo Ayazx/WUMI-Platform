@@ -8,7 +8,9 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatGrid, type StatItem } from "@/components/ui/stat-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { serverClaims } from "@/lib/auth/claims";
 import { refusal } from "@/lib/errors";
+import { readFacilitiesResult } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { submitOrganizationApplication } from "./actions";
 
@@ -56,10 +58,14 @@ export default async function RegisterOrganizationPage({
   const sp = await searchParams;
   const supabase = await createServerSupabase();
 
-  const { data: appData, error: listError } = await supabase.rpc(
-    "api_list_organization_applications",
-  );
+  const [{ data: appData, error: listError }, { facilities }, claims] = await Promise.all([
+    supabase.rpc("api_list_organization_applications"),
+    readFacilitiesResult(),
+    serverClaims(supabase),
+  ]);
   const applications = parseApplications(appData);
+  const patientOnly = facilities.length === 0 && claims.role !== "super_admin";
+  const latestStatus = applications[0]?.verification_status ?? applications[0]?.status ?? "pending";
 
   const pendingCount = applications.filter(
     (a) => (a.verification_status ?? a.status ?? "pending") === "pending",
@@ -97,12 +103,19 @@ export default async function RegisterOrganizationPage({
         subtitle="Register your organization and its first facility. After approval you can invite your care team."
       />
 
+      {patientOnly && (
+        <p className="text-sm text-ink-2">
+          Register the facility you own or manage. Wumi checks it before it goes live.
+        </p>
+      )}
+
       <div>
         {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
         {sp.ok === "submitted" && (
           <Banner>
-            Organization application submitted. A platform administrator will verify your license
-            details and activate your primary facility.
+            Application received. Review status: <StatusBadge status={latestStatus} /> A platform
+            administrator will verify your licence details and activate your primary facility.
+            {patientOnly && " Your account stays a patient account until then."}
           </Banner>
         )}
         {listError && <Banner tone="warn">{refusal(listError.message)}</Banner>}
