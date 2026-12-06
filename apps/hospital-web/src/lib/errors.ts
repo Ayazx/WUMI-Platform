@@ -215,6 +215,28 @@ const human: Record<string, string> = {
   ai_budget_exceeded: "This part of Find care is busy. Use the list of areas instead, or try later.",
 };
 
+// wave13:T6 — lab discovery and patient lab booking (…0266). Object.assign, not literal keys, so
+// codes that several wave-13 tracks reuse (version_conflict, request_conflict) cannot collide.
+Object.assign(human, {
+  no_approved_analyzer_policy:
+    "This test cannot be published yet. A lab director must approve an analyzer policy for it first.",
+  invalid_offering_field: "One of the test details is missing or not valid. Check the name, specimen, price and order rule.",
+  version_conflict: "Someone else changed this while you were editing. Reload the page and try again.",
+  request_conflict: "This request was already used with different details. Reload the page and try again.",
+  order_required: "This test needs a doctor's order. Book it from the tests your doctor ordered.",
+  self_order_disabled: "This lab does not take online bookings for this test without a doctor's order yet.",
+  home_collection_unavailable:
+    "The lab does not collect samples at that address for these tests. Choose a lab visit or another lab.",
+  address_required: "Enter the full address, city and a contact phone number for home collection.",
+  order_not_bookable: "This order can no longer be booked at this lab. Check your lab tests or ask your doctor.",
+  order_already_booked: "This order already has a booking. Open it from your lab tests.",
+  test_not_offered: "This lab does not offer that test online. Choose another lab.",
+  booking_not_cancellable: "This booking can no longer be cancelled. Contact the lab for help.",
+  booking_not_pending: "This booking was already handled. Refresh the list.",
+  booking_not_confirmed: "Confirm the booking before starting accession.",
+  already_accessioned: "This booking was already accessioned. Open the specimen from the lab orders.",
+});
+
 /**
  * A dropped connection is not a refusal. Every read and write in this app goes through
  * the same client, so a dead network arrives here as a fetch error — and without this it
