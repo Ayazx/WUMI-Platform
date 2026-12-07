@@ -95,7 +95,7 @@ export default async function LabBookingsPage({
                   {b.address && (
                     <p className="mt-1 text-ink-2">
                       {[b.address.line1, b.address.area, b.address.city].filter(Boolean).join(", ")}
-                      {b.address.landmark ? ` (near ${b.address.landmark})` : ""} · {b.address.contact_phone}
+                      {b.address.landmark ? ` (${/^near\b/i.test(b.address.landmark) ? "" : "near "}${b.address.landmark})` : ""} · {b.address.contact_phone}
                     </p>
                   )}
                   {b.order && b.accessioned && (

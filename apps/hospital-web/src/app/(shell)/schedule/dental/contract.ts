@@ -74,6 +74,7 @@ const dentalErrors: Record<string, string> = {
   waitlist_before_earliest_date: "Choose a date on or after the patient’s earliest requested date.",
   recall_not_available: "This recall is no longer assigned to you or has already been resolved.",
   not_authorized: "Your role does not permit this action at the selected facility.",
+  dental_not_enabled: "Dental scheduling is not switched on for this facility yet. Ask Wumi support to turn it on.",
 };
 
 export function dentalErrorCode(raw?: string | null) {

@@ -100,7 +100,7 @@ export default async function LabProfilePage({ params }: { params: Promise<{ slu
                 <span className="font-semibold text-ink">{a.city}</span>
                 {a.areas.length > 0 ? `: ${a.areas.join(", ")}` : ": all areas"}
                 {` · Visit fee ${formatPrice(a.fee_minor, a.currency)}`}
-                {a.hours && <span className="inline-flex items-center gap-1"> · <Clock className="h-3.5 w-3.5" aria-hidden="true" />{a.hours}</span>}
+                {a.hours && <>{" · "}<span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" aria-hidden="true" />{a.hours}</span></>}
               </li>
             ))}
           </ul>
