@@ -20,7 +20,8 @@ import {
 
 export const instant = false;
 
-const ADMIN_ROLES = new Set(["clinic_admin", "hospital_admin", "lab_admin", "super_admin"]);
+// Roles the database gives staff.manage; lab_admin manages the lab menu and policies, not staff.
+const ADMIN_ROLES = new Set(["clinic_admin", "hospital_admin", "super_admin"]);
 
 const INVITABLE_ROLES = [
   { value: "doctor", label: "Doctor" },

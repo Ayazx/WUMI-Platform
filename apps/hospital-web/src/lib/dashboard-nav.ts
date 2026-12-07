@@ -92,7 +92,7 @@ export type FacilityRow = { organization_id: string; name: string; role: string 
 
 /** Account-level destinations use the same audience as the underlying pages. */
 export function workstationDestinations(capabilities: Capabilities | null, facilities: readonly FacilityRow[]): WorkstationDestination[] {
-  const canManageStaff = facilities.some((f) => ["clinic_admin", "hospital_admin", "lab_admin", "super_admin"].includes(f.role));
+  const canManageStaff = facilities.some((f) => ["clinic_admin", "hospital_admin", "super_admin"].includes(f.role)); // the roles with staff.manage
   const items: WorkstationDestination[] = [...visibleLinks(capabilities)];
   items.push(
     { key: "verify", href: "/verify", label: "Verify a certificate", section: "Administration", keywords: "WMC QR medical certificate verification" },

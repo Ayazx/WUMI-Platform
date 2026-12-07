@@ -237,6 +237,9 @@ test("workstation and search share the same capability-filtered destinations", (
   const administrator = workstationDestinations(null, [facility("clinic", "super_admin")]);
   assert.ok(administrator.some((item) => item.key === "platform"));
   assert.equal(administrator.find((item) => item.key === "staff").label, "Staff & invitations");
+  // The database gives lab_admin no staff.manage, so the nav must not offer staff management.
+  const labDirector = workstationDestinations({ lab: true }, [facility("clinic", "lab_admin")]);
+  assert.equal(labDirector.find((item) => item.key === "staff").label, "Accept staff invitation");
 });
 
 test("wave 13 destinations follow capability and role", () => {
