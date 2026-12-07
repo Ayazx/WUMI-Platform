@@ -75,6 +75,8 @@ export type ActiveMedication = {
   doseSummary?: string | null;
   refillsAllowed?: number | null;
   issued?: string;
+  /** False for a fully dispensed course still being taken: doses can be logged, refills cannot. */
+  refillable?: boolean;
 };
 
 type Notice = { tone: "ok" | "error"; text: string };
@@ -333,7 +335,7 @@ function PrescriptionRefillsCard({
                         {CHECK_IN_LABELS[status]}
                       </button>
                     ))}
-                    <button
+                    {med.refillable !== false && <button
                       type="button"
                       disabled={alreadyOpen || refillsUnavailable}
                       onClick={(e) => openRequest(med, e.currentTarget)}
@@ -347,7 +349,7 @@ function PrescriptionRefillsCard({
                             ? "Refill pending"
                             : "Request refill"}
                       </span>
-                    </button>
+                    </button>}
                   </div>
                 </li>
               );

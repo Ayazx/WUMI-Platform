@@ -187,15 +187,23 @@ export default async function PatientMedicationsPage({
         : null;
   }
 
-  const activeRx = prescriptions.filter((r) => r.status === "active");
+  // Dispensing completes a prescription, but the course is still being taken: same rule as migration 273.
+  const now = Date.now();
+  const courseRunning = (r: MedicationRequestRow) =>
+    r.status === "completed" && (r.duration_days ?? 0) > 0 &&
+    dispenses.some((d) => d.medication_request_id === r.id && d.status === "completed" && d.handed_over_at &&
+      Date.parse(d.handed_over_at) + (r.duration_days ?? 0) * 86_400_000 > now);
+  const isCurrent = (r: MedicationRequestRow) => r.status === "active" || courseRunning(r);
+  const activeRx = prescriptions.filter(isCurrent);
   const activeMedications: ActiveMedication[] = activeRx.map((rx) => ({
     id: rx.id,
     name: rx.medication_code_display || rx.medication_code_code || "Medication",
     doseSummary: formatDosage(rx),
     refillsAllowed: rx.refills_allowed,
     issued: formatTimestamp(rx.authored_on).slice(0, 10),
+    refillable: rx.status === "active",
   }));
-  const pastRx = prescriptions.filter((r) => r.status !== "active");
+  const pastRx = prescriptions.filter((r) => !isCurrent(r));
   const rxNameById = new Map<string, string>();
   for (const r of prescriptions) {
     rxNameById.set(
