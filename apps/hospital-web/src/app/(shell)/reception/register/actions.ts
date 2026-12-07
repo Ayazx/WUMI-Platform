@@ -85,7 +85,9 @@ export async function submitPatientRegistration(
 
   const check = validateRegistration(fields);
   if (!check.ok) {
-    return { status: "error", error: check.errors.join(" · ") };
+    const labels: Record<string, string> = { given_name: "Given name", family_name: "Family name", cnic: "CNIC", birth_date: "Date of birth", gender: "Gender", phone: "Phone" };
+    // The validator speaks in field codes ("gender: required"); reception reads words.
+    return { status: "error", error: check.errors.map((e) => e.replace(/^(\w+): required/, (_, k: string) => `${labels[k] ?? k} is required`)).join(" · ") };
   }
 
   if (!confirmDuplicate) {

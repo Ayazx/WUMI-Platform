@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useRef, useState } from "react";
+import { startTransition, useActionState, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -26,7 +26,8 @@ const INPUT_CLASS =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink";
 
 const LABEL_CLASS =
-  "grid gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3";
+  // Style the caption only: the input inside the label keeps the body font.
+  "grid gap-1.5 text-ink-3 [&>span]:font-mono [&>span]:text-[11px] [&>span]:font-semibold [&>span]:uppercase [&>span]:tracking-[0.08em]";
 
 const blankFields = { givenName: "", familyName: "", birthDate: "", cnic: "", gender: "", phone: "", email: "" };
 
@@ -81,7 +82,7 @@ function RegistrationSession({ onNew }: { onNew: () => void }) {
               {state.claimCode && (
                 <p className="mt-1.5 rounded-[var(--radius-sm)] border border-success/30 bg-surface/70 px-3 py-2 font-mono text-xs text-ink-2">
                   One-time claim code:{" "}
-                  <strong className="text-ink">{state.claimCode}</strong>. To link this record, sign in to your Wumi patient account, open My profile and choose “Claim a walk-in clinic record.” Enter your registered CNIC and this code. Your health card is available in the patient portal once the record is linked.
+                  <strong className="text-ink">{state.claimCode}</strong>. To link this record, sign in to your Wumi patient account, open My profile, choose “Link clinic record”, then “Find my clinic record”. Enter your registered CNIC and this code. Your health card is available in the patient portal once the record is linked.
                 </p>
               )}
               <div className="mt-3 flex flex-wrap items-center gap-4 text-xs font-medium print:hidden">
@@ -181,7 +182,16 @@ function RegistrationSession({ onNew }: { onNew: () => void }) {
         title="Patient details"
         description="The clinic checks for possible matches before creating a record."
       >
-        <form action={formAction} className="space-y-6">
+        <form
+          // Submit through onSubmit: a form `action` makes React reset the form afterwards, which
+          // cleared the controlled Gender select after "Check duplicates" (the next Register failed).
+          onSubmit={(event) => {
+            event.preventDefault();
+            const data = new FormData(event.currentTarget, (event.nativeEvent as SubmitEvent).submitter);
+            startTransition(() => formAction(data));
+          }}
+          className="space-y-6"
+        >
           <input type="hidden" name="requestId" value="" />
           <input
             type="hidden"
