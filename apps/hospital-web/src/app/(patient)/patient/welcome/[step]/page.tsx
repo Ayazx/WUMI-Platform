@@ -426,7 +426,7 @@ export default async function WelcomeStepPage({
 
       {!["desk", "waiting"].includes(step) && (
         <form action={finishLater} className="border-t border-line pt-4">
-          <button type="submit" className={`text-sm ${QUIET}`}>Not now, take me to my home page</button>
+          <button type="submit" className={`inline-flex min-h-[36px] items-center py-2 text-sm ${QUIET}`}>Not now, take me to my home page</button>
         </form>
       )}
     </div>

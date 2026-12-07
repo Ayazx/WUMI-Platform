@@ -190,7 +190,7 @@ export default async function QueuePage({
                 />
                 <button
                   type="submit"
-                  className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+                  className="min-h-[32px] rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2.5 py-1.5 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
                 >
                   View
                 </button>
@@ -317,7 +317,7 @@ export default async function QueuePage({
                                 <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Mark {labelFor(a.id)} as absent for this appointment?</p>
                                 <form action={markNoShow}>
                                   <AppointmentContextFields {...context} />
-                                  <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
+                                  <SubmitButton className="min-h-[32px] rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
                                     Confirm no-show
                                   </SubmitButton>
                                 </form>
@@ -330,7 +330,7 @@ export default async function QueuePage({
                               <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Cancel the appointment for {labelFor(a.id)} at {appointmentTime(a, facility?.timezone)} on {activeDate}?</p>
                               <form action={cancelAppointment}>
                                 <AppointmentContextFields {...context} />
-                                <SubmitButton className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
+                                <SubmitButton className="min-h-[32px] rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium text-ink-3 hover:bg-danger-surface hover:text-danger">
                                   Confirm cancel
                                 </SubmitButton>
                               </form>
@@ -353,7 +353,7 @@ export default async function QueuePage({
                             <form action={billAppointment}>
                               <input type="hidden" name="appointmentId" value={a.id} />
                               <input type="hidden" name="patientId" value={a.patient_id} />
-                              <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
+                              <SubmitButton className="min-h-[32px] rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-2 hover:bg-hover hover:text-ink">
                                 Open billing
                               </SubmitButton>
                             </form>

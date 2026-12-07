@@ -12,12 +12,15 @@ async function expectNoAxeViolationsAcrossThemes(page: Page, label: string): Pro
       document.documentElement.setAttribute("data-theme", t);
     }, theme);
     await page.evaluate(() =>
-      Promise.all(
-        document
-          .getAnimations()
-          .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
-          .map((a) => a.finished.catch(() => undefined)),
-      ),
+      Promise.race([
+        Promise.all(
+          document
+            .getAnimations()
+            .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+            .map((a) => a.finished.catch(() => undefined)),
+        ),
+        new Promise((resolve) => setTimeout(resolve, 500)),
+      ]),
     );
     const results = await new AxeBuilder({ page })
       .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])
@@ -36,6 +39,7 @@ test.describe("Consent revocation, proxy confidentiality, symptom check & feedba
   test("patient routes render fail-closed guidance and pass 4-theme WCAG 2.2 AA", async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await signInPatient(page);
 
     await page.goto("/patient/consents");

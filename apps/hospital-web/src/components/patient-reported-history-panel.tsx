@@ -135,10 +135,10 @@ function ItemActions({ item }: { item: Item }) {
         <form action={reconcileReportedFact} className="mt-2 flex flex-wrap items-end gap-2">
           {hidden}
           <input type="hidden" name="action" value="confirm" />
-          <label className="text-xs text-ink-2">
+          <label className="min-w-0 w-full text-xs text-ink-2 sm:w-auto">
             Corrected description
             <input name="display" required maxLength={200} defaultValue={item.summary}
-              className="mt-1 block w-64 max-w-full rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2 py-1.5 text-sm text-ink" />
+              className="mt-1 block w-full rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2 py-1.5 text-sm text-ink sm:w-64" />
           </label>
           {item.table === "patient_immunizations" && (
             <label className="text-xs text-ink-2">

@@ -42,7 +42,7 @@ export function Banner({
         type="button"
         onClick={() => setDismissed(true)}
         aria-label="Dismiss notice"
-        className="ml-auto -mr-1 -mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-current opacity-70 transition-opacity duration-150 hover:opacity-100 focus-visible:opacity-100"
+        className="ml-auto -mr-1.5 -mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[var(--radius-sm)] text-current opacity-70 transition-opacity duration-150 hover:opacity-100 focus-visible:opacity-100"
       >
         <X className="h-3.5 w-3.5" aria-hidden="true" />
       </button>

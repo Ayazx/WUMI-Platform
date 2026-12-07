@@ -118,7 +118,9 @@ export function AppointmentBookingForm({
 
   const matchingFailure = booking.requestId === bookingRequestId && booking.error;
   const timeConflict = matchingFailure === "slot_taken" || matchingFailure === "not_bookable";
-  const openSlots = (timeConflict ? booking.alternatives : slots).filter((slot) => !slot.taken);
+  const allSlots = timeConflict ? booking.alternatives : slots;
+  const openSlots = allSlots.filter((slot) => !slot.taken);
+  const bookedCount = allSlots.length - openSlots.length;
 
   const chosen = openSlots.find(
     (slot) => slot.start + "|" + slot.end === selectedSlot,
@@ -268,21 +270,37 @@ export function AppointmentBookingForm({
       {slotsChecked && !slotsError && (
         <div className="space-y-2 rounded-[var(--radius-sm)] border border-line bg-sunken/50 p-3.5">
           <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-ink-3">
-            Available times ({openSlots.length})
+            Available times ({openSlots.length}){bookedCount > 0 ? ` · ${bookedCount} booked` : ""}
           </p>
-          {openSlots.length === 0 ? (
+          {allSlots.length === 0 ? (
             <p className="text-xs text-ink-3">
-              No free slots on {date}. Try another weekday or clinician.
+              No slots published on {date}. Try another weekday or clinician.
             </p>
           ) : (
             <div className="flex flex-wrap gap-2">
-              {openSlots.map((slot) => {
+              {allSlots.map((slot) => {
                 const value = `${slot.start}|${slot.end}`;
+                if (slot.taken) {
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      disabled
+                      data-slot-status="booked"
+                      aria-label={`${slot.start_local}–${slot.end_local} Booked`}
+                      className="inline-flex cursor-not-allowed items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-sunken px-3 py-1.5 font-mono text-xs tabular-nums text-ink-4 opacity-75"
+                    >
+                      <span className="line-through">{slot.start_local}–{slot.end_local}</span>
+                      <span className="text-[10px] font-semibold uppercase text-warn">Booked</span>
+                    </button>
+                  );
+                }
                 const active = selectedSlot === value;
                 return (
                   <button
                     key={value}
                     type="button"
+                    data-slot-status="available"
                     aria-pressed={active}
                     onClick={() => {
                       if (timeConflict) setSlots(booking.alternatives);

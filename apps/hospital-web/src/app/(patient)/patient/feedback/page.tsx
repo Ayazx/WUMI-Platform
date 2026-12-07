@@ -18,11 +18,30 @@ export default async function PatientFeedbackPage({
   searchParams: Promise<{ ok?: string; err?: string }>;
 }) {
   const [sp, supabase] = await Promise.all([searchParams, createServerSupabase()]);
-  const { data: facilities } = await supabase
-    .from("facilities")
-    .select("id, name")
-    .order("name")
-    .limit(20);
+  const [{ data: providerRows }, { data: directFacilities }] = await Promise.all([
+    supabase.rpc("api_search_providers", {
+      p_query: "",
+      p_mode: "provider",
+      p_organization_id: null,
+      p_specialty_code: null,
+    }),
+    supabase.from("facilities").select("id, name").order("name").limit(20),
+  ]);
+
+  const facilityMap = new Map<string, { id: string; name: string }>();
+  for (const f of directFacilities ?? []) {
+    if (f?.id && f?.name) facilityMap.set(f.id, { id: f.id, name: f.name });
+  }
+  if (Array.isArray(providerRows)) {
+    for (const p of providerRows as { organizations?: { id?: string; name?: string }[] }[]) {
+      for (const org of p.organizations ?? []) {
+        if (org?.id && org?.name && !facilityMap.has(org.id)) {
+          facilityMap.set(org.id, { id: org.id, name: org.name });
+        }
+      }
+    }
+  }
+  const facilities = [...facilityMap.values()].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="space-y-6">

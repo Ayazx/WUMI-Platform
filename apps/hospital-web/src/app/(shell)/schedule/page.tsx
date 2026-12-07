@@ -126,7 +126,9 @@ export default async function SchedulePage({
         })
       : { data: [] as Slot[], error: null };
 
-  const slots = ((slotData ?? []) as Slot[]).filter((s) => !s.taken);
+  const allSlots = (slotData ?? []) as Slot[];
+  const openCount = allSlots.filter((s) => !s.taken).length;
+  const bookedCount = allSlots.length - openCount;
 
   return (
     <div className="space-y-6">
@@ -136,6 +138,10 @@ export default async function SchedulePage({
         subtitle={`${facility?.name ?? "No facility"} · ${facility?.timezone ?? "—"}`}
         actions={
           <div className="flex flex-wrap gap-2">
+            <Link href="/schedule/availability" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover">
+              <Clock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+              <span>Clinic hours</span>
+            </Link>
             <Link href="/schedule/dental" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover">
               <CalendarClock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
               <span>Dental schedule</span>
@@ -260,18 +266,33 @@ export default async function SchedulePage({
         </section>
       )}
 
-      {slots.length > 0 && (
+      {allSlots.length > 0 && (
         <SectionCard
-          title={`Open slots · ${slots.length}`}
+          title={`Schedule slots · ${openCount} open · ${bookedCount} booked`}
           description={
             patient
-              ? `Choose a time on ${date}, then confirm the appointment.`
-              : `Showing available windows on ${date}. Look up a patient above to enable booking.`
+              ? `Choose an available time on ${date}, then confirm the appointment. Booked slots are locked.`
+              : `Showing ${openCount} open and ${bookedCount} booked windows on ${date}. Look up a patient above to enable booking.`
           }
         >
           <div className="grid items-start gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
-            {slots.map((s) => {
+            {allSlots.map((s) => {
               const label = `${s.start_local}–${s.end_local}`;
+              if (s.taken) {
+                return (
+                  <div
+                    key={s.start}
+                    data-slot-status="booked"
+                    aria-disabled="true"
+                    className="flex cursor-not-allowed items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-warn/35 bg-warn-surface/60 px-3 py-2 text-xs text-ink-3"
+                  >
+                    <span className="font-mono tabular-nums line-through">{label}</span>
+                    <span className="rounded-[var(--radius-sm)] border border-warn/40 bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] text-warn">
+                      Booked
+                    </span>
+                  </div>
+                );
+              }
               return patient && facility ? (
                 <BookingSlot key={s.start} slot={s} day={slotDay(s, date, facility.timezone)}
                   patient={patient} clinicianId={practitionerId} clinicianName={clinicianName}
@@ -279,6 +300,7 @@ export default async function SchedulePage({
               ) : (
                 <span
                   key={s.start}
+                  data-slot-status="available"
                   className="flex cursor-not-allowed items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-dashed border-line bg-sunken/50 px-2.5 py-2.5 text-center font-mono text-xs tabular-nums text-ink-4"
                 >
                   <Clock className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />
@@ -290,12 +312,12 @@ export default async function SchedulePage({
         </SectionCard>
       )}
 
-      {slots.length === 0 && !slotError && !practitionersError && (
+      {allSlots.length === 0 && !slotError && !practitionersError && (
         <SectionCard>
           <EmptyState
             icon={<CalendarX2 className="h-5 w-5" aria-hidden="true" />}
             title={facility ? `No published availability for ${date}` : "Choose a facility to see available times"}
-            description="Choose another date or clinician to see available times."
+            description="Choose another date or clinician, or publish weekly clinic hours under Clinic hours."
           />
         </SectionCard>
       )}
