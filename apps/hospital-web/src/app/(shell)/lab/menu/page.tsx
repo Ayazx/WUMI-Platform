@@ -22,7 +22,7 @@ type Offering = {
   requires_order: string; self_order_enabled: boolean; publish_status: string; version: number; listed: boolean;
 };
 type Menu = {
-  can_manage: boolean; listed: boolean; slug: string; organization_verified: boolean;
+  is_lab?: boolean; can_manage: boolean; listed: boolean; slug: string; organization_verified: boolean;
   self_order_switch_on: boolean; patient_booking_switch_on: boolean; offerings: Offering[];
   approved_tests: { loinc_code: string; display: string }[];
   home_collection_areas: { city: string; areas: string[]; fee_minor: number; hours: string | null }[];
@@ -95,6 +95,10 @@ export default async function LabMenuPage({ searchParams }: { searchParams: Prom
 
       {!facility || !menu ? (
         <Banner tone="warn">Choose a laboratory where you hold a lab role to manage its test menu.</Banner>
+      ) : menu.is_lab === false ? (
+        <EmptyState title="Online test menus are for diagnostic labs"
+          description={`${facility.name} is registered as a clinic, so patients cannot find or book its in-house lab online. Doctors' orders still reach the lab desk. To list a lab, register it as a lab organization.`}
+          actionHref="/onboarding/register-organization" actionLabel="Register a lab" />
       ) : (
         <>
           {!menu.organization_verified && (
