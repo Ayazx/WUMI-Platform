@@ -360,6 +360,13 @@ export function refusalHttpStatus(code: string | undefined | null): number {
   return HTTP_STATUS_BY_CODE[publicErrorCode(code)] ?? 400;
 }
 
+// Clinician booking hours (schedule/availability).
+Object.assign(human, {
+  invalid_window: "Open at least one day, and make each open day end after it starts.",
+  invalid_slot_minutes: "Choose an appointment length between 5 and 240 minutes.",
+});
+Object.assign(HTTP_STATUS_BY_CODE, { invalid_window: 422, invalid_slot_minutes: 422 });
+
 // wave13:T2 — health-history intake and reconciliation (migration 20261207000262).
 Object.assign(human, {
   invalid_section: "That part of the health history does not exist. Go back to the list of sections.",

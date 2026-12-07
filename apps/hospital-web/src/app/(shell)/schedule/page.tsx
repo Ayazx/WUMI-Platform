@@ -74,7 +74,7 @@ function BookingSlot({ slot, day, patient, clinicianId, clinicianName, facilityN
 }
 
 const INPUT_CLASS =
-  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink";
+  "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 transition-colors focus:border-accent-ink font-sans font-normal normal-case tracking-normal";
 
 const LABEL_CLASS =
   "grid gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3";
@@ -106,13 +106,15 @@ export default async function SchedulePage({
   }
   const supabase = await createServerSupabase();
 
-  const [facility, { data: practitioners, error: practitionersError }] = await Promise.all([
-    selectedFacilityDetail(supabase),
-    supabase.from("practitioners").select("id, given_name, family_name").eq("active", true),
-  ]);
-  const practitionerId = sp.practitioner ?? (practitioners?.[0]?.id as string | undefined);
-  const practitioner = practitioners?.find((person) => person.id === practitionerId);
-  const clinicianName = practitioner ? [practitioner.given_name, practitioner.family_name].filter(Boolean).join(" ") : "Selected clinician";
+  const facility = await selectedFacilityDetail(supabase);
+  // Only this facility's clinicians, named even when they joined by invite (migration 271).
+  const { data: clinicianRows, error: practitionersError } = facility
+    ? await supabase.rpc("api_list_facility_clinicians", { p_organization_id: facility.id })
+    : { data: null, error: null };
+  const practitioners = (Array.isArray(clinicianRows) ? clinicianRows : []) as { id: string; label: string }[];
+  const practitioner = practitioners.find((p) => p.id === sp.practitioner) ?? practitioners[0];
+  const practitionerId = practitioner?.id;
+  const clinicianName = practitioner?.label ?? "Selected clinician";
   const date = sp.date ?? dayIn(facility?.timezone ?? "Asia/Karachi");
 
   const patient = facility ? await readSchedulePatient(supabase, facility.id) : null;
@@ -193,7 +195,7 @@ export default async function SchedulePage({
               >
                 {practitioners.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.given_name} {p.family_name}
+                    {p.label}
                   </option>
                 ))}
               </select>

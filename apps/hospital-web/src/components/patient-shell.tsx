@@ -107,7 +107,7 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
                   </span>
                   <Link
                     href="/patient/profile"
-                    className="font-medium text-accent-ink underline-offset-4 hover:underline"
+                    className="inline-flex items-center font-medium text-accent-ink underline-offset-4 hover:underline"
                   >
                     Set up patient profile
                   </Link>

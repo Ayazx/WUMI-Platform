@@ -37,16 +37,22 @@ function extractInviteCode(data: unknown): string | null {
 export async function acceptStaffInvite(formData: FormData) {
   const supabase = await createServerSupabase();
   const inviteCode = String(formData.get("inviteCode") ?? "").trim();
+  // A not-yet-staff account cannot open /staff (the shell sends it to the portal), so it accepts
+  // from My profile; errors go back there or they would be lost in that redirect.
+  const fail = (err: string) =>
+    formData.get("from") === "profile"
+      ? redirect(`/patient/profile?section=staff&err=${encodeURIComponent(err)}`)
+      : back({ err });
 
   if (!inviteCode) {
-    back({ err: "invalid_argument" });
+    fail("invalid_argument");
   }
 
   const { error } = await supabase.rpc("api_accept_staff_invite", {
     p_invite_code: inviteCode,
   });
 
-  if (error) back({ err: publicErrorCode(error.message) });
+  if (error) fail(publicErrorCode(error.message));
 
   revalidatePath("/staff");
   revalidatePath("/");

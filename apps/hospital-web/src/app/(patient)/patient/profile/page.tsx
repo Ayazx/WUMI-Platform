@@ -10,6 +10,7 @@ import {
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { acceptStaffInvite } from "@/app/(shell)/staff/actions";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { savePatientIdentity, updateEmergencyContact } from "./actions";
@@ -88,6 +89,8 @@ export default async function PatientProfilePage({
             ? "link"
             : sp.section === "medical"
               ? "medical"
+              : sp.section === "staff"
+              ? "staff"
               : sp.ok === "emergency" || sp.section === "contact"
               ? "contact"
               : "personal"
@@ -341,6 +344,30 @@ export default async function PatientProfilePage({
                       </Link>
                     </div>
                   )}
+                </SectionCard>
+              </MotionEnter>
+            ),
+          },
+          {
+            key: "staff",
+            label: "Staff invite",
+            content: (
+              <MotionEnter delayMs={120}>
+                <SectionCard
+                  title="Join a facility as staff"
+                  titleId="staff-invite-heading"
+                  description="Work at a Wumi clinic, hospital, lab or pharmacy? Enter the invite code your administrator gave you."
+                >
+                  <form action={acceptStaffInvite} className="flex flex-wrap items-end gap-3">
+                    <input type="hidden" name="from" value="profile" />
+                    <label className="min-w-0 flex-1 basis-56 text-sm">
+                      <span className="mb-1.5 block text-xs font-medium text-ink-2">Invite code</span>
+                      <input name="inviteCode" required autoComplete="off" placeholder="e.g. WUMI-ABCD-1234" className={`${INPUT_CLASS} font-mono`} />
+                    </label>
+                    <SubmitButton className="min-h-11 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-xs font-semibold text-accent-fg shadow-[var(--lift-sm)] hover:bg-accent-hover">
+                      Join facility
+                    </SubmitButton>
+                  </form>
                 </SectionCard>
               </MotionEnter>
             ),

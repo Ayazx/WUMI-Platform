@@ -69,15 +69,17 @@ export default async function QueuePage({
     : {};
   const supabase = await createServerSupabase();
 
-  const [facility, { data: practitioners, error: practitionersError }, { data: { user } }] = await Promise.all([
+  const [facility, { data: { user } }] = await Promise.all([
     selectedFacilityDetail(supabase),
-    supabase.from("practitioners").select("id, given_name, family_name, user_id").eq("active", true),
     supabase.auth.getUser(),
   ]);
-  const people = (practitioners ?? []) as {
+  // This facility's clinicians only (migration 271), not every practitioner on the platform.
+  const { data: practitioners, error: practitionersError } = facility
+    ? await supabase.rpc("api_list_facility_clinicians", { p_organization_id: facility.id })
+    : { data: null, error: null };
+  const people = (Array.isArray(practitioners) ? practitioners : []) as {
     id: string;
-    given_name: string;
-    family_name: string;
+    label: string;
     user_id: string;
   }[];
 
@@ -125,7 +127,7 @@ export default async function QueuePage({
     (labels as Record<string, { patient_label?: string }> | null)?.[id]?.patient_label ?? "Patient name unavailable";
 
   const who = (id: string) =>
-    people.find((p) => p.id === id)?.family_name ?? "Provider";
+    people.find((p) => p.id === id)?.label ?? "Provider";
 
   const waiting = appointments.filter((a) => a.status === "arrived").length;
   const booked = appointments.filter((a) => a.status === "booked").length;

@@ -80,7 +80,7 @@ export async function DoctorWorkspace({
     supabase.rpc("api_get_clinician_worklist", {
       p_organization_id: facility.id,
     }),
-    supabase.from("practitioners").select("id").eq("active", true),
+    supabase.rpc("api_list_facility_clinicians", { p_organization_id: facility.id }),
     supabase.rpc("api_get_role_analytics", {
       p_organization_id: facility.id,
       p_role_view: "doctor",
@@ -88,7 +88,7 @@ export async function DoctorWorkspace({
     }),
   ]);
 
-  const people = (practitionersRes.data ?? []) as { id: string }[];
+  const people = (Array.isArray(practitionersRes.data) ? practitionersRes.data : []) as { id: string }[];
   const schedules = await Promise.all(
     people.map((p) =>
       supabase

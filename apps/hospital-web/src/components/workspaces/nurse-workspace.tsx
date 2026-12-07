@@ -29,8 +29,7 @@ type Appointment = {
 
 type Practitioner = {
   id: string;
-  given_name: string | null;
-  family_name: string | null;
+  label: string;
 };
 
 function appointmentTime(appointment: Appointment, timezone?: string | null) {
@@ -55,10 +54,7 @@ export async function NurseWorkspace({
 }) {
   const [{ data: practitioners, error: practitionersError }, analyticsRes] =
     await Promise.all([
-      supabase
-        .from("practitioners")
-        .select("id, given_name, family_name")
-        .eq("active", true),
+      supabase.rpc("api_list_facility_clinicians", { p_organization_id: facility.id }),
       supabase.rpc("api_get_role_analytics", {
         p_organization_id: facility.id,
         p_role_view: "front_desk",
@@ -66,7 +62,7 @@ export async function NurseWorkspace({
       }),
     ]);
 
-  const people = (practitioners ?? []) as Practitioner[];
+  const people = (Array.isArray(practitioners) ? practitioners : []) as Practitioner[];
 
   const schedules = await Promise.all(
     people.map((p) =>
@@ -115,7 +111,7 @@ export async function NurseWorkspace({
 
   const providerName = (id: string) => {
     const match = people.find((p) => p.id === id);
-    return match ? [match.given_name, match.family_name].filter(Boolean).join(" ") || "Clinician unavailable" : "Clinician unavailable";
+    return match?.label ?? "Clinician unavailable";
   };
 
   const pulseData = !analyticsRes.error
