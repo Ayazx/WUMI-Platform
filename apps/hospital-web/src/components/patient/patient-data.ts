@@ -97,13 +97,24 @@ export function formatCnic(value: string | null | undefined): string {
   return raw;
 }
 
+// shortcut: one clinic time zone (Pakistan); pass the facility's zone once clinics open elsewhere.
+const CLINIC_TIME = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Karachi", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+});
+
 export function formatTimestamp(value: string | null | undefined): string {
   if (!value) return "—";
   const normalized = value.trim().replace("T", " ");
-  if (/^\d{4}-\d{2}-\d{2}/.test(normalized)) {
-    return normalized.length >= 16 ? normalized.slice(0, 16) : normalized;
+  if (!/^\d{4}-\d{2}-\d{2}/.test(normalized)) return normalized;
+  // The database sends instants in UTC; show the clinic's wall time, not UTC.
+  if (/\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}(:?\d{2})?)$/.test(normalized)) {
+    const instant = new Date(value.trim());
+    if (!Number.isNaN(instant.getTime())) {
+      const p = Object.fromEntries(CLINIC_TIME.formatToParts(instant).map((part) => [part.type, part.value]));
+      return `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`;
+    }
   }
-  return normalized;
+  return normalized.length >= 16 ? normalized.slice(0, 16) : normalized;
 }
 
 export function formatShortDate(value: string | null | undefined): string {
