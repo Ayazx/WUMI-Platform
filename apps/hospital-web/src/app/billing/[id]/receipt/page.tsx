@@ -27,6 +27,8 @@ type Invoice = {
   amount_paid: number;
   outstanding: number;
   patient_id: string;
+  patient_label: string | null;
+  patient_app_id: string | null;
   organization_id: string;
 };
 
@@ -71,12 +73,6 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
     );
   }
 
-  const { data: patient, error: patientError } = await supabase.rpc("api_get_patient_record", {
-    p_patient_id: invoice.patient_id,
-  });
-  const person = (patient ?? {}) as Record<string, string>;
-  const name = [person.given_name, person.family_name].filter(Boolean).join(" ");
-
   return (
     <main className={`${styles.receipt} mx-auto max-w-2xl bg-surface p-4 text-ink sm:p-8 print:mx-0 print:max-w-none print:bg-surface print:p-0 print:text-ink`}>
       <div className="mb-6 flex items-center justify-between print:hidden">
@@ -87,7 +83,8 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
       </div>
 
       <header className="mb-6 border-b border-line pb-4 print:mb-4 print:border-ink print:pb-2">
-        <WumiLogo variant="full" size="sm" monochrome />
+        {/* Not monochrome: on screen it follows the theme; the print stylesheet already inks it black. */}
+        <WumiLogo variant="full" size="sm" />
         <p className="mt-2 text-xs uppercase tracking-[0.2em] text-accent-ink print:text-ink">
           {facility.name}
         </p>
@@ -100,12 +97,10 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
         </p>
       </header>
 
-      {patientError && <Banner tone="warn">{refusal(patientError.message)}</Banner>}
-
       <section className="mb-6 text-sm print:mb-4 print:break-inside-avoid print:text-xs">
         <p className="text-xs uppercase tracking-wide text-ink-4 print:text-ink">Patient</p>
-        <p className="font-medium break-words">{name || "—"}</p>
-        <p className="font-mono text-xs text-ink-3 print:text-ink">{person.app_id ?? ""}</p>
+        <p className="font-medium break-words">{invoice.patient_label ?? "—"}</p>
+        <p className="font-mono text-xs text-ink-3 print:text-ink">{invoice.patient_app_id ?? ""}</p>
       </section>
 
       <table aria-label="Invoice line items" className="mb-6 w-full border-collapse text-left text-sm print:mb-4 print:text-xs">

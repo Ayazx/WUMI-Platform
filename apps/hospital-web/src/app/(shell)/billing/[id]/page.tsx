@@ -240,6 +240,33 @@ export default async function InvoicePage({
           >
             <form action={addInvoiceLine} className="grid gap-4">
               <input type="hidden" name="invoiceId" value={invoice.id} />
+              {/* A new facility has no price list yet: the line RPC also takes a typed description and price. */}
+              {services.length === 0 ? (
+                <>
+                  <p className="text-sm text-ink-3">This facility has no service price list yet. Enter the charge directly.</p>
+                  <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
+                    Description
+                    <input
+                      name="description"
+                      required
+                      maxLength={200}
+                      placeholder="General consultation"
+                      className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
+                    />
+                  </label>
+                  <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
+                    Unit price ({invoice.currency})
+                    <input
+                      name="unitPrice"
+                      type="number"
+                      required
+                      step="0.01"
+                      min="0"
+                      className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 font-mono text-sm font-normal normal-case tracking-normal text-ink"
+                    />
+                  </label>
+                </>
+              ) : (
               <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
                 Service
                 <select
@@ -253,6 +280,7 @@ export default async function InvoicePage({
                   ))}
                 </select>
               </label>
+              )}
               <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-4">
                 Quantity
                 <input
