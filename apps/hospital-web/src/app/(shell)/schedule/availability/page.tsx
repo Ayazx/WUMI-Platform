@@ -150,57 +150,59 @@ export default async function ScheduleAvailabilityPage({
                 </label>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-start text-xs text-ink-3">
-                      <th scope="col" className="py-2 text-start">Day</th>
-                      <th scope="col" className="py-2 text-start">Open</th>
-                      <th scope="col" className="py-2 text-start">From</th>
-                      <th scope="col" className="py-2 text-start">To</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {WEEKDAYS.map((name, weekday) => {
-                      const row = firstForDay(weekday);
-                      return (
-                        <tr key={name} className="border-t border-line">
-                          <th scope="row" className="py-2.5 text-start font-medium text-ink-2">
-                            {name}
-                          </th>
-                          <td className="py-2.5">
-                            <input
-                              type="checkbox"
-                              name={`day_${weekday}_open`}
-                              aria-label={`Open on ${name}`}
-                              defaultChecked={row?.active ?? false}
-                              className="h-4 w-4 accent-[var(--accent-text)]"
-                            />
-                            <input type="hidden" name={`day_${weekday}_id`} value={row?.id ?? ""} />
-                          </td>
-                          <td className="py-2.5 pe-2">
-                            <input
-                              type="time"
-                              aria-label={`${name} opens`}
-                              name={`day_${weekday}_starts`}
-                              defaultValue={row?.starts_at_local?.slice(0, 5) ?? "09:00"}
-                              className={INPUT_CLASS}
-                            />
-                          </td>
-                          <td className="py-2.5">
-                            <input
-                              type="time"
-                              aria-label={`${name} closes`}
-                              name={`day_${weekday}_ends`}
-                              defaultValue={row?.ends_at_local?.slice(0, 5) ?? "17:00"}
-                              className={INPUT_CLASS}
-                            />
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="divide-y divide-line rounded-[var(--radius-sm)] border border-line bg-surface/40">
+                <div className="hidden grid-cols-[minmax(0,1fr)_88px_minmax(0,1fr)_minmax(0,1fr)] items-center gap-3 px-3.5 py-2 text-xs font-medium text-ink-3 sm:grid">
+                  <span>Day</span>
+                  <span>Open</span>
+                  <span>From</span>
+                  <span>To</span>
+                </div>
+                {WEEKDAYS.map((name, weekday) => {
+                  const row = firstForDay(weekday);
+                  return (
+                    <div
+                      key={name}
+                      className="grid gap-3 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_88px_minmax(0,1fr)_minmax(0,1fr)] sm:items-center"
+                    >
+                      <div className="flex items-center justify-between gap-3 sm:contents">
+                        <span className="text-sm font-medium text-ink-2">{name}</span>
+                        <label className="inline-flex min-h-[32px] cursor-pointer items-center gap-2 text-xs text-ink-3">
+                          <input
+                            type="checkbox"
+                            name={`day_${weekday}_open`}
+                            aria-label={`Open on ${name}`}
+                            defaultChecked={row?.active ?? false}
+                            className="h-4 w-4 accent-[var(--accent-text)]"
+                          />
+                          <span className="sm:hidden">Open</span>
+                          <input type="hidden" name={`day_${weekday}_id`} value={row?.id ?? ""} />
+                        </label>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2.5 sm:contents">
+                        <label className="grid min-w-0 gap-1 text-xs text-ink-3">
+                          <span className="sm:hidden">From</span>
+                          <input
+                            type="time"
+                            aria-label={`${name} opens`}
+                            name={`day_${weekday}_starts`}
+                            defaultValue={row?.starts_at_local?.slice(0, 5) ?? "09:00"}
+                            className={`${INPUT_CLASS} min-w-0`}
+                          />
+                        </label>
+                        <label className="grid min-w-0 gap-1 text-xs text-ink-3">
+                          <span className="sm:hidden">To</span>
+                          <input
+                            type="time"
+                            aria-label={`${name} closes`}
+                            name={`day_${weekday}_ends`}
+                            defaultValue={row?.ends_at_local?.slice(0, 5) ?? "17:00"}
+                            className={`${INPUT_CLASS} min-w-0`}
+                          />
+                        </label>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
 
               <div className="flex justify-end border-t border-line pt-4">

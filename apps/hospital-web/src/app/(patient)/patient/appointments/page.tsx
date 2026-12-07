@@ -217,7 +217,7 @@ export default async function PatientAppointmentsPage({
                 title="Upcoming visits"
                 titleId="upcoming-visits-heading"
                 description="Scheduled visits, with the closest date first. Times use the appointment’s time zone."
-                noPadding={upcoming.length === 0}
+                noPadding={!loadError && upcoming.length === 0}
               >
                 {loadError ? (
                   <p className="text-sm text-ink-2">
