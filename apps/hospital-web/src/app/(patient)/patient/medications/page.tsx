@@ -97,6 +97,14 @@ function formatDosage(rx: MedicationRequestRow): string {
   return parts.join(" · ") || "As directed by prescriber";
 }
 
+// Dispensing completes a prescription, but the course is still being taken: same rule as migration 273.
+function courseRunning(r: MedicationRequestRow, dispenses: { medication_request_id: string | null; status: string; handed_over_at: string | null }[]) {
+  const now = Date.now();
+  return r.status === "completed" && (r.duration_days ?? 0) > 0 &&
+    dispenses.some((d) => d.medication_request_id === r.id && d.status === "completed" && d.handed_over_at &&
+      Date.parse(d.handed_over_at) + (r.duration_days ?? 0) * 86_400_000 > now);
+}
+
 export default async function PatientMedicationsPage({
   searchParams,
 }: {
@@ -187,13 +195,7 @@ export default async function PatientMedicationsPage({
         : null;
   }
 
-  // Dispensing completes a prescription, but the course is still being taken: same rule as migration 273.
-  const now = Date.now();
-  const courseRunning = (r: MedicationRequestRow) =>
-    r.status === "completed" && (r.duration_days ?? 0) > 0 &&
-    dispenses.some((d) => d.medication_request_id === r.id && d.status === "completed" && d.handed_over_at &&
-      Date.parse(d.handed_over_at) + (r.duration_days ?? 0) * 86_400_000 > now);
-  const isCurrent = (r: MedicationRequestRow) => r.status === "active" || courseRunning(r);
+  const isCurrent = (r: MedicationRequestRow) => r.status === "active" || courseRunning(r, dispenses);
   const activeRx = prescriptions.filter(isCurrent);
   const activeMedications: ActiveMedication[] = activeRx.map((rx) => ({
     id: rx.id,
