@@ -72,6 +72,8 @@ const human: Record<string, string> = {
   reauth_required:
     "Signing and dispensing need your own password. That one was not accepted, so nothing was written.",
   reason_required: "A reason is required for this action.",
+  cannot_grant_unheld_permission: "You can only grant a permission you hold yourself at this facility.",
+  cannot_deny_unheld_permission: "This person does not hold that permission, so there is nothing to remove.",
   consent_required: "Patient consent is required before accessing this record.",
   consent_revoked: "Patient consent has been revoked.",
   invalid_cnic: "Enter a valid 13-digit CNIC (for example 35202-1234567-1).",
