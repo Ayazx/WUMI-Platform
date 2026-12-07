@@ -31,6 +31,11 @@ export default async function HealthHistoryPage({ searchParams }: { searchParams
               Last sent on {new Date(intake.submitted_at).toLocaleDateString("en-GB", { dateStyle: "medium" })}. You can still update any section and send again.
             </p>
           )}
+          {!forId && intake.sections.some((s) => s.status !== "not_started") && (
+            <Link href="/patient/profile?section=medical" className="block text-sm font-semibold text-accent-ink underline">
+              See everything you told us in your Medical profile
+            </Link>
+          )}
           <Link
             href={`/patient/health-history/${firstOpenSection(intake)}${q}`}
             className="inline-flex min-h-11 items-center rounded-[var(--radius-sm)] bg-accent px-4 text-sm font-semibold text-accent-fg"

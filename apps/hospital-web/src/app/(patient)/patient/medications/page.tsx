@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { PatientSections } from "@/components/patient/patient-sections";
 import {
   AlertTriangle,
@@ -27,6 +28,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { loadIntake, sectionOf } from "../health-history/intake-data";
+import { describeSection, detailText, type SectionSummary } from "../health-history/summary";
 import {
   addAssertedFact,
   deleteAssertedFact,
@@ -114,9 +117,10 @@ export default async function PatientMedicationsPage({
   let informationUnavailable = false;
   let refillDataUnavailable = false;
   let loadError: string | null = null;
+  let reportedMeds: SectionSummary | null = null;
 
   if (patient) {
-    const [rxRes, dispRes, medInfoRes, refillsRes, adherenceRes] =
+    const [rxRes, dispRes, medInfoRes, refillsRes, adherenceRes, intakeRes] =
       await Promise.all([
         supabase
           .from("medication_requests")
@@ -157,7 +161,9 @@ export default async function PatientMedicationsPage({
             (res) => (res.error ? { data: null } : res),
             () => ({ data: null }),
           ),
+        loadIntake(supabase, { patientId: null }),
       ]);
+    if (intakeRes.intake) reportedMeds = describeSection("medications", sectionOf(intakeRes.intake, "medications"));
 
     if (rxRes.error) loadError = rxRes.error.message;
     historyUnavailable = Boolean(dispRes.error);
@@ -250,6 +256,32 @@ export default async function PatientMedicationsPage({
                     refillsUnavailable={refillDataUnavailable}
                     medicationUnavailable={Boolean(loadError)}
                   />
+                  {reportedMeds && reportedMeds.items.length + reportedMeds.confirmed.length > 0 && (
+                    <SectionCard
+                      title="Medicines you told us about"
+                      titleId="reported-medicines-heading"
+                      description="From your medical profile. Reported by you until a clinician confirms it."
+                      action={
+                        <Link href="/patient/health-history/medications" className="inline-flex min-h-11 items-center text-xs font-medium text-accent-ink hover:underline">
+                          Edit
+                        </Link>
+                      }
+                    >
+                      <ul className="divide-y divide-line text-sm">
+                        {reportedMeds.items.map((item, i) => (
+                          <li key={i} className="py-2">
+                            <p className="font-medium text-ink">{item.title}</p>
+                            {item.details.length > 0 && (
+                              <p className="break-words text-xs text-ink-2">{detailText(item.details)}</p>
+                            )}
+                          </li>
+                        ))}
+                        {reportedMeds.confirmed.map((c) => (
+                          <li key={c} className="py-2 text-ink">{c} <span className="text-xs text-ink-3">(confirmed by a clinician)</span></li>
+                        ))}
+                      </ul>
+                    </SectionCard>
+                  )}
                 </>
               ),
             },

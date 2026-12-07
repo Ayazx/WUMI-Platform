@@ -27,6 +27,8 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { encodeQrMatrix, qrMatrixToSvgPath } from "@/lib/qr-svg";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { loadIntake } from "../health-history/intake-data";
+import { IntakeHighlights } from "../health-history/intake-views";
 import { regenerateCardToken } from "./actions";
 
 export const instant = false;
@@ -56,9 +58,10 @@ export default async function PatientCardPage({
   const patient = ctx?.patient ?? null;
 
   const supabase = await createServerSupabase();
-  const medicalRes = patient
-    ? await supabase.rpc("api_get_my_medical_info")
-    : { data: null, error: null };
+  const [medicalRes, intakeRes] = patient
+    ? await Promise.all([supabase.rpc("api_get_my_medical_info"), loadIntake(supabase, { patientId: null })])
+    : [{ data: null, error: null }, null];
+  const intake = intakeRes?.intake ?? null;
 
   const medData = (medicalRes.data ?? {}) as MedicalInfoPayload;
   const allFacts = [
@@ -329,14 +332,17 @@ export default async function PatientCardPage({
                       {medicalRes.error
                         ? "Unavailable"
                         : allergies.length > 0
-                          ? allergies
-                              .map(
-                                (a) =>
-                                  a.code_display ||
-                                  a.note ||
-                                  "Recorded allergy",
-                              )
-                              .join(", ")
+                          ? // The clinic's record and the patient's own report can name the same allergy.
+                            [
+                              ...new Set(
+                                allergies.map(
+                                  (a) =>
+                                    a.code_display ||
+                                    a.note ||
+                                    "Recorded allergy",
+                                ),
+                              ),
+                            ].join(", ")
                           : "None reported"}
                     </p>
                   </div>
@@ -351,7 +357,7 @@ export default async function PatientCardPage({
                 titleId="card-emergency-heading"
                 action={
                   <Link
-                    href="/patient/profile"
+                    href="/patient/profile?section=contact"
                     className="print:hidden text-xs font-medium text-accent-ink hover:underline"
                   >
                     Edit
@@ -376,15 +382,34 @@ export default async function PatientCardPage({
                   <p className="text-xs leading-relaxed text-ink-3">
                     No emergency contact saved yet. Add a trusted person on your{" "}
                     <Link
-                      href="/patient/profile"
+                      href="/patient/profile?section=contact"
                       className="font-medium text-accent-ink hover:underline"
                     >
-                      Profile &amp; Claim
+                      My profile
                     </Link>{" "}
                     page so emergency teams know who to reach.
                   </p>
                 )}
               </SectionCard>
+
+              {intake && (
+                <SectionCard
+                  title="Medical profile"
+                  titleId="card-medical-profile-heading"
+                  description="Reported by you until a clinician confirms it."
+                  action={
+                    <Link
+                      href="/patient/profile?section=medical"
+                      className="print:hidden text-xs font-medium text-accent-ink hover:underline"
+                    >
+                      View and edit
+                    </Link>
+                  }
+                >
+                  {/* Allergies are already on the card strip. */}
+                  <IntakeHighlights intake={intake} omit={["allergies"]} />
+                </SectionCard>
+              )}
 
               <SectionCard
                 title="How your QR stays private"

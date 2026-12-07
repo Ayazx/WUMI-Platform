@@ -30,6 +30,8 @@ import { readOnboardingState } from "@/lib/patient-onboarding-state";
 import { STATUS_COPY } from "@/lib/practitioner-onboarding";
 import { readOnboarding } from "@/app/(onboarding)/practice/setup/data";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { loadIntake } from "./health-history/intake-data";
+import { IntakeHighlights } from "./health-history/intake-views";
 
 export const instant = false;
 
@@ -91,7 +93,7 @@ export default async function PatientInsightsPage({
   const practice = (await readOnboarding(supabase)).data;
   const practiceCopy = practice?.eligible ? STATUS_COPY[practice.status] : undefined;
 
-  const [analyticsRes, consentsRes, carePlansRes, nextVisit, latestReportRes] = patient
+  const [analyticsRes, consentsRes, carePlansRes, nextVisit, latestReportRes, intakeRes] = patient
     ? await Promise.all([
         supabase.rpc("api_get_patient_health_analytics", {
           p_patient_id: null,
@@ -106,8 +108,11 @@ export default async function PatientInsightsPage({
         supabase.from("diagnostic_reports").select("id, code_display, issued_at")
           .eq("patient_id", patient.id).in("status", ["final", "amended", "corrected", "appended"])
           .order("issued_at", { ascending: false, nullsFirst: false }).limit(1),
+        loadIntake(supabase, { patientId: null }),
       ])
-    : [{ data: null, error: null }, { data: [], error: null }, { data: [] }, null, {data: [], error: null}];
+    : [{ data: null, error: null }, { data: [], error: null }, { data: [] }, null, {data: [], error: null}, null];
+  const intake = intakeRes?.intake ?? null;
+  const intakeStarted = intake?.sections.some((s) => s.status !== "not_started") ?? false;
 
   const carePlans: CarePlanRecord[] = Array.isArray(carePlansRes.data)
     ? (carePlansRes.data as CarePlanRecord[])
@@ -224,6 +229,20 @@ export default async function PatientInsightsPage({
             </ul>
           </section>
         </div>
+      )}
+      {intake && (
+        <SectionCard
+          title="Your medical profile"
+          titleId="medical-profile-summary-heading"
+          description={intakeStarted ? "Reported by you. A clinician confirms it at your visit." : "Tell your care team about allergies, medicines and past illness."}
+          action={
+            <Link href="/patient/profile?section=medical" className="inline-flex min-h-11 items-center text-xs font-medium text-accent-ink hover:underline">
+              {intakeStarted ? "View and edit" : "Set it up"}
+            </Link>
+          }
+        >
+          <IntakeHighlights intake={intake} />
+        </SectionCard>
       )}
       {patient && (!analytics || analyticsRes.error) && <SectionCard title="Vital trends" titleId="vital-trends-heading">
         <p className="text-sm text-ink-2">Vital trends are unavailable at the moment. You can still review your visits and released reports.</p>

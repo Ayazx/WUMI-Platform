@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { KeyRound, PhoneCall, User } from "lucide-react";
 import { PatientSections } from "@/components/patient/patient-sections";
 import { MotionEnter } from "@/components/motion/motion-enter";
@@ -12,6 +13,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { savePatientIdentity, updateEmergencyContact } from "./actions";
+import { MedicalProfile } from "./medical-profile";
 
 export const instant = false;
 
@@ -53,7 +55,7 @@ export default async function PatientProfilePage({
     <div className="space-y-8">
       <PageHeader
         title="My profile"
-        subtitle="Update your details, choose an emergency contact, or link a clinic record."
+        subtitle="Update your details and medical profile, choose an emergency contact, or link a clinic record."
       />
 
       <Link href="/patient/security" className="font-medium text-accent-ink underline">
@@ -84,7 +86,9 @@ export default async function PatientProfilePage({
         initialSection={
           sp.section === "link"
             ? "link"
-            : sp.ok === "emergency" || sp.section === "contact"
+            : sp.section === "medical"
+              ? "medical"
+              : sp.ok === "emergency" || sp.section === "contact"
               ? "contact"
               : "personal"
         }
@@ -229,6 +233,19 @@ export default async function PatientProfilePage({
                   </form>
                 </SectionCard>
               </MotionEnter>
+            ),
+          },
+          {
+            key: "medical",
+            label: "Medical profile",
+            content: patient ? (
+              <Suspense fallback={<p className="text-sm text-ink-3">Loading your medical profile…</p>}>
+                <MedicalProfile />
+              </Suspense>
+            ) : (
+              <p className="text-sm text-ink-2">
+                Save your personal details first. Then you can add your health history here.
+              </p>
             ),
           },
           {
