@@ -47,9 +47,23 @@ function visible(section: IntakeSection, field: string, row: Row, answers: Row):
   return true;
 }
 
-function Field({
-  id, name, spec, value, invalid, onChange,
-}: { id: string; name: string; spec: Spec; value: unknown; invalid: boolean; onChange: (v: unknown) => void }) {
+type FieldProps = { id: string; name: string; spec: Spec; value: unknown; invalid: boolean; onChange: (v: unknown) => void };
+
+// aria-invalid alone left a radio group (e.g. allergy Type) looking fine under the "needs a look" banner.
+function Field(props: FieldProps) {
+  return (
+    <div>
+      <FieldControl {...props} />
+      {props.invalid && (
+        <p className="mt-1 text-sm font-medium text-danger">
+          {blank(props.value) ? "This answer is needed." : "Check this answer."}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function FieldControl({ id, name, spec, value, invalid, onChange }: FieldProps) {
   const label = (
     <span className="text-sm font-medium text-ink">
       {fieldLabel(name)}
