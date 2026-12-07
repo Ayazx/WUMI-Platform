@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import localFont from "next/font/local";
 import "./globals.css";
 import { RouteThemeSync } from "@/components/brand/route-theme-sync";
+import { PENDING_FEEDBACK_SCRIPT, PendingFeedback } from "@/components/brand/pending-feedback";
 
 const geistSans = localFont({
   src: [
@@ -80,9 +81,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        <script dangerouslySetInnerHTML={{ __html: PENDING_FEEDBACK_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-surface text-ink">
         <Suspense fallback={null}><RouteThemeSync /></Suspense>
+        <Suspense fallback={null}><PendingFeedback /></Suspense>
         {children}
       </body>
     </html>

@@ -4,7 +4,7 @@ import { ArrowLeft, ClipboardList, IdCard, KeyRound, ShieldCheck, Stethoscope, U
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
-import { isWelcomeSlug, NO_ID_REASONS, welcomePath } from "@/lib/patient-onboarding.mjs";
+import { isWelcomeSlug, NO_ID_REASONS, welcomePath, type OnboardingState } from "@/lib/patient-onboarding.mjs";
 import { readOnboardingState } from "@/lib/patient-onboarding-state";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
@@ -50,6 +50,11 @@ function Hidden({ name, value }: { name: string; value: string }) {
 
 function RequestId() {
   return <Hidden name="requestId" value={crypto.randomUUID()} />;
+}
+
+/** The state version this screen was drawn from, so the write needs no second read. */
+function Version({ state }: { state: OnboardingState | null }) {
+  return state ? <Hidden name="version" value={String(state.version)} /> : null;
 }
 
 function WhyWeAsk() {
@@ -123,6 +128,7 @@ export default async function WelcomeStepPage({
           <p className="text-sm text-ink-2">If a clinic already registered you, we can link that record to this account.</p>
           <form action={answerEntryQuestion} className="space-y-3">
             <RequestId />
+            <Version state={state} />
             {[
               ["visited_before", "Yes, I have", "Find my record"],
               ["not_sure", "I'm not sure", "Check if a clinic registered me"],
@@ -304,6 +310,7 @@ export default async function WelcomeStepPage({
           </h1>
           <form action={chooseOnboardingPath} className="space-y-3">
             <RequestId />
+            <Version state={state} />
             <button name="path" value="self_onboard" type="submit" className={CHOICE}>
               <ClipboardList className="h-5 w-5 shrink-0 text-accent-ink" aria-hidden="true" />
               <span className="min-w-0 flex-1">
@@ -417,6 +424,7 @@ export default async function WelcomeStepPage({
           <Link href="/patient/appointments" className={PRIMARY}>Book a visit</Link>
           <form action={chooseOnboardingPath}>
             <RequestId />
+            <Version state={state} />
             <button name="path" value="self_onboard" type="submit" className={`text-sm ${QUIET}`}>
               I&apos;d rather add my health history now
             </button>

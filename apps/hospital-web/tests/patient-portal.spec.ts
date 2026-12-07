@@ -106,12 +106,15 @@ test.describe("patient web portal flows & staff isolation", () => {
     expect(qrPathD && qrPathD.length > 20).toBe(true);
     await expect(page.locator("svg title")).toHaveCount(0);
 
-    const revealBtn = cardSection.getByRole("button", { name: "Reveal full CNIC number" });
+    const revealBtn = cardSection.getByRole("button", { name: "Show full CNIC number" });
     if ((await revealBtn.count()) > 0) {
       await expect(revealBtn).toHaveAttribute("aria-pressed", "false");
       await revealBtn.click();
-      const maskBtn = cardSection.getByRole("button", { name: "Mask CNIC number" });
+      const maskBtn = cardSection.getByRole("button", { name: "Hide CNIC number" });
       await expect(maskBtn).toBeVisible();
+      // The decrypted number, never the stored wumi1.<tag>. envelope.
+      await expect(cardSection.getByText(/^\d{5}-\d{7}-\d$/)).toBeVisible();
+      await expect(cardSection.getByText(/wumi1\./)).toHaveCount(0);
       await expect(maskBtn).toHaveAttribute("aria-pressed", "true");
       await maskBtn.click();
       await expect(revealBtn).toBeVisible();

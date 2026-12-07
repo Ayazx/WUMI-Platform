@@ -31,7 +31,10 @@ export default function PatientPortalLayout({
         </div>
       }
     >
-      <FirstRunCheck />
+      {/* Its own boundary: two onboarding reads must not hold back the shell and the page. */}
+      <Suspense fallback={null}>
+        <FirstRunCheck />
+      </Suspense>
       <PatientShell>{children}</PatientShell>
     </Suspense>
   );

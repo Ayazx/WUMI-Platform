@@ -68,8 +68,17 @@ export function formatPatientFullName(
   return "Wumi Patient";
 }
 
-export function maskCnic(raw: string | null | undefined): string {
-  if (!raw) return "Not linked";
+/**
+ * The database binds each identifier as `wumi1.<32-hex row tag>.<value>` before encrypting it, and
+ * authz.decrypt_phi strips that envelope. A database where it does not must still never show it.
+ */
+function unwrapIdentifier(raw: string): string {
+  return raw.replace(/^wumi1\.[0-9a-f]{32}\./, "");
+}
+
+export function maskCnic(value: string | null | undefined): string {
+  if (!value) return "Not linked";
+  const raw = unwrapIdentifier(value);
   const digits = raw.replace(/\D/g, "");
   if (digits.length === 13) {
     return `${digits.slice(0, 5)}-•••••••-${digits.slice(12)}`;
@@ -78,8 +87,9 @@ export function maskCnic(raw: string | null | undefined): string {
   return `${raw.slice(0, 2)}••••${raw.slice(-2)}`;
 }
 
-export function formatCnic(raw: string | null | undefined): string {
-  if (!raw) return "Not linked";
+export function formatCnic(value: string | null | undefined): string {
+  if (!value) return "Not linked";
+  const raw = unwrapIdentifier(value);
   const digits = raw.replace(/\D/g, "");
   if (digits.length === 13) {
     return `${digits.slice(0, 5)}-${digits.slice(5, 12)}-${digits.slice(12)}`;

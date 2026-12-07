@@ -41,15 +41,35 @@ function linked(): never {
   redirect("/patient?ok=record_linked");
 }
 
+/**
+ * Runs a versioned write with the version the page rendered, saving a state read on every press.
+ * Only when that version is stale (an old tab, the back button) does it read the state and retry.
+ */
+async function withVersion<T>(
+  supabase: Supabase,
+  formData: FormData,
+  slug: string,
+  write: (version: number) => PromiseLike<{ data: T; error: { message: string } | null }>,
+) {
+  const rendered = field(formData, "version");
+  if (/^\d+$/.test(rendered)) {
+    const first = await write(Number(rendered));
+    if (publicErrorCode(first.error?.message) !== "version_conflict") return first;
+  }
+  return write((await stateOrFail(supabase, slug)).version);
+}
+
 export async function answerEntryQuestion(formData: FormData) {
   const supabase = await createServerSupabase();
   const answer = field(formData, "answer");
-  const state = await stateOrFail(supabase, "question");
-  const { data, error } = await supabase.rpc("api_set_onboarding_answer", {
-    p_entry_answer: answer,
-    p_base_version: state.version,
-    p_request_id: requestId(formData),
-  });
+  const id = requestId(formData);
+  const { data, error } = await withVersion(supabase, formData, "question", (version) =>
+    supabase.rpc("api_set_onboarding_answer", {
+      p_entry_answer: answer,
+      p_base_version: version,
+      p_request_id: id,
+    }),
+  );
   if (error) fail("question", error.message);
   redirect(welcomePath((data as OnboardingState).next_step));
 }
@@ -154,12 +174,14 @@ export async function requestInPersonClaim(formData: FormData) {
 export async function chooseOnboardingPath(formData: FormData) {
   const supabase = await createServerSupabase();
   const path = field(formData, "path");
-  const state = await stateOrFail(supabase, "setup");
-  const { data, error } = await supabase.rpc("api_choose_onboarding_path", {
-    p_path: path,
-    p_base_version: state.version,
-    p_request_id: requestId(formData),
-  });
+  const id = requestId(formData);
+  const { data, error } = await withVersion(supabase, formData, "setup", (version) =>
+    supabase.rpc("api_choose_onboarding_path", {
+      p_path: path,
+      p_base_version: version,
+      p_request_id: id,
+    }),
+  );
   if (error) {
     if (publicErrorCode(error.message) === "minimum_identity_required") {
       redirect("/patient/welcome/identity?then=defer");

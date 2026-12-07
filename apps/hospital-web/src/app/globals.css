@@ -552,3 +552,32 @@ a.bg-accent,
   85% { stroke-opacity: 1; }
   to { stroke-dashoffset: 0; stroke-opacity: 0; }
 }
+
+/* Every link and button press shows at once (PENDING_FEEDBACK_SCRIPT in the root layout): the pressed
+ * control dims and cannot be pressed twice, and a bar runs along the top until the next screen arrives. */
+html[data-wumi-busy] {
+  cursor: progress;
+}
+
+html[data-wumi-busy] body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 9999;
+  height: 3px;
+  background: var(--accent);
+  transform-origin: left;
+  pointer-events: none;
+  animation: wumi-busy 8s cubic-bezier(0.1, 0.7, 0.2, 1) forwards;
+}
+
+[data-wumi-pending] {
+  opacity: 0.7;
+  pointer-events: none;
+  cursor: progress;
+}
+
+@keyframes wumi-busy {
+  from { transform: scaleX(0.08); }
+  to { transform: scaleX(0.92); }
+}
