@@ -35,7 +35,10 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon key>
    patients, staff accounts and appointments. **This is fake data and must be labelled as such on
    every screen a stranger can reach.**
 4. **Deploy** — `vercel --cwd apps/hospital-web` with the two variables set for Production and
-   Preview. Next.js is auto-detected; no `vercel.json` is needed.
+   Preview. Next.js is auto-detected. `apps/hospital-web/vercel.json` pins the server functions to
+   `bom1` (Mumbai), next to the database (Supabase `ap-south-1`): every page makes 5 to 7 database calls in a row, and from
+   the default `iad1` (Washington) each one costs about 230 ms. If the Supabase project ever moves
+   region (Project Settings → General), change `regions` to the matching Vercel region.
 5. **Link it from `wumihealth.com`** — one CTA on the marketing site pointing at the deployment.
    Do this only once step 4 has a URL: a link to nothing is worse than no link.
 
