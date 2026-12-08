@@ -42,6 +42,8 @@ export default async function LabBookingPage({
   if (!booking) notFound();
   const released = booking.tests.some((t) => t.result);
   const cancellable = booking.status === "requested" || booking.status === "confirmed";
+  // A booking that ended before collection has no result coming (Matrix D97).
+  const closed = ["cancelled", "declined", "no_show"].includes(booking.status);
 
   return (
     <div className="space-y-5">
@@ -81,14 +83,14 @@ export default async function LabBookingPage({
           {booking.tests.map((t) => (
             <li key={t.name} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
               <span className="font-medium text-ink">{t.name} <span className="text-ink-3">· {t.specimen}</span></span>
-              <span className="text-ink-2">{t.result ? "Result ready" : booking.status === "collected" ? "Waiting for result" : "Not collected yet"}</span>
+              <span className="text-ink-2">{t.result ? "Result ready" : booking.status === "collected" ? "Waiting for result" : closed ? "No sample taken" : "Not collected yet"}</span>
             </li>
           ))}
         </ul>
         {released && (
           <p className="mt-3 text-sm"><Link href="/patient/reports" className="font-semibold text-accent-ink underline">Open my lab reports</Link></p>
         )}
-        {booking.self_ordered && (
+        {booking.self_ordered && !closed && (
           <div className="mt-4 rounded-[var(--radius-sm)] border border-line bg-sunken p-3 text-sm text-ink-2">
             <p className="font-semibold text-ink">Discuss your result with a doctor</p>
             <p>A lab result alone is not a diagnosis. A doctor can explain what it means for you.</p>

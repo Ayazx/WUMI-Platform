@@ -50,9 +50,10 @@ export default async function BookLabTestPage({
   if (labSlug) {
     const { data } = await supabase.rpc("api_public_get_lab", { p_slug: labSlug, p_client_key: null });
     lab = (data as Lab | null) ?? null;
-  } else if (order?.loinc_code) {
+  } else if (!orderId || order?.loinc_code) {
+    // Without a doctor's order, list the labs so the patient can choose one (Matrix D96).
     const { data } = await supabase.rpc("api_public_search_labs", {
-      p_query: null, p_city: null, p_home_collection: null, p_test_code: order.loinc_code, p_cursor: null, p_limit: 50, p_client_key: null,
+      p_query: null, p_city: null, p_home_collection: null, p_test_code: order?.loinc_code ?? null, p_cursor: null, p_limit: 50, p_client_key: null,
     });
     choices = (data as { items: LabCard[] } | null)?.items ?? [];
   }
@@ -79,9 +80,10 @@ export default async function BookLabTestPage({
           actionHref="/patient/lab-tests" actionLabel="Back to lab tests" />
       ) : !lab ? (
         <SectionCard title="Choose a lab" titleId="choose-lab"
-          description={order ? "These labs offer this test on Wumi." : "Find a lab, then come back to book."}>
+          description={order ? "These labs offer this test on Wumi." : "Labs on Wumi. Choose one to see the tests you can book."}>
           {choices.length === 0 ? (
-            <EmptyState title="No lab offers this test online yet" description="Take your doctor's order to any lab, or check again soon."
+            <EmptyState title={order ? "No lab offers this test online yet" : "No lab takes online bookings yet"}
+              description="Take your doctor's order to any lab, or check again soon."
               actionHref="/find-care/labs" actionLabel="Find a lab" />
           ) : (
             <ul className="divide-y divide-line">

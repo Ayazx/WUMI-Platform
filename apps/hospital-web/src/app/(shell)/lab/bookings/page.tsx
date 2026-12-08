@@ -43,6 +43,11 @@ const declineReasons: Record<string, string> = {
 const when = (iso: string) =>
   new Intl.DateTimeFormat("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" }).format(new Date(iso));
 
+// A visit can be marked missed only once its slot has started (D98).
+function isDue(slotStart: string) {
+  return Date.parse(slotStart) <= Date.now();
+}
+
 export default async function LabBookingsPage({
   searchParams,
 }: {
@@ -127,10 +132,12 @@ export default async function LabBookingsPage({
                         <input type="hidden" name="request" value={randomUUID()} />
                         <SubmitButton className={`${primaryButtonClass} min-h-11`}>Sample taken: accession</SubmitButton>
                       </form>
-                      <form action={decideLabBooking.bind(null, b.booking_id, "no_show")}>
-                        <input type="hidden" name="request" value={randomUUID()} />
-                        <SubmitButton className={`${outlineButtonClass} min-h-11`}>Mark as missed</SubmitButton>
-                      </form>
+                      {isDue(b.slot_start) && (
+                        <form action={decideLabBooking.bind(null, b.booking_id, "no_show")}>
+                          <input type="hidden" name="request" value={randomUUID()} />
+                          <SubmitButton className={`${outlineButtonClass} min-h-11`}>Mark as missed</SubmitButton>
+                        </form>
+                      )}
                     </>
                   )}
                 </div>

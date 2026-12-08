@@ -1,5 +1,6 @@
 /** Refusal codes raised by the 0253 lab governance RPCs, as human sentences (WF-09). */
 export const labRefusals: Record<string, string> = {
+  booking_not_due: "A visit can be marked as missed only after its booked time.",
   not_authorized: "Your lab role cannot make this change, or the record is not held by this lab.",
   not_authenticated: "Your session expired. Sign in again.",
   reauth_required: "Your password was not accepted. Enter your current password to sign this change.",
