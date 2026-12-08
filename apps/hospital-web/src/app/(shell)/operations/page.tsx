@@ -280,6 +280,7 @@ export default async function OperationsPage({
         <div className="flex flex-wrap gap-3 text-sm font-medium text-accent-ink">
           <Link href="/operations/branding" className="underline">Facility branding</Link>
           <Link href="/operations/security-report" className="underline">Facility security report</Link>
+          <Link href="/operations/automations" className="underline">Automation workers</Link>
         </div>
         <WaveTenLinks destinations={await shortcuts} />
       </MotionEnter>

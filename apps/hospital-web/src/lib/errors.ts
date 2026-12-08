@@ -9,6 +9,7 @@ const human: Record<string, string> = {
   patient_selection_expired: "Select the patient again before booking this appointment.",
   record_export_unavailable: "The record export could not be verified.",
   invalid_login: "The email or password was not accepted.",
+  vault_locked: "Unlock your vault with your PIN first, then try again.",
   email_unconfirmed: "Verify your email address before signing in.",
   password_unchanged: "Choose a different password.",
 
@@ -78,7 +79,7 @@ const human: Record<string, string> = {
   step_up_required:
     "That password was not accepted, so nothing was signed. Try again.",
   reauth_required:
-    "Signing and dispensing need your own password. That one was not accepted, so nothing was written.",
+    "This step needs your own account password. That one was not accepted, so nothing was written.",
   reason_required: "A reason is required for this action.",
   cannot_grant_unheld_permission: "You can only grant a permission you hold yourself at this facility. Ask Wumi support to grant this one.",
   cannot_deny_unheld_permission: "This person does not hold that permission, so there is nothing to remove.",

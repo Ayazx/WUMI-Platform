@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { VaultControls } from "@/components/patient/vault-controls";
+import { setVisitProtection } from "./vault-actions";
 import { MotionEnter } from "@/components/motion/motion-enter";
 import {
   formatShortDate,
@@ -88,6 +89,8 @@ export default async function PatientConsentsPage({
   let hasVaultPin: boolean | null = null;
   let expiresAt: string | null | undefined;
   let vaultedCount: number | null = null;
+  let visits: { id: string; period_start: string | null; class_display: string | null; status: string }[] = [];
+  const protectedVisits = new Set<string>();
   let facilitiesUnavailable = false;
   let loadError: string | null = null;
 
@@ -160,6 +163,24 @@ export default async function PatientConsentsPage({
       ? undefined
       : activeGrantExpiry(grantRes.data?.expires_at);
     vaultedCount = vaultItemsRes.error ? null : vaultItemsRes.count;
+    // Visits can be protected only while the vault is unlocked (Matrix D140).
+    if (expiresAt) {
+      const [visitRes, itemRes] = await Promise.all([
+        supabase
+          .from("encounters")
+          .select("id, period_start, class_display, status")
+          .eq("patient_id", patient.id)
+          .order("period_start", { ascending: false })
+          .limit(20),
+        supabase
+          .from("vault_items")
+          .select("resource_id")
+          .eq("patient_id", patient.id)
+          .eq("resource_type", "encounter"),
+      ]);
+      visits = (visitRes.data ?? []) as typeof visits;
+      for (const row of (itemRes.data ?? []) as { resource_id: string }[]) protectedVisits.add(row.resource_id);
+    }
   }
 
   const pendingRequests = consents.filter((c) => c.status === "proposed");
@@ -204,22 +225,26 @@ export default async function PatientConsentsPage({
           </Banner>
         )}
         {sp.ok === "declined" && <Banner>Consent request declined.</Banner>}
-        {sp.ok === "granted" && <Banner>New scoped consent granted.</Banner>}
-        {sp.ok === "updated" && <Banner>Active consent scope updated.</Banner>}
+        {sp.ok === "vaulted" && <Banner>Visit moved into your privacy vault.</Banner>}
+        {sp.ok === "unvaulted" && <Banner>Visit taken out of your privacy vault.</Banner>}
+        {sp.ok === "granted" && <Banner>Access granted. It is listed under people and clinics with access.</Banner>}
+        {sp.ok === "updated" && <Banner>Access changes saved.</Banner>}
         {sp.ok === "revoked" && (
           <Banner>
-            Consent revoked atomically and fenced against concurrent reads.
+            Access removed. They can no longer open your record from now on.
             {sp.fenced_at && (
-              <span className="ml-2 font-mono text-xs tabular-nums">
-                Fence timestamp: {formatTimestamp(sp.fenced_at)}
+              <span className="ml-2 text-xs tabular-nums">
+                Removed at {formatTimestamp(sp.fenced_at)}
               </span>
             )}
           </Banner>
         )}
         {sp.ok === "revoked_all" && (
           <Banner tone="warn">
-            Emergency revocation complete ({Number(sp.n ?? 0)} active grants and
-            pending requests closed).
+            All access removed.{" "}
+            {Number(sp.n ?? 0) === 1
+              ? "1 grant or pending request was closed."
+              : `${Number(sp.n ?? 0)} grants and pending requests were closed.`}
           </Banner>
         )}
       </div>
@@ -825,6 +850,38 @@ export default async function PatientConsentsPage({
                     </div>
                   </div>
                   <VaultControls hasPin={hasVaultPin} expiresAt={expiresAt} />
+                  {expiresAt && (
+                    <div className="space-y-2 border-t border-line pt-4">
+                      <h3 className="text-sm font-semibold text-ink">Protect a visit</h3>
+                      <p className="text-xs text-ink-3">
+                        A protected visit stays hidden from clinicians until you unlock your vault.
+                      </p>
+                      {visits.length === 0 ? (
+                        <p className="text-sm text-ink-2">You have no visits to protect yet.</p>
+                      ) : (
+                        <ul className="divide-y divide-line rounded-[var(--radius-sm)] border border-line">
+                          {visits.map((v) => {
+                            const isProtected = protectedVisits.has(v.id);
+                            return (
+                              <li key={v.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5">
+                                <span className="min-w-0 text-sm text-ink">
+                                  {v.class_display || "Visit"} · {v.period_start ? formatTimestamp(v.period_start) : "date not recorded"}
+                                  {isProtected && <span className="ml-2 text-xs font-semibold text-success">Protected</span>}
+                                </span>
+                                <form action={setVisitProtection}>
+                                  <input type="hidden" name="visitId" value={v.id} />
+                                  <input type="hidden" name="protect" value={isProtected ? "0" : "1"} />
+                                  <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink hover:bg-sunken">
+                                    {isProtected ? "Remove from vault" : "Move into vault"}
+                                  </SubmitButton>
+                                </form>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
                 </div>
               </SectionCard>
             </MotionEnter>

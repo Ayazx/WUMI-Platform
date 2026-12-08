@@ -594,6 +594,12 @@ export default async function PatientPage({
   const accessDenied =
     recordError?.message === "not_authorized" ||
     recordError?.message === "insufficient_authority";
+  // A merged duplicate opens its survivor even before access is settled, so a permission request
+  // or emergency access is made on the record staff will actually use (Matrix D146).
+  if (accessDenied) {
+    const { data: root } = await supabase.rpc("patient_root", { p_patient_id: id });
+    if (typeof root === "string" && root !== id) redirect(`/patients/${root}?mergedFrom=${id}`);
+  }
   if ((recordError && !accessDenied) || (!record && !recordError)) {
     return (
       <section className="space-y-4 rounded-[var(--radius-md)] border border-line bg-raised p-5">
@@ -626,6 +632,11 @@ export default async function PatientPage({
         <h1 className="mt-1.5 text-2xl font-semibold tracking-tight text-ink">
           This record is not open to you
         </h1>
+        {sp.mergedFrom && (
+          <p className="mt-3 text-sm text-ink-2">
+            The record you opened ({sp.mergedFrom.slice(0, 8)}…) was merged into this one. Any request applies here.
+          </p>
+        )}
         {(sp.ok || sp.err) && (
           <p
             role="status"
@@ -945,8 +956,10 @@ export default async function PatientPage({
     access,
   });
 
+  // A view-only patient grant reads the chart but cannot save to it (Matrix D133).
+  const consentViewOnly = access.can_write === false;
   const canWrite = new Set(
-    writePermissions.filter((row) => row.granted).map((row) => row.permission),
+    consentViewOnly ? [] : writePermissions.filter((row) => row.granted).map((row) => row.permission),
   );
   const permissionUnavailable = writePermissions.some((row) => row.unavailable);
   const [consultationRead, diagnosisCatalog, roomingRead, visitDiagnosesRead] = draft && activeFacility && canWrite.has("encounter.write")
@@ -1086,8 +1099,9 @@ export default async function PatientPage({
         <div key={draft?.id ?? "new"} className="space-y-5 print:hidden">
           {activeFacility && !permissionUnavailable && canWrite.size === 0 && (
             <p>
-              This chart is open for review. Your current permissions allow
-              viewing the clinical history.
+              {consentViewOnly
+                ? "The patient shared this record as view only. Ask them for view and update access to start a visit or add orders."
+                : "This chart is open for review. Your current permissions allow viewing the clinical history."}
             </p>
           )}
           {canWrite.has("encounter.write") && (
@@ -1912,7 +1926,8 @@ export default async function PatientPage({
         </p>
       )}
 
-      {(sp.ok || sp.err) && (
+      {/* Once the chart is open, a left-over "request sent" note is stale. */}
+      {((sp.ok && sp.ok !== "consent_requested") || sp.err) && (
         <p
           role="status"
           className={
@@ -2032,7 +2047,9 @@ export default async function PatientPage({
             ·
           </span>
           <span>
-            {access.consent_whole
+            {typeof access.break_glass_until === "string"
+              ? `Emergency access, audited, until ${formatTimestamp(access.break_glass_until)}`
+              : access.consent_whole
               ? "Patient permission covers the whole record"
               : access.open_widened
                 ? "Access includes records available under open sharing"

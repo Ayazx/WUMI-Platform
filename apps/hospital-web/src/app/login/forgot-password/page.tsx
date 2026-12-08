@@ -22,8 +22,8 @@ export default function ForgotPasswordPage() {
   return (
     <AuthPortalShell
       eyebrow="ACCOUNT RECOVERY"
-      heading="Lost access to your staff inbox?"
-      subcopy="Contact your facility administrator for help recovering access to your work email."
+      heading="Lost access to your email?"
+      subcopy="Staff: contact your facility administrator. Patients: ask the front desk of the clinic where you registered to update your email."
     >
       <div className="wumi-enter w-full max-w-md rounded-[var(--radius-lg)] border border-line bg-raised p-5 sm:p-8 shadow-[var(--lift-md)]">
         <div className="mb-7">

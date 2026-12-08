@@ -96,10 +96,13 @@ export async function lookupReceptionPatient(
   let rows: ReceptionRow[] = [];
   let code: string | null = null;
 
+  // Clinicians search through api_lookup_patient, which also resolves App IDs.
+  let clinicalPath = false;
   const { data, error } = await supabase.rpc("api_lookup_patient_demographics", args);
   if (!error) {
     rows = (data ?? []) as ReceptionRow[];
   } else if (error.message === "not_authorized") {
+    clinicalPath = true;
     const clinical = await supabase.rpc("api_lookup_patient", args);
     if (clinical.error) {
       code = clinical.error.message;
@@ -125,7 +128,7 @@ export async function lookupReceptionPatient(
   }
 
   // Also support WMH- App ID lookups when card_token lookup returned no rows.
-  if (!code && rows.length === 0 && /^WMH-[A-Z0-9*~$=]+$/i.test(q)) {
+  if (!code && !clinicalPath && rows.length === 0 && /^WMH-[A-Z0-9*~$=]+$/i.test(q)) {
     const byAppId = await supabase.rpc("api_find_patient_for_merge", {
       p_app_id: q.toUpperCase(),
     });

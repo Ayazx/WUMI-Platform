@@ -6,6 +6,7 @@ const modules = {
   "@/lib/supabase/server":
     "export const createServerSupabase = () => globalThis.vaultFixture;",
   "next/cache": "export function revalidatePath() {}",
+  "next/navigation": "export function redirect() {}",
 };
 const hook = registerHooks({
   resolve(name, context, next) {

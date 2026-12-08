@@ -1,3 +1,4 @@
+import { deviceName } from "@/lib/device-name";
 import { AccountContacts } from "./contacts";
 import { readAccountAccess, type AccountSurface } from "@/lib/auth/account-access";
 import { AuthenticatorSetup } from "@/components/patient/authenticator-setup";
@@ -270,11 +271,11 @@ export async function AccountSecurity({
                       {s.is_current ? "This device" : "Other device"}
                     </h3>
                     <span className="text-xs text-ink-3">
-                      Last active {formatTimestamp(s.refreshed_at)}
+                      Last active {formatTimestamp(s.refreshed_at ?? s.created_at)}
                     </span>
                   </div>
                   <p className="break-words text-sm text-ink-2">
-                    {s.user_agent || "Browser unavailable"}
+                    {deviceName(s.user_agent)}
                   </p>
                   <p className="text-xs text-ink-3">
                     Signed in {formatTimestamp(s.created_at)} · IP{" "}

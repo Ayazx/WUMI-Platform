@@ -95,7 +95,8 @@ export function ResetPasswordForm({ recoveryCode, flowId }: { recoveryCode: stri
             )}
           </div>
 
-          {state.error && (
+          {/* The live mismatch hint already says it; one message, not two (Matrix D148). */}
+          {state.error && !(confirmPassword.length > 0 && !passwordsMatch) && (
             <p
               role="alert"
               className="mb-5 rounded-[var(--radius-sm)] border border-danger/40 bg-danger-surface px-3.5 py-2.5 text-sm text-danger"

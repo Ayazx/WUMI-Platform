@@ -15,8 +15,10 @@ export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const userAgent = request.headers.get("user-agent");
   const client = url && key ? createServerClient(url, key, {
     cookieOptions: authCookieOptions(),
+    ...(userAgent ? { global: { headers: { "User-Agent": userAgent } } } : {}),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (changes) => {

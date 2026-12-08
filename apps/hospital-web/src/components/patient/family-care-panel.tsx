@@ -334,7 +334,7 @@ function CaregiverRow({
     startTransition(async () => {
       const result = await setAdolescentConfidentialityAction(fd);
       if (!result.ok) {
-        setErrorMessage(result.error ?? "Unable to update confidentiality lock.");
+        setErrorMessage(result.error ?? "Unable to change what this caregiver can see. Try again.");
         return;
       }
       router.refresh();
@@ -370,7 +370,7 @@ function CaregiverRow({
               ? " · Can manage consents"
               : " · View access"}
             {isConfidentialLocked
-              ? " · Adolescent confidentiality lock active"
+              ? " · Mental and reproductive health hidden"
               : ""}
           </p>
           {setAdolescentConfidentialityAction && (
@@ -382,8 +382,8 @@ function CaregiverRow({
             >
               <ShieldCheck className="h-3.5 w-3.5 text-tide" aria-hidden="true" />
               {isConfidentialLocked
-                ? "Unlock confidential categories"
-                : "Enable adolescent confidentiality lock"}
+                ? "Show mental and reproductive health again"
+                : "Hide mental and reproductive health from this caregiver"}
             </button>
           )}
         </div>
@@ -466,9 +466,8 @@ function InviteCaregiverForm({
       setEmail("");
       setRelationship("caregiver");
       setCanManageConsents(false);
-      setSuccessMessage(
-        "Caregiver access granted. They can now view your chart.",
-      );
+      // Named (D130): a bare "access granted" stayed on screen after a later revoke and read as current.
+      setSuccessMessage(`Access granted to ${trimmed}. They can now view your chart.`);
       router.refresh();
     });
   }

@@ -22,6 +22,7 @@ type AccessReceipt = {
   event_type: string | null;
   table_name: string | null;
   is_break_glass: boolean;
+  is_self?: boolean;
 };
 
 type AccessFilter = "all" | "views" | "changes" | "emergency";
@@ -45,8 +46,29 @@ const FILTERS: readonly { key: AccessFilter; label: string; href: string }[] = [
   },
 ];
 
+// Plain words for what was opened (Matrix D139); unknown tables fall back to their spaced name.
+const RECORD_LABELS: Record<string, string> = {
+  patients: "your profile",
+  encounters: "visits",
+  break_glass_grants: "emergency access",
+  consents: "record sharing",
+  observations: "vitals and results",
+  medication_requests: "prescriptions",
+  service_requests: "test orders",
+  diagnostic_reports: "lab reports",
+  attachments: "documents",
+};
+
+function recordLabel(table: string): string {
+  return RECORD_LABELS[table] ?? table.replaceAll("_", " ");
+}
+
+function isSystemActor(row: AccessReceipt): boolean {
+  return !row.actor_name && (row.actor_role ?? "").includes("worker");
+}
+
 function formatRole(role: string | null | undefined): string {
-  if (!role) return "Authorized actor";
+  if (!role) return "Clinician";
   return role
     .split("_")
     .map((p) => (p ? p[0].toUpperCase() + p.slice(1) : ""))
@@ -222,20 +244,23 @@ export default async function PatientAccessHistoryPage({
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <h3 className="text-sm font-semibold text-ink">
-                        {row.actor_name || "Name unavailable"}
+                        {row.is_self ? "You" : row.actor_name || (isSystemActor(row) ? "Wumi system" : "Name unavailable")}
                       </h3>
                       <time dateTime={row.ts} className="text-xs text-ink-3">
                         {formatTimestamp(row.ts)}
                       </time>
                     </div>
                     <p className="mt-1 text-sm text-ink-2">
-                      {row.facility_name || "Facility unavailable"} ·{" "}
-                      {formatRole(row.actor_role)}
+                      {row.is_self
+                        ? "Your own account"
+                        : isSystemActor(row)
+                        ? "Automated task, no person involved"
+                        : `${row.facility_name || "Facility unavailable"} · ${formatRole(row.actor_role)}`}
                     </p>
                     <p className="mt-1 text-sm text-ink-2">
                       {row.event_type?.replaceAll("_", " ") || "Record access"}
                       {row.table_name
-                        ? " · " + row.table_name.replaceAll("_", " ")
+                        ? " · " + recordLabel(row.table_name)
                         : ""}
                     </p>
                     <p

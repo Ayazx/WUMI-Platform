@@ -228,7 +228,7 @@ export default async function OperationsCommunicationsPage({
                 />
               </label>
               <label className={field}>
-                Due (UTC)
+                Due (clinic time)
                 <input className={control} type="datetime-local" name="dueAt" required />
               </label>
               <SubmitButton className={primaryButton}>Add task</SubmitButton>

@@ -29,7 +29,7 @@ export default async function SecurityReport({ searchParams }: { searchParams: P
   });
   const events = Array.isArray(data) ? data as ReportEvent[] : [];
   return <div className="space-y-6">
-    <PageHeader title="Facility security report" subtitle={facility.name} />
+    <PageHeader backHref="/operations" backLabel="Back to operations" title="Facility security report" subtitle={facility.name} />
     {error ? <Banner tone="warn">The report is unavailable for this request. <Link href="/operations/security-report" className="underline">Open latest events</Link></Banner> :
       <SectionCard title="Security and branding activity" titleId="security-report"
         description="Records confirmed changes with their time and staff member. Contact destinations and credentials are private.">

@@ -1,3 +1,4 @@
+import { deviceName } from "@/lib/device-name";
 import { Clock, Laptop, LogOut } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -31,31 +32,6 @@ function stamp(value: string | null) {
       timeZone: "Asia/Karachi",
     }).format(time)
   );
-}
-
-function deviceName(agent: string | null) {
-  if (!agent) return "Unidentified device";
-  const browser = /Edg/i.test(agent)
-    ? "Edge"
-    : /Firefox/i.test(agent)
-      ? "Firefox"
-      : /Chrome|CriOS/i.test(agent)
-        ? "Chrome"
-        : /Safari/i.test(agent)
-          ? "Safari"
-          : "Browser";
-  const platform = /iPhone|iPad/i.test(agent)
-    ? "iOS"
-    : /Android/i.test(agent)
-      ? "Android"
-      : /Windows/i.test(agent)
-        ? "Windows"
-        : /Macintosh/i.test(agent)
-          ? "macOS"
-          : /Linux/i.test(agent)
-            ? "Linux"
-            : "";
-  return platform ? `${browser} on ${platform}` : browser;
 }
 
 /**

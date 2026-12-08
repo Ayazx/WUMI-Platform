@@ -72,7 +72,8 @@ export async function createFollowUp(form: FormData) {
     p_source_type: sourceType,
     p_source_id: null,
     p_title: title,
-    p_due_at: new Date(dueAt).toISOString(),
+    // shortcut: datetime-local carries no zone; read it as Pakistan wall time (+05:00, no DST) like MAR (Matrix D143).
+    p_due_at: new Date(`${dueAt.slice(0, 16)}:00+05:00`).toISOString(),
     p_request_id: requestId,
   });
   if (error) refuse(error.message);

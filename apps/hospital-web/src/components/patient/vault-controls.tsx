@@ -8,6 +8,7 @@ import {
   type VaultActionResult,
 } from "@/app/(patient)/patient/consents/vault-actions";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { formatTimestamp } from "@/lib/clinic-time";
 import { PasswordInput } from "@/components/ui/password-input";
 
 type Mode = "create" | "change" | "recover" | "unlock" | "lock";
@@ -147,7 +148,7 @@ export function VaultControls({
           <p className="text-sm font-semibold text-ink">
             Vault unlocked until{" "}
             <time dateTime={expiresAt}>
-              {new Date(expiresAt).toISOString().slice(11, 19)} UTC
+              {formatTimestamp(expiresAt)}
             </time>
             .
           </p>

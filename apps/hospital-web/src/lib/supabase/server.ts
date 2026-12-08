@@ -1,5 +1,5 @@
 import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { cache } from "react";
@@ -12,8 +12,11 @@ export async function createAuthSupabase() {
   await connection();
   const { url, key } = supabaseEnv();
   const cookieStore = await cookies();
+  // Sign-in runs on the server, so pass the browser's agent on or every device is recorded as "node".
+  const userAgent = (await headers()).get("user-agent");
   return createServerClient(url, key, {
     cookieOptions: authCookieOptions(),
+    ...(userAgent ? { global: { headers: { "User-Agent": userAgent } } } : {}),
     cookies: {
       getAll: () => cookieStore.getAll(),
       setAll: (changes) => {

@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export type VaultActionResult = { ok: boolean; message: string };
@@ -8,6 +9,7 @@ export type VaultActionResult = { ok: boolean; message: string };
 const errors: Record<string, string> = {
   invalid_pin: "Enter a six-digit PIN.",
   pin_mismatch: "The new PIN and confirmation must match.",
+  pin_too_simple: "Choose a PIN that is not one digit repeated or a straight run such as 123456.",
   wrong_pin: "The vault PIN was not accepted.",
   pin_locked:
     "PIN verification is temporarily locked. Try again after the cooldown.",
@@ -108,4 +110,27 @@ export async function managePatientVault(
           ? "Your vault was unlocked for five minutes."
           : "Your vault PIN was saved.",
   };
+}
+
+/** Puts one of the patient's own visits into, or takes it out of, the privacy vault (Matrix D140). */
+export async function setVisitProtection(form: FormData): Promise<void> {
+  const visitId = String(form.get("visitId") ?? "");
+  const protect = form.get("protect") === "1";
+  let code: string | null = null;
+  if (!/^[0-9a-f-]{36}$/i.test(visitId)) {
+    code = "invalid_argument";
+  } else {
+    const supabase = await createServerSupabase();
+    const { error } = await supabase.rpc(protect ? "api_add_to_vault" : "api_remove_from_vault", {
+      p_resource_type: "encounter",
+      p_resource_id: visitId,
+    });
+    code = error?.message ?? null;
+  }
+  revalidatePath("/patient", "layout");
+  redirect(
+    code
+      ? `/patient/consents?err=${encodeURIComponent(code)}#vault-heading`
+      : `/patient/consents?ok=${protect ? "vaulted" : "unvaulted"}#vault-heading`,
+  );
 }

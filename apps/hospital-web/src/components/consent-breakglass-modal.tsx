@@ -421,7 +421,11 @@ export function ConsentBreakGlassModal({
                   id="panel-break-glass"
                   role="tabpanel"
                   aria-labelledby="tab-break-glass"
-                  action={handleBreakGlassSubmit}
+                  // onSubmit, not action: a form action resets the controlled category select on a refused try (Matrix D136).
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    handleBreakGlassSubmit(new FormData(event.currentTarget));
+                  }}
                   aria-busy={isPending}
                   className="space-y-4"
                 >
