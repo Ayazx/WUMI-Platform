@@ -107,7 +107,7 @@ const INPUT_CLASS =
 export default async function StaffPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string; code?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string }>;
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
@@ -209,20 +209,7 @@ export default async function StaffPage({
         )}
         {sp.ok === "invited" && (
           <Banner>
-            Staff invite created.
-            {sp.code ? (
-              <>
-                {" "}
-                Share invite code{" "}
-                <span className="inline-flex items-center gap-1.5 align-middle">
-                  <code className="rounded-[var(--radius-sm)] border border-line bg-surface px-1.5 py-0.5 font-mono font-semibold text-ink">
-                    {sp.code}
-                  </code>
-                  <CopyButton value={sp.code} label="Copy invite code" />
-                </span>{" "}
-                with the staff member.
-              </>
-            ) : null}
+            Staff invite created. <a className="underline" href="#invites-table-heading">Open staff invites</a> to copy the code.
           </Banner>
         )}
         {sp.ok === "approved" && <Banner>Staff member approved and role assigned.</Banner>}

@@ -21,19 +21,6 @@ const back = (params: Record<string, string>) => {
   redirect(`/staff?${qs}`);
 };
 
-function extractInviteCode(data: unknown): string | null {
-  if (typeof data === "string" && data.trim().length > 0) return data.trim();
-  if (Array.isArray(data) && data.length > 0) return extractInviteCode(data[0]);
-  if (data && typeof data === "object") {
-    const row = data as Record<string, unknown>;
-    const candidate = row.invite_code ?? row.code;
-    if (typeof candidate === "string" && candidate.trim().length > 0) {
-      return candidate.trim();
-    }
-  }
-  return null;
-}
-
 export async function acceptStaffInvite(formData: FormData) {
   const supabase = await createServerSupabase();
   const inviteCode = String(formData.get("inviteCode") ?? "").trim();
@@ -70,7 +57,7 @@ export async function createStaffInvite(formData: FormData) {
     back({ err: "invalid_role" });
   }
 
-  const { data, error } = await supabase.rpc("api_create_staff_invite", {
+  const { error } = await supabase.rpc("api_create_staff_invite", {
     p_facility_id: facility.organization_id,
     p_role: role,
     p_invited_email: invitedEmail || null,
@@ -78,11 +65,7 @@ export async function createStaffInvite(formData: FormData) {
 
   if (error) back({ err: publicErrorCode(error.message) });
 
-  const code = extractInviteCode(data);
   revalidatePath("/staff");
-  if (code) {
-    back({ ok: "invited", code });
-  }
   back({ ok: "invited" });
 }
 

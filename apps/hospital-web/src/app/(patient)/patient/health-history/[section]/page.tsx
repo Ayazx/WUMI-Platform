@@ -2,9 +2,8 @@ import { notFound } from "next/navigation";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
-import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { forParam, loadIntake, neighbours, sectionOf } from "../intake-data";
+import { forParam, intakeLoadMessage, loadIntake, neighbours, sectionOf } from "../intake-data";
 import { SECTION_KEYS, SECTION_META, type IntakeSection } from "../labels";
 import { SectionForm } from "../section-form";
 
@@ -39,7 +38,7 @@ export default async function HealthHistorySectionPage({
         subtitle={meta.help}
       />
       {!intake || !state ? (
-        <Banner tone="warn">This section could not be loaded. {refusal(error)}</Banner>
+        <Banner tone="warn">{intakeLoadMessage(error, "This section could not be loaded.")}</Banner>
       ) : (
         <SectionCard>
           <SectionForm

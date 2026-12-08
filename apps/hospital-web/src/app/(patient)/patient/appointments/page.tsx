@@ -20,6 +20,7 @@ import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { RetryPatientLoad } from "@/components/patient/retry-patient-load";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
@@ -220,9 +221,12 @@ export default async function PatientAppointmentsPage({
                 noPadding={!loadError && upcoming.length === 0}
               >
                 {loadError ? (
-                  <p className="text-sm text-ink-2">
-                    Upcoming visits could not be loaded.
-                  </p>
+                  <div>
+                    <p role="status" className="text-sm text-ink-2">
+                      Upcoming visits are temporarily unavailable.
+                    </p>
+                    <RetryPatientLoad />
+                  </div>
                 ) : upcoming.length === 0 ? (
                   <EmptyState
                     icon={<Calendar className="h-5 w-5" aria-hidden="true" />}
@@ -238,9 +242,9 @@ export default async function PatientAppointmentsPage({
                       return (
                         <li
                           key={appt.id}
-                          className="flex flex-wrap items-start justify-between gap-4 py-4 first:pt-0 last:pb-0"
+                          className="flex flex-col items-start gap-4 py-4 first:pt-0 last:pb-0 sm:flex-row sm:flex-wrap sm:justify-between"
                         >
-                          <div className="min-w-0 flex-1 space-y-1">
+                          <div className="min-w-0 w-full space-y-1 break-words sm:w-auto sm:flex-1">
                             <div className="flex flex-wrap items-center gap-2">
                               <Stethoscope
                                 className="h-4 w-4 shrink-0 text-accent-ink"

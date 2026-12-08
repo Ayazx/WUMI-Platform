@@ -1,9 +1,8 @@
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
-import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
 import Link from "next/link";
-import { firstOpenSection, forParam, loadIntake } from "./intake-data";
+import { firstOpenSection, forParam, intakeLoadMessage, loadIntake } from "./intake-data";
 import { IntakeOverview } from "./intake-views";
 
 export const instant = false;
@@ -23,7 +22,7 @@ export default async function HealthHistoryPage({ searchParams }: { searchParams
       />
       {sp.done === "1" && <Banner tone="success">Thank you. Your health history was sent. A clinician will review it at your visit.</Banner>}
       {!intake ? (
-        <Banner tone="warn">Your health history could not be loaded. {refusal(error)}</Banner>
+        <Banner tone="warn">{intakeLoadMessage(error, "Your health history could not be loaded.")}</Banner>
       ) : (
         <>
           {intake.submitted_at && (

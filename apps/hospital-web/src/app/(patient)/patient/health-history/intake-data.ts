@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { refusal } from "@/lib/errors";
 import { SECTION_KEYS, type IntakeSection } from "./labels";
 
 export type LockedItem = { table: string; row_id: string; summary: string; verification_status: string; protected: boolean };
@@ -31,6 +32,12 @@ export async function loadIntake(
     : await supabase.rpc("api_get_my_intake", { p_patient_id: opts.patientId });
   if (res.error || !res.data) return { intake: null, error: res.error?.message ?? "request_failed" };
   return { intake: res.data as Intake, error: null };
+}
+
+export function intakeLoadMessage(error: string | null, fallback: string): string {
+  return error === "proxy_intake_locked"
+    ? "This person has protected their health history. They can complete it from their own account."
+    : `${fallback} ${refusal(error)}`;
 }
 
 export const sectionOf = (intake: Intake, key: string) => intake.sections.find((s) => s.key === key);

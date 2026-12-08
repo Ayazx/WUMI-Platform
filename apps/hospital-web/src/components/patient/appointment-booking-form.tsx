@@ -129,8 +129,8 @@ export function AppointmentBookingForm({
 
   return (
     <form action={bookingAction}>
-      <fieldset disabled={isBooking} className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <fieldset disabled={isBooking} className="min-w-0 space-y-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         {subjects.length > 1 ? (
           <div>
             <label
@@ -162,7 +162,7 @@ export function AppointmentBookingForm({
           <input type="hidden" name="patientId" value={patientId} />
         )}
 
-        <div className={subjects.length > 1 ? "" : "sm:col-span-2"}>
+        <div>
           <label
             htmlFor="bookingProvider"
             className="mb-1.5 block text-xs font-medium text-ink-2"
@@ -219,7 +219,7 @@ export function AppointmentBookingForm({
           >
             Preferred date
           </label>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid gap-2">
             <input
               id="bookingDate"
               type="date"
@@ -228,7 +228,7 @@ export function AppointmentBookingForm({
                 setDate(e.target.value);
                 clearTimes();
               }}
-              className={`${INPUT_CLASS} min-w-0 flex-1 font-mono tabular-nums`}
+              className={`${INPUT_CLASS} min-w-0 font-mono tabular-nums`}
             />
             <button
               type="button"
@@ -236,7 +236,7 @@ export function AppointmentBookingForm({
               disabled={
                 isPending || !practitionerId || !organizationId || !date
               }
-              className="inline-flex min-h-[38px] shrink-0 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink hover:bg-hover disabled:opacity-50"
+              className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink hover:bg-hover disabled:opacity-50 sm:justify-self-end"
             >
               {isPending ? (
                 <Loader2

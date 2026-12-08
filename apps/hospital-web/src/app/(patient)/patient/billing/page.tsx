@@ -10,6 +10,7 @@ import { Banner } from "@/components/ui/banner";
 import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
+import { RetryPatientLoad } from "@/components/patient/retry-patient-load";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { refusal } from "@/lib/errors";
 import { formatMoney } from "@/lib/money.mjs";
@@ -141,7 +142,14 @@ export default async function PatientBillingPage({
             actionLabel="Go to Profile & Claim"
           />
         </SectionCard>
-      ) : loadError ? null : invoices.length === 0 ? (
+      ) : loadError ? (
+        <SectionCard>
+          <p role="status" className="text-sm text-ink-2">
+            Your bills and receipts are temporarily unavailable.
+          </p>
+          <RetryPatientLoad />
+        </SectionCard>
+      ) : invoices.length === 0 ? (
         <SectionCard>
           <EmptyState
             icon={<Receipt className="h-5 w-5" aria-hidden="true" />}
