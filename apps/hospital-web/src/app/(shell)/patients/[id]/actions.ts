@@ -93,7 +93,8 @@ export async function finalizeEncounter(formData: FormData) {
 
   revalidatePath(`/patients/${patientId}`);
   revalidatePath(`/visits/${encounterId}`);
-  redirect(visitActionLocation(formData, patientId, "ok", "signed"));
+  // The signed note (and its addendum form) stays open to its author even when the chart is private.
+  redirect(`/visits/${encodeURIComponent(encounterId)}?ok=signed`);
 }
 
 /** Orders a lab test or procedure against the encounter. */

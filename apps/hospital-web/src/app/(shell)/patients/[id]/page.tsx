@@ -545,6 +545,15 @@ function buildTimelineEvents({
   });
 }
 
+const ENTRY_TYPE_LABELS: Record<string, string> = {
+  medication_request: "Prescription",
+  service_request: "Order",
+  encounter: "Visit",
+  observation: "Vital sign",
+  condition: "Diagnosis",
+};
+const ENTRY_STATUS_LABELS: Record<string, string> = { revoked: "cancelled", "in-progress": "in progress", "entered-in-error": "recorded in error" };
+
 export default async function PatientPage({
   params,
   searchParams,
@@ -933,6 +942,11 @@ export default async function PatientPage({
     id: string; code: string | null; display: string | null;
   }[];
   const rooming = roomingRead?.data as RoomingRecord | null;
+  // The doctor's Vitals form starts from the latest rooming set; saving it is the review.
+  const roomingLatest =
+    rooming?.found && rooming.patient_id === id
+      ? [...rooming.batches].sort((a, b) => b.measured_at.localeCompare(a.measured_at))[0]?.measurements
+      : undefined;
   const diagnosisEntries: DiagnosisEntry[] = Array.isArray(diagnosisCatalog?.data) ? diagnosisCatalog.data : [];
   const consultationDocument = readConsultationDocument(consultationRead?.data?.document);
   const consultationUnavailable = Boolean(draft && (
@@ -1108,9 +1122,9 @@ export default async function PatientPage({
           {draft && (
             <>
               {rooming?.found && rooming.patient_id === id && (
-                <VisitTask title="Rooming vitals awaiting review">
+                <VisitTask title="Rooming vitals from the care team">
                   <div className="space-y-3 p-5">
-                    <p className="text-sm text-ink-2">These staff-captured readings do not become signed clinical observations automatically.</p>
+                    <p className="text-sm text-ink-2">These staff-captured readings do not become signed clinical observations automatically. The Vitals form starts with the latest set: check it, then save it to add it to the record.</p>
                     <RoomingReadings batches={rooming.batches} timeZone={rooming.timezone} />
                   </div>
                 </VisitTask>
@@ -1139,6 +1153,7 @@ export default async function PatientPage({
                             <input
                               id="vital-systolic-bp"
                               name="systolicBp"
+                              defaultValue={roomingLatest?.systolic ?? undefined}
                               type="number"
                               step="1"
                               min="1"
@@ -1156,6 +1171,7 @@ export default async function PatientPage({
                             <input
                               id="vital-diastolic-bp"
                               name="diastolicBp"
+                              defaultValue={roomingLatest?.diastolic ?? undefined}
                               type="number"
                               step="1"
                               min="1"
@@ -1173,6 +1189,7 @@ export default async function PatientPage({
                             <input
                               id="vital-pulse"
                               name="pulse"
+                              defaultValue={roomingLatest?.pulse ?? undefined}
                               type="number"
                               step="1"
                               min="1"
@@ -1190,6 +1207,7 @@ export default async function PatientPage({
                             <input
                               id="vital-temp"
                               name="temp"
+                              defaultValue={roomingLatest?.temperature ?? undefined}
                               type="number"
                               step="0.1"
                               min="25"
@@ -1207,6 +1225,7 @@ export default async function PatientPage({
                             <input
                               id="vital-weight"
                               name="weight"
+                              defaultValue={roomingLatest?.weight ?? undefined}
                               type="number"
                               step="0.1"
                               min="0.5"
@@ -1518,13 +1537,13 @@ export default async function PatientPage({
                         className="flex flex-wrap items-center gap-3 px-5 py-3 text-sm"
                       >
                         <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide text-ink-3">
-                          {it.entry_type?.replace("_", " ")}
+                          {ENTRY_TYPE_LABELS[it.entry_type ?? ""] ?? it.entry_type?.replace("_", " ")}
                         </span>
                         <span className="font-medium text-ink-2">
                           {it.entry_type === "encounter" ? encounterClassLabel(it.title) : it.title}
                         </span>
                         <span className="ml-auto font-mono text-[11px] uppercase text-ink-4">
-                          {it.status}
+                          {ENTRY_STATUS_LABELS[it.status ?? ""] ?? it.status}
                         </span>
                       </li>
                     ))}

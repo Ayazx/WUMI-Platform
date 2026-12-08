@@ -124,7 +124,8 @@ export default async function VisitPage({
   const visit = data as Visit;
   const observations = visit.observations ?? [];
   const addenda = visit.addenda ?? [];
-  const isSigned = visit.status === "finished" || visit.status === "signed";
+  // An addendum moves a signed visit to "amended"; it is still signed and can take more addenda.
+  const isSigned = visit.status === "finished" || visit.status === "signed" || visit.status === "amended";
   const cameFromChart = sp.from === "chart" && Boolean(visit.patient_id);
   const rehabilitationPermission = visit.is_author && facility
     ? await supabase.rpc("api_has_permission", {
@@ -174,7 +175,7 @@ export default async function VisitPage({
                 Rehabilitation
               </Link>
             )}
-            {!isSigned && visit.status !== "in-progress" && (
+            {(!isSigned || visit.status === "amended") && visit.status !== "in-progress" && (
               <StatusBadge status={visit.status} />
             )}
             <span className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line bg-raised px-2.5 py-1 text-xs text-ink-3">
@@ -198,7 +199,7 @@ export default async function VisitPage({
 
       {(sp.ok || sp.err) && (
         <Banner tone={sp.err ? "warn" : "success"}>
-          {sp.err ? refusal(sp.err) : "Addendum added."}
+          {sp.err ? refusal(sp.err) : sp.ok === "signed" ? "Visit signed and closed. Add any later correction as an addendum below." : "Addendum added."}
         </Banner>
       )}
       <PatientReportedHistoryPanel patientId={visit.patient_id} />
