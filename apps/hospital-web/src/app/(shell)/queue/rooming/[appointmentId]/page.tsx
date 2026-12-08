@@ -10,6 +10,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { recordRoomingVitals } from "../actions";
 import { ROOMING_FIELDS, ROOMING_METHODS, type RoomingRecord } from "../measurements";
 import { RoomingReadings } from "../readings";
+import { BloodPressurePair } from "@/components/ui/blood-pressure-pair";
 
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const fieldClass = "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink";
@@ -47,11 +48,12 @@ export default async function RoomingPage({
             <input type="hidden" name="patientId" value={record.patient_id} />
             <input type="hidden" name="facilityId" value={facility.id} />
             <input type="hidden" name="requestId" value={crypto.randomUUID()} />
+            <BloodPressurePair />
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {ROOMING_FIELDS.map((field) => (
                 <label key={field.key} className="space-y-1 text-sm text-ink-2">
                   <span>{field.label} ({field.unit})</span>
-                  <input name={field.key} type="number" step={field.step} className={fieldClass} />
+                  <input name={field.key} type="number" step={field.step} min={field.min} max={field.max} className={fieldClass} />
                 </label>
               ))}
               <label className="space-y-1 text-sm text-ink-2">

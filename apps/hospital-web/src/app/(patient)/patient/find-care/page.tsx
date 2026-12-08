@@ -59,7 +59,8 @@ const COPY = {
     next: "Continue",
     emergencyTitle: "Get emergency help now",
     emergencyBody: "Go to the nearest emergency department now, or call one of these numbers. Do not wait for an appointment.",
-    emergencyOther: "If no number below covers your area, go straight to the nearest hospital emergency department.",
+    emergencyOther: "If none of these numbers covers your area, go straight to the nearest hospital emergency department.",
+    emergencyGeneral: "In an emergency, go straight to the nearest hospital emergency department.",
     call: "Call",
     source: "Number checked on the official page",
     areaTitle: "What is the problem about?",
@@ -104,7 +105,8 @@ const COPY = {
     next: "آگے بڑھیں",
     emergencyTitle: "ابھی ایمرجنسی مدد لیں",
     emergencyBody: "ابھی قریبی ایمرجنسی میں جائیں، یا ان میں سے کسی نمبر پر فون کریں۔ اپوائنٹمنٹ کا انتظار نہ کریں۔",
-    emergencyOther: "اگر نیچے کوئی نمبر آپ کے علاقے میں نہیں ہے تو سیدھا قریبی ہسپتال کی ایمرجنسی میں جائیں۔",
+    emergencyOther: "اگر ان میں سے کوئی نمبر آپ کے علاقے میں نہیں ہے تو سیدھا قریبی ہسپتال کی ایمرجنسی میں جائیں۔",
+    emergencyGeneral: "ایمرجنسی میں سیدھا قریبی ہسپتال کی ایمرجنسی میں جائیں۔",
     call: "فون کریں",
     source: "نمبر سرکاری صفحے پر چیک کیا گیا",
     areaTitle: "مسئلہ کس بارے میں ہے؟",
@@ -253,7 +255,7 @@ export default async function FindCarePage({
       {sp.err && !localErr && <Banner tone="warn">{refusal(sp.err)}</Banner>}
       {(configError || !config) && (
         <Banner tone="danger">
-          {refusal(configError?.message)} {t.emergencyOther}
+          {refusal(configError?.message)} {t.emergencyGeneral}
         </Banner>
       )}
 
@@ -285,7 +287,7 @@ export default async function FindCarePage({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="flex items-center gap-1.5 text-xs text-danger">
                 <ShieldAlert className="h-3.5 w-3.5" aria-hidden="true" />
-                {t.emergencyOther}
+                {t.emergencyGeneral}
               </p>
               <SubmitButton className={BTN}>{t.next}</SubmitButton>
             </div>

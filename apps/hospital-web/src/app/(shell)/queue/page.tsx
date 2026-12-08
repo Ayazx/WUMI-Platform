@@ -278,6 +278,8 @@ export default async function QueuePage({
                 {appointments.map((a) => {
                   const open = a.status === "booked";
                   const arrived = a.status === "arrived";
+                  // A no-show cannot be undone here; offer it only once the appointment time has come.
+                  const started = !!a.start_time && new Date(a.start_time).getTime() <= now.getTime();
                   const assignedToMe = user && people.some((p) => p.id === a.practitioner_id && p.user_id === user.id);
                   const context = { appointmentId: a.id, patientId: a.patient_id, facilityId: facility.id, date: selectedDate };
                   return (
@@ -314,7 +316,7 @@ export default async function QueuePage({
                           {open && (
                             <>
                               <ReceptionCheckIn context={context} />
-                              <details className="max-w-full text-sm">
+                              {started && <details className="max-w-full text-sm">
                                 <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Mark as no-show</summary>
                                 <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Mark {labelFor(a.id)} as absent for this appointment?</p>
                                 <form action={markNoShow}>
@@ -323,7 +325,7 @@ export default async function QueuePage({
                                     Confirm no-show
                                   </SubmitButton>
                                 </form>
-                              </details>
+                              </details>}
                             </>
                           )}
                           {(open || arrived) && (

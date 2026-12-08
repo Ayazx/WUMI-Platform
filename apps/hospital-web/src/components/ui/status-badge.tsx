@@ -13,6 +13,7 @@ const statuses: Record<
   fulfilled: { label: "Seen", tone: "done" },
   cancelled: { label: "Cancelled", tone: "closed" },
   no_show: { label: "No-show", tone: "closed" },
+  noshow: { label: "No-show", tone: "closed" },
   // invoices
   draft: { label: "Draft", tone: "neutral" },
   issued: { label: "Issued", tone: "open" },

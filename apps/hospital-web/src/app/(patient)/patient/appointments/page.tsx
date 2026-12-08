@@ -281,7 +281,7 @@ export default async function PatientAppointmentsPage({
                             )}
                           </div>
 
-                          <div className="max-w-sm space-y-2 print:hidden">
+                          <div className="w-full space-y-2 sm:w-auto sm:max-w-sm print:hidden">
                             {appt.status === "booked" && lbl?.facility_type !== "dental" && (
                               <Link href={`/patient/appointments/move/${appt.id}`} className="rounded-[var(--radius-sm)] px-2 py-1 text-xs font-semibold text-accent-ink underline-offset-2 hover:underline">
                                 Change appointment time
@@ -396,7 +396,7 @@ export default async function PatientAppointmentsPage({
                                   "Clinic appointment"}
                               </p>
                             </div>
-                            <span className="shrink-0 font-mono text-xs tabular-nums text-ink-3">
+                            <span className="min-w-0 font-mono text-xs tabular-nums text-ink-3">
                               {when ? `${when.date} · ${when.time}` : "Time unavailable"}
                             </span>
                           </li>
