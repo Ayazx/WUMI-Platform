@@ -32,8 +32,8 @@ type Policy = { timezone?: string; windows?: { days?: number[]; start?: string; 
 type VoiceData = { enabled: boolean; blackout: boolean; policy: Policy; sessions: Session[] };
 const days = ["", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const time = (value: string) => new Intl.DateTimeFormat("en-GB", {
-  dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
-}).format(new Date(value)) + " UTC";
+  dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi",
+}).format(new Date(value));
 
 function BlackoutPolicy({ data }: { data: VoiceData }) {
   const rules = Array.isArray(data.policy.windows) ? data.policy.windows : [];

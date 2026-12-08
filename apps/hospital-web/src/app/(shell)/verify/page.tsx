@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import Link from "next/link";
 import {
   BadgeCheck,
@@ -278,7 +279,7 @@ export default async function VerifyCertificatePage({
                     Issued on
                   </dt>
                   <dd className="mt-1.5 font-mono text-sm tabular-nums text-ink">
-                    {result.issued_at ? result.issued_at.slice(0, 10) : "—"}
+                    {result.issued_at ? formatDay(result.issued_at) : "—"}
                   </dd>
                 </div>
               </dl>

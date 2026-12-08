@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import {
   Building2,
@@ -49,7 +50,7 @@ type PlatformApplicationRow = {
 };
 
 const stamp = (value: string | null | undefined) =>
-  value ? value.slice(0, 16).replace("T", " ") : "—";
+  formatTimestamp(value);
 
 function parseApplications(data: unknown): PlatformApplicationRow[] {
   if (!Array.isArray(data)) return [];

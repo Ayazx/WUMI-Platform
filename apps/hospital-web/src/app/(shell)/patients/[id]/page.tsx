@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { RoomingReadings } from "../../queue/rooming/readings";
 import type { RoomingRecord } from "../../queue/rooming/measurements";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
@@ -1009,8 +1010,8 @@ export default async function PatientPage({
                     {visit.reason || "Open visit"} ·{" "}
                     {visit.period_start
                       ? new Date(visit.period_start).toLocaleString("en-GB", {
-                          timeZone: "UTC",
-                        }) + " UTC"
+                          timeZone: "Asia/Karachi",
+                        })
                       : visit.id.slice(0, 8)}
                   </Link>
                 </li>
@@ -1596,7 +1597,7 @@ export default async function PatientPage({
                     {v.reason ?? "View visit"}
                   </Link>
                   <span className="ml-auto font-mono text-[11px] tabular-nums text-ink-4">
-                    {v.period_start?.slice(0, 16).replace("T", " ")}
+                    {formatTimestamp(v.period_start)}
                   </span>
                 </div>
                 {v.note && (

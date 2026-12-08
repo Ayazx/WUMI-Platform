@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import styles from "@/components/ui/desk-table.module.css";
 import { WumiLogo } from "@/components/brand/wumi-logo";
 import { SettlementList } from "./settlement-list";
@@ -401,7 +402,7 @@ export default async function RailsPage({
                 {entries.map((e) => (
                   <tr role="row" key={e.id} className="transition-colors hover:bg-hover/60">
                     <td role="cell" data-label="Accrued" className="px-4 py-3 font-mono text-xs text-ink-3">
-                      {e.accrued_at.slice(0, 16).replace("T", " ")}
+                      {formatTimestamp(e.accrued_at)}
                     </td>
                     <td role="cell" data-label="Invoice" className="px-4 py-3 font-mono text-xs font-medium text-ink">
                       {e.invoice_number ?? "—"}

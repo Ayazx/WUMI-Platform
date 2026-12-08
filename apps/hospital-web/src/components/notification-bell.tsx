@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/clinic-time";
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, CheckCircle2, X } from "lucide-react";
@@ -35,7 +36,7 @@ function formatNotificationTime(iso: string | null | undefined): string {
   if (diffHr < 24) return `${diffHr}h ago`;
   const diffDay = Math.floor(diffHr / 24);
   if (diffDay < 7) return `${diffDay}d ago`;
-  return iso.slice(0, 10);
+  return formatDay(iso);
 }
 
 function formatKindLabel(kind: string | null | undefined): string | null {

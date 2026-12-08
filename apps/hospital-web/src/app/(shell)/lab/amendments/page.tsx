@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { Banner } from "@/components/ui/banner";
@@ -41,7 +42,7 @@ type Charges = {
 const reportStatus: Record<string, string> = { final: "Final", amended: "Amended", corrected: "Corrected" };
 
 function stamp(value: string | null) {
-  return value ? `${value.slice(0, 16).replace("T", " ")} UTC` : "Not recorded";
+  return value ? formatTimestamp(value) : "Not recorded";
 }
 
 function short(id: string) {

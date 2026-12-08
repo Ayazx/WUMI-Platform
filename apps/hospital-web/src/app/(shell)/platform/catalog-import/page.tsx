@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import { Ban, PackageSearch, ShieldAlert } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
@@ -37,7 +38,7 @@ type Run = {
   created_at: string;
 };
 
-const stamp = (value: string | null | undefined) => (value ? value.slice(0, 16).replace("T", " ") : "—");
+const stamp = (value: string | null | undefined) => formatTimestamp(value);
 const short = (digest: string) => `${digest.slice(0, 12)}…`;
 const TH = "px-4 py-3 font-medium";
 const TD = "px-4 py-3 text-ink-2";
@@ -129,11 +130,11 @@ export default async function CatalogImportPage({
                     <dd className="mt-1 font-mono tabular-nums text-ink-2">{release.product_count}</dd>
                   </div>
                   <div>
-                    <dt>Verified (UTC)</dt>
+                    <dt>Verified</dt>
                     <dd className="mt-1 font-mono tabular-nums text-ink-2">{stamp(release.verified_at)}</dd>
                   </div>
                   <div>
-                    <dt>Valid until (UTC)</dt>
+                    <dt>Valid until</dt>
                     <dd className="mt-1 font-mono tabular-nums text-ink-2">{stamp(release.valid_until)}</dd>
                   </div>
                 </dl>
@@ -182,7 +183,7 @@ export default async function CatalogImportPage({
               <caption className="sr-only">Medication catalog import runs</caption>
               <thead>
                 <tr className="border-b border-line bg-band/30 text-xs uppercase tracking-wide text-ink-3">
-                  <th scope="col" className={TH}>When (UTC)</th>
+                  <th scope="col" className={TH}>When</th>
                   <th scope="col" className={TH}>Source</th>
                   <th scope="col" className={TH}>Rows</th>
                   <th scope="col" className={TH}>Problems</th>
@@ -193,7 +194,7 @@ export default async function CatalogImportPage({
               <tbody className="divide-y divide-line">
                 {runs.map((run) => (
                   <tr key={run.id}>
-                    <td data-label="When (UTC)" className={`${TD} font-mono tabular-nums`}>{stamp(run.created_at)}</td>
+                    <td data-label="When" className={`${TD} font-mono tabular-nums`}>{stamp(run.created_at)}</td>
                     <td data-label="Source" data-wide className={TD}>
                       {run.country_code} · {run.authority} · {run.source_version}
                     </td>

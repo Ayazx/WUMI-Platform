@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -77,7 +78,7 @@ type BreakGlassQueuePayload = {
 };
 
 const stamp = (value: string | null | undefined) =>
-  value ? value.slice(0, 16).replace("T", " ") : "—";
+  formatTimestamp(value);
 
 const humanizeCode = (value: string | null | undefined) => {
   if (!value) return "Emergency access";

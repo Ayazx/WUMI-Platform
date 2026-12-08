@@ -11,8 +11,8 @@ const mocks = {
 };
 const hooks = registerHooks({
   resolve(name, context, next) {
-    if (name === "@/lib/errors") {
-      return { url: new URL("../src/lib/errors.ts", import.meta.url).href, shortCircuit: true };
+    if (name === "@/lib/errors" || name === "@/lib/clinic-time") {
+      return { url: new URL(`../src/lib/${name.slice(6)}.ts`, import.meta.url).href, shortCircuit: true };
     }
     if (
       /\/(?:profile\/actions|patient-data)\.ts$/.test(

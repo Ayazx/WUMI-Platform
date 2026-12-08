@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { Globe } from "lucide-react";
@@ -70,7 +71,7 @@ export default async function PublicProfileSettingsPage({ searchParams }: PagePr
 
       <SectionCard title="Status" titleId="status">
         <p className="text-sm text-ink">{p ? STATUS[p.publish_status] ?? p.publish_status : "Not started. Fill in the form below and save."}</p>
-        {last?.reason ? <p className="mt-2 text-sm text-ink-2">Note from Wumi ({last.at.slice(0, 10)}): {last.reason}</p> : null}
+        {last?.reason ? <p className="mt-2 text-sm text-ink-2">Note from Wumi ({formatDay(last.at)}): {last.reason}</p> : null}
         {p?.publish_status === "published" ? <Link href={listingPath(kind, p.slug) ?? "/find-care"} className="mt-2 inline-flex min-h-11 items-center text-sm underline hover:text-tide">Open the public page</Link> : null}
         {p && (p.publish_status === "draft" || p.publish_status === "unpublished") ? (
           <form action={submitFacilityProfile} className="mt-3">

@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import { ReviewForm } from "@/components/ui/review-form";
 import { Building2, ClipboardList, Send } from "lucide-react";
@@ -38,7 +39,7 @@ type OrganizationApplicationRow = {
 };
 
 const stamp = (value: string | null | undefined) =>
-  value ? value.slice(0, 16).replace("T", " ") : "—";
+  formatTimestamp(value);
 
 function parseApplications(data: unknown): OrganizationApplicationRow[] {
   if (!Array.isArray(data)) return [];

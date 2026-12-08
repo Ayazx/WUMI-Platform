@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import Link from "next/link";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -49,7 +50,7 @@ const success: Record<string, string> = {
 };
 
 function time(value: string | null) {
-  return value ? `${value.slice(0, 16).replace("T", " ")} UTC` : "Time unavailable";
+  return value ? formatTimestamp(value) : "Time unavailable";
 }
 
 function BedPicker({ beds }: { beds: Bed[] }) {

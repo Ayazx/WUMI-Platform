@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { FileText } from "lucide-react";
 import { UploadField } from "@/app/(onboarding)/practice/setup/upload-field";
 import { Banner } from "@/components/ui/banner";
@@ -58,7 +59,7 @@ const OK_COPY: Record<string, string> = {
 const field =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink outline-none focus:border-accent-ink";
 const label = "mb-1.5 block text-xs font-medium text-ink-2";
-const stamp = (value: string | null | undefined) => (value ? value.slice(0, 16).replace("T", " ") : "—");
+const stamp = (value: string | null | undefined) => formatTimestamp(value);
 
 export default async function PractitionerVerificationPage({
   params,

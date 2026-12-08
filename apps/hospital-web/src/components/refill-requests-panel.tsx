@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/clinic-time";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CheckCheck, ClipboardList, Ban } from "lucide-react";
@@ -98,7 +99,7 @@ export function RefillRequestsPanel({ facilityId, refills, canReview, onReviewAc
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-ink">{r.medication_name ?? "Prescription"}</p>
                     <p className="font-mono text-[11px] tabular-nums text-ink-3">
-                      {r.patient_name ?? "Patient"} · {r.updated_at.slice(0, 10)}
+                      {r.patient_name ?? "Patient"} · {formatDay(r.updated_at)}
                     </p>
                     {r.decision_note && (
                       <p className="mt-1 break-words text-xs text-ink-2">{r.decision_note}</p>
@@ -200,7 +201,7 @@ function RefillQueueItem({
         </div>
         <div>
           <dt className="text-ink-3">Requested</dt>
-          <dd className="mt-0.5 font-mono tabular-nums text-ink-2">{refill.created_at.slice(0, 10)}</dd>
+          <dd className="mt-0.5 font-mono tabular-nums text-ink-2">{formatDay(refill.created_at)}</dd>
         </div>
       </dl>
 

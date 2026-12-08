@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import { notFound } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
@@ -154,7 +155,7 @@ export default async function DentalStockPage({
               <ul className="divide-y divide-line">
                 {stock.usage.map(usage => (
                   <li key={usage.id} className="py-2 text-sm">
-                    {usage.label} · Batch {usage.batch} · {usage.quantity} · {options.purpose[usage.purpose as keyof typeof options.purpose]} · {usage.recorded_at.slice(0, 10)}
+                    {usage.label} · Batch {usage.batch} · {usage.quantity} · {options.purpose[usage.purpose as keyof typeof options.purpose]} · {formatDay(usage.recorded_at)}
                   </li>
                 ))}
               </ul>
@@ -212,7 +213,7 @@ export default async function DentalStockPage({
                     {(stock.receipts ?? []).map(receipt => (
                       <li key={receipt.id} className="py-2 text-sm">
                         <p className="font-semibold">{receipt.label} · Batch {receipt.batch} · {formatMoney(receipt.quantity * receipt.unit_cost, stock.currency)}</p>
-                        <p className="text-ink-3">Receipt {receipt.receipt_ref} · Order {receipt.order_ref} · {receipt.supplier} · {receipt.received_at.slice(0, 10)}</p>
+                        <p className="text-ink-3">Receipt {receipt.receipt_ref} · Order {receipt.order_ref} · {receipt.supplier} · {formatDay(receipt.received_at)}</p>
                       </li>
                     ))}
                   </ul>

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/clinic-time";
 import styles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
 import { startTransition, useActionState, useRef } from "react";
@@ -188,7 +189,7 @@ export function ReceptionLookup({
                                   <ShieldAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
                                 )}
                                 {v.status === "verified"
-                                  ? `Verified by ${v.provider_code ?? "unknown provider"}${v.verified_at ? ` on ${v.verified_at.slice(0, 10)}` : ""}`
+                                  ? `Verified by ${v.provider_code ?? "unknown provider"}${v.verified_at ? ` on ${formatDay(v.verified_at)}` : ""}`
                                   : v.status === "pending"
                                     ? `Pending — ${v.service_code ?? "provider"} has not answered`
                                     : `${v.status} — ${v.provider_code ?? "unknown provider"}`}

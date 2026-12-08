@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/clinic-time";
 import { type RefObject, useRef, useState, useTransition } from "react";
 import { ModalSurface } from "@/components/ui/modal-surface";
 import { useRouter } from "next/navigation";
@@ -381,7 +382,7 @@ function PrescriptionRefillsCard({
                       {r.medication_name ?? "Prescription"}
                     </p>
                     <p className="mt-0.5 font-mono text-[11px] tabular-nums text-ink-3">
-                      Requested {r.created_at.slice(0, 10)}
+                      Requested {formatDay(r.created_at)}
                     </p>
                   </div>
                   <StatusBadge status={r.status} />

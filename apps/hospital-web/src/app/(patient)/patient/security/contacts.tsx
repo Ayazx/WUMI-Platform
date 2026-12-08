@@ -6,7 +6,9 @@ import { verifiedPhoneChangesEnabled } from "@/lib/auth/phone-settings";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { requestContactChange, confirmAccountPhone } from "./contact-actions";
 
-const input = "block w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-ink";
+const label = "block text-xs font-medium text-ink-2";
+const button = "inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover";
+const input = "mt-1.5 block w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-ink";
 const messages: Record<string, string> = {
   contact_denied: "Account changes require an active account and the applicable security verification.",
   contact_invalid: "Enter a valid destination and your current password.",
@@ -33,18 +35,18 @@ export async function AccountContacts({ status, surface }: { status?: string; su
         <p className="mb-3 break-words text-sm">{user[kind] || "No verified destination"}</p>
         {kind === "email" && user.new_email && <p className="mb-3 text-sm">Awaiting confirmation for {user.new_email}.</p>}
         {kind === "phone" && surface === "patient" && <p className="mb-3 text-sm">Your clinic contact, emergency contact and reminder permissions are managed separately.</p>}
-        {kind === "phone" && !sms ? <p>Phone changes require SMS verification, which is unavailable here.</p> :
+        {kind === "phone" && !sms ? <p className="text-sm text-ink-3">Phone changes require SMS verification, which is unavailable here.</p> :
           <form action={requestContactChange.bind(null, surface)} className="space-y-3">
             <input type="hidden" name="kind" value={kind}/>
-            <label className="block">New {kind === "email" ? "email address" : "phone with country code"}
+            <label className={label}>New {kind === "email" ? "email address" : "phone with country code"}
               <input className={input} type={kind === "email" ? "email" : "tel"} autoComplete="off" name="destination" required/>
             </label>
-            <label className="block">Current password<input className={input} type="password" name="password" autoComplete="current-password" required/></label>
-            <SubmitButton>Request {kind} change</SubmitButton>
+            <label className={label}>Current password<input className={input} type="password" name="password" autoComplete="current-password" required/></label>
+            <SubmitButton className={button}>Request {kind} change</SubmitButton>
           </form>}
         {kind === "phone" && sms && user.new_phone && <form action={confirmAccountPhone.bind(null, surface)} className="mt-4 space-y-3">
-          <label className="block">Verification code<input className={input} name="code" inputMode="numeric" autoComplete="one-time-code" required/></label>
-          <SubmitButton>Verify account phone</SubmitButton>
+          <label className={label}>Verification code<input className={input} name="code" inputMode="numeric" autoComplete="one-time-code" required/></label>
+          <SubmitButton className={button}>Verify account phone</SubmitButton>
         </form>}
       </SectionCard>)}
     </div>

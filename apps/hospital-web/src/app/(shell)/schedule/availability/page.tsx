@@ -53,6 +53,11 @@ export default async function ScheduleAvailabilityPage({
         })
       : { data: null, error: null };
 
+  // Reception without availability.write sees the hours but cannot save them (the RPC refuses).
+  const { data: canEdit } = facility
+    ? await supabase.rpc("api_has_permission", { p_facility_id: facility.id, p_permission: "availability.write" })
+    : { data: false };
+
   const weekly = ((editor.data as { weekly?: WeeklyRow[] } | null)?.weekly ?? []) as WeeklyRow[];
   const firstForDay = (weekday: number) => weekly.find((r) => r.weekday === weekday);
   const defaultSlotMinutes = weekly.find((r) => r.active)?.slot_minutes ?? weekly[0]?.slot_minutes ?? 30;
@@ -124,9 +129,12 @@ export default async function ScheduleAvailabilityPage({
 
           <SectionCard
             title={`Weekly booking template · ${clinicianName}`}
-            description="Enable at least one weekday and choose the appointment slot duration. Published slots appear immediately on /schedule and /patient/appointments."
+            description={canEdit === true
+              ? "Enable at least one weekday and choose the appointment slot duration. Saved hours appear at once in the schedule and in patient booking."
+              : "Only a clinic or hospital administrator can change these hours. Ask one of them to update them."}
           >
             <form action={saveClinicAvailability} className="space-y-5">
+              <fieldset disabled={canEdit !== true} className="contents">
               <input type="hidden" name="practitionerId" value={practitionerId} />
               <input type="hidden" name="organizationId" value={facility.id} />
 
@@ -210,6 +218,7 @@ export default async function ScheduleAvailabilityPage({
                   <span>Save booking hours</span>
                 </SubmitButton>
               </div>
+              </fieldset>
             </form>
           </SectionCard>
         </>

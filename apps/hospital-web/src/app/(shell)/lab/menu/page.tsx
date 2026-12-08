@@ -97,7 +97,7 @@ export default async function LabMenuPage({ searchParams }: { searchParams: Prom
         <Banner tone="warn">Choose a laboratory where you hold a lab role to manage its test menu.</Banner>
       ) : menu.is_lab === false ? (
         <EmptyState title="Online test menus are for diagnostic labs"
-          description={`${facility.name} is registered as a clinic, so patients cannot find or book its in-house lab online. Doctors' orders still reach the lab desk. To list a lab, register it as a lab organization.`}
+          description={`${facility.name} is not registered as a diagnostic lab, so patients cannot find or book its in-house lab online. Doctors' orders still reach the lab desk. To list a lab, register it as a lab organization.`}
           actionHref="/onboarding/register-organization" actionLabel="Register a lab" />
       ) : (
         <>

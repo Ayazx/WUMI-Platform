@@ -33,7 +33,7 @@ export function formatToday(timezone: string | null | undefined): string {
     day: "numeric",
     month: "long",
     year: "numeric",
-    timeZone: timezone || undefined,
+    timeZone: timezone || "Asia/Karachi",
   });
 }
 

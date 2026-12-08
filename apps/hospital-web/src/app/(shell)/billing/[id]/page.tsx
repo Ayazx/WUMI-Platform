@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import styles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -91,7 +92,7 @@ export default async function InvoicePage({
       label: "Total",
       value: formatMoney(invoice.total, invoice.currency),
       detail: invoice.issued_at
-        ? `issued ${invoice.issued_at.slice(0, 16).replace("T", " ")}`
+        ? `issued ${formatTimestamp(invoice.issued_at)}`
         : "draft — editable until issued",
     },
     {
@@ -381,7 +382,7 @@ export default async function InvoicePage({
                 </span>
                 {p.reference && <span className="text-xs text-ink-3">{p.reference}</span>}
                 <span className="ms-auto font-mono text-xs text-ink-4">
-                  {p.received_at.slice(0, 16).replace("T", " ")}
+                  {formatTimestamp(p.received_at)}
                 </span>
               </li>
             ))}

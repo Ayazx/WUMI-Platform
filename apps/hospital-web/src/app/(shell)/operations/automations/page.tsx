@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -71,7 +72,7 @@ function Badge({ label, tone }: { label: string; tone: Tone }) {
 }
 
 function stamp(value: string | null) {
-  return value ? `${value.slice(0, 16).replace("T", " ")} UTC` : "—";
+  return value ? formatTimestamp(value) : "—";
 }
 
 function plural(n: number, word: string) {
@@ -208,7 +209,7 @@ export default async function OperationsAutomationsPage({
                   <caption className="sr-only">Automation worker runs, newest first</caption>
                   <thead>
                     <tr>
-                      <th scope="col" className={TH}>Started (UTC)</th>
+                      <th scope="col" className={TH}>Started</th>
                       <th scope="col" className={TH}>Job</th>
                       <th scope="col" className={TH}>Trigger</th>
                       <th scope="col" className={TH}>Mode</th>
@@ -224,7 +225,7 @@ export default async function OperationsAutomationsPage({
                       const status = runStatus(run.status);
                       return (
                         <tr key={run.id}>
-                          <td data-label="Started (UTC)" className={`${TD} font-mono tabular-nums`}>{stamp(run.started_at)}</td>
+                          <td data-label="Started" className={`${TD} font-mono tabular-nums`}>{stamp(run.started_at)}</td>
                           <td data-label="Job" className={TD}>{jobLabel(run.job)}</td>
                           <td data-label="Trigger" className={TD}>{TRIGGERS[run.trigger_source] ?? run.trigger_source}</td>
                           <td data-label="Mode" className={TD}>{run.dry_run ? "Dry run" : "Real"}</td>

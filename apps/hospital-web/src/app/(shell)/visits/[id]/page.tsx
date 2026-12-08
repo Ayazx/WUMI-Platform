@@ -61,8 +61,8 @@ const stamp = (iso: string | null) =>
     ? new Intl.DateTimeFormat("en-GB", {
         dateStyle: "medium",
         timeStyle: "short",
-        timeZone: "UTC",
-      }).format(new Date(iso)) + " UTC"
+        timeZone: "Asia/Karachi",
+      }).format(new Date(iso))
     : "—";
 
 export default async function VisitPage({

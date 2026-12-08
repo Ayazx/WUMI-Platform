@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -34,7 +35,7 @@ const substitutionKinds: Record<string, string> = {
 };
 
 function stamp(value: string | null) {
-  return value ? `${value.slice(0, 16).replace("T", " ")} UTC` : "Not recorded";
+  return value ? formatTimestamp(value) : "Not recorded";
 }
 
 function rx(id: string) {

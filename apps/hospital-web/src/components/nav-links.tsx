@@ -55,8 +55,12 @@ export function NavLinks({ links: destinations }: { links: readonly WorkstationD
   const menuId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
-  const isActive = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
-  const current = destinations.find((item) => isActive(item.href));
+  const matches = (href: string) => pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
+  // Only the most specific destination is current (/platform must not light up on /platform/feature-flags);
+  // My profile lives in the footer, so /staff/profile is not "Staff & invitations".
+  const current = pathname.startsWith("/staff/profile") ? undefined
+    : destinations.filter((item) => matches(item.href)).sort((a, b) => b.href.length - a.href.length)[0];
+  const isActive = (href: string) => current?.href === href;
   const analytics = destinations.find((item) => item.href === "/dashboard");
 
   return (

@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import Link from "next/link";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -10,7 +11,7 @@ import { readOnboarding, WAITING_STATES } from "../data";
 
 export const instant = false;
 
-const day = (value: string | null | undefined) => (value ? value.slice(0, 10) : "—");
+const day = (value: string | null | undefined) => formatDay(value);
 
 const STEPS = [
   { key: "submitted", label: "Application received" },

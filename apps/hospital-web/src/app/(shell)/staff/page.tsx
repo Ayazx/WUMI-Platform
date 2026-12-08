@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import Link from "next/link";
 import {
@@ -82,7 +83,7 @@ type PermissionCatalog = {
 };
 
 const stamp = (value: string | null | undefined) =>
-  value ? value.slice(0, 16).replace("T", " ") : "—";
+  formatTimestamp(value);
 
 function parseArray<T>(data: unknown): T[] {
   if (!Array.isArray(data)) return [];
@@ -117,9 +118,10 @@ export default async function StaffPage({
     selectedFacilityDetail(supabase),
   ]);
 
-  const isAdmin =
-    (facility ? ADMIN_ROLES.has(facility.role) : false) ||
-    facilities.some((f) => ADMIN_ROLES.has(f.role));
+  // The active facility decides: an admin elsewhere is not an admin of the lab or pharmacy they switched to.
+  const isAdmin = facility
+    ? ADMIN_ROLES.has(facility.role)
+    : facilities.some((f) => ADMIN_ROLES.has(f.role));
 
   const activeFacilityId = facilityDetail?.id ?? facility?.organization_id ?? null;
   const activeFacilityName = facilityDetail?.name ?? facility?.name ?? null;

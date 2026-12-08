@@ -28,8 +28,8 @@ function stamp(value: string | null) {
     new Intl.DateTimeFormat("en-GB", {
       dateStyle: "medium",
       timeStyle: "short",
-      timeZone: "UTC",
-    }).format(time) + " UTC"
+      timeZone: "Asia/Karachi",
+    }).format(time)
   );
 }
 

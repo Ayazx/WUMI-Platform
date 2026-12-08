@@ -35,13 +35,17 @@ type Prepared = { snapshot: CatalogSnapshot; digest: string; country: string } |
 
 /** The integrity and structure gate both actions share. The raw text never leaves this server except as the parsed snapshot. */
 async function prepare(form: FormData): Promise<Prepared> {
-  const text = String(form.get("snapshot") ?? "");
+  const raw = String(form.get("snapshot") ?? "");
   const format = form.get("format") === "csv" ? "csv" : "json";
   const country = String(form.get("country") ?? "").trim().toUpperCase();
   const expected = normalizeDigest(String(form.get("expectedSha256") ?? ""));
-  if (!Object.hasOwn(COUNTRY_AUTHORITIES, country) || !text.trim() || !isDigest(expected)) {
+  if (!Object.hasOwn(COUNTRY_AUTHORITIES, country) || !raw.trim() || !isDigest(expected)) {
     return { failure: { code: "invalid_argument" } };
   }
+  // A submitted <textarea> always arrives with CRLF line breaks (HTML form encoding), while the browser
+  // hashed the LF text the operator saw. Accept the LF form only when it is the exact verified digest.
+  const lf = raw.replace(/\r\n/g, "\n");
+  const text = (await sha256Hex(raw)) !== expected && (await sha256Hex(lf)) === expected ? lf : raw;
   const digest = await sha256Hex(text);
   if (digest !== expected) return { failure: { code: "checksum_mismatch", digest } };
   const { snapshot, errors } = parseSnapshot(text, format, {

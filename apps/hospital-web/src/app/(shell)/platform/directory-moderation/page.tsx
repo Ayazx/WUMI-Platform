@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
@@ -6,6 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { certificateToday } from "@/lib/certificate-validity";
 import { refusal } from "@/lib/errors";
 import { readFacilities } from "@/lib/facility-context";
 import { listingPath } from "@/lib/public-directory.mjs";
@@ -51,7 +53,7 @@ const VERB = { publish: "Publish", unpublish: "Unpublish", reject: "Send back to
 const OK: Record<string, string> = { publish: "The listing is published.", unpublish: "The listing is unpublished.", reject: "The listing was sent back to draft." };
 const FIELD = "w-full min-h-11 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 text-sm text-ink focus:border-tide focus:outline-none";
 const BUTTON = "inline-flex min-h-11 items-center rounded-full border border-line-strong px-4 text-sm font-medium text-ink hover:border-tide";
-const day = (v: string | null | undefined) => (v ? v.slice(0, 10) : "—");
+const day = (v: string | null | undefined) => formatDay(v);
 
 export default async function DirectoryModerationPage({ searchParams }: PageProps<"/platform/directory-moderation">) {
   const sp = await searchParams;
@@ -77,7 +79,8 @@ export default async function DirectoryModerationPage({ searchParams }: PageProp
   });
   const items: Item[] = (data as { items?: Item[] } | null)?.items ?? [];
   const nextCursor = (data as { next_cursor?: string | null } | null)?.next_cursor ?? null;
-  const today = new Date().toISOString().slice(0, 10);
+  // The database checks the licence date against Pakistan time; UTC would refuse "today" from 00:00 to 05:00.
+  const today = certificateToday();
 
   return (
     <div className="space-y-6">

@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
@@ -75,7 +76,7 @@ const successCopy: Record<string, string> = {
 };
 
 function fmtUtc(value: string | null) {
-  return value ? `${value.slice(0, 16).replace("T", " ")} UTC` : "—";
+  return value ? formatTimestamp(value) : "—";
 }
 
 export default async function OperationsCommunicationsPage({

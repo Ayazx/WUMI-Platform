@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import { ShieldCheck } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
@@ -214,7 +215,7 @@ export default async function OperationsQualityPage({
                     <div>
                       <p className="font-medium text-ink">{inc.title}</p>
                       <p className="font-mono text-xs tabular-nums text-ink-3">
-                        Severity: {inc.severity} · Occurred {inc.occurred_at.slice(0, 10)}
+                        Severity: {inc.severity} · Occurred {formatDay(inc.occurred_at)}
                       </p>
                     </div>
                     <StatusBadge status={inc.status} />

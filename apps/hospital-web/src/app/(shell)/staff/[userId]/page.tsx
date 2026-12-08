@@ -1,3 +1,4 @@
+import { formatDay } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import { ReviewForm } from "@/components/ui/review-form";
 import { KeyRound, LogOut, ShieldAlert, ShieldCheck, Trash2, UserCheck, UserCog, UserX } from "lucide-react";
@@ -114,10 +115,13 @@ export default async function StaffDetailPage({
     selectedFacilityDetail(supabase),
   ]);
 
-  const isAdmin =
-    (facility ? ADMIN_ROLES.has(facility.role) : false) ||
-    facilities.some((f) => ADMIN_ROLES.has(f.role));
+  // The active facility decides: an admin elsewhere is not an admin of the lab or pharmacy they switched to.
+  const isAdmin = facility
+    ? ADMIN_ROLES.has(facility.role)
+    : facilities.some((f) => ADMIN_ROLES.has(f.role));
 
+  // Only a Wumi super admin may remove a role default (authz.admin_set_override refuses anyone else).
+  const canDeny = facilities.some((f) => f.role === "super_admin");
   const activeFacilityId = facilityDetail?.id ?? facility?.organization_id ?? null;
   const activeFacilityName = facilityDetail?.name ?? facility?.name ?? null;
 
@@ -206,7 +210,7 @@ export default async function StaffDetailPage({
           <EmptyState
             icon={<LogOut className="h-5 w-5" aria-hidden="true" />}
             title={`No longer on staff at ${activeFacilityName ?? "this facility"}`}
-            description={`Their ${roleLabel(ended.role)} access ended on ${ended.ended_at.slice(0, 10)}. To bring them back, send a new staff invite.`}
+            description={`Their ${roleLabel(ended.role)} access ended on ${formatDay(ended.ended_at)}. To bring them back, send a new staff invite.`}
             actionHref="/staff"
             actionLabel="Return to staff & invites"
           />
@@ -354,7 +358,7 @@ export default async function StaffDetailPage({
         >
           {ended && (
             <p className="text-sm text-ink-2">
-              {roleLabel(ended.role)} access ended on {ended.ended_at.slice(0, 10)}.
+              {roleLabel(ended.role)} access ended on {formatDay(ended.ended_at)}.
             </p>
           )}
           {!isSelf && (
@@ -622,8 +626,13 @@ export default async function StaffDetailPage({
                 <span className="mb-1.5 block text-xs font-medium text-ink-2">Effect</span>
                 <select name="effect" defaultValue="grant" className={INPUT_CLASS}>
                   <option value="grant">Add access</option>
-                  <option value="deny">Remove access</option>
+                  {canDeny && <option value="deny">Remove access</option>}
                 </select>
+                {!canDeny && (
+                  <span className="mt-1.5 block text-xs text-ink-3">
+                    To remove a permission that comes with the role, ask Wumi support.
+                  </span>
+                )}
               </label>
 
               <label className="block text-sm">

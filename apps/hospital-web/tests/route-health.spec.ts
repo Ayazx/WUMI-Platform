@@ -72,7 +72,7 @@ for (const [role, path, heading] of screens) {
           await openRoute(page, path, heading, theme);
           if (path === "/reception") {
             await expect(page.getByRole("heading", { name: "Find by national ID, App ID, or health card" })).toBeVisible();
-            await expect(page.getByText(/Your role cannot open patient records/)).toHaveCount(0);
+            await expect(page.getByText(/\(not_authorized\)/)).toHaveCount(0);
           }
           const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
           expect(scrollWidth, "The page must fit its viewport").toBeLessThanOrEqual(width);

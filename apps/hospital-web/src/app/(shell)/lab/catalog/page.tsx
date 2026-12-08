@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -109,7 +110,7 @@ export default async function LabCatalogPage({
                           <span className={`inline-flex rounded-[var(--radius-sm)] border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.06em] ${stateTone[policy.state]}`}>
                             {policyStates[policy.state] ?? policy.state}
                           </span>
-                          <p className="mt-1 text-xs tabular-nums text-ink-3">From {policy.effective_from.slice(0, 16).replace("T", " ")} UTC</p>
+                          <p className="mt-1 text-xs tabular-nums text-ink-3">From {formatTimestamp(policy.effective_from)}</p>
                         </td>
                         <td className="space-y-2 py-3">
                           {catalog.can_approve && policy.state === "pending_approval" && !policy.proposed_by_me && (

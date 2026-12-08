@@ -1,3 +1,4 @@
+import { Initials } from "@/app/(public)/find-care/_components/listing-card";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -321,7 +322,7 @@ export default async function PracticeSetupStepPage({
             {photo ? (
               <Image src={photo} alt="" width={96} height={96} unoptimized className="size-24 rounded-[var(--radius-md)] object-cover" />
             ) : (
-              <div className="size-24 rounded-[var(--radius-md)] bg-sunken" aria-hidden="true" />
+              <Initials name={profile?.display_name ?? ""} size="lg" />
             )}
             <div>
               <h2 className="text-xl font-semibold text-ink">{profile?.title} {profile?.display_name}</h2>

@@ -19,7 +19,7 @@ const human: Record<string, string> = {
   lab_value_required: "Enter a result before saving the draft.",
   release_unconfirmed: "The release response could not be verified. Check the current report status before trying again.",
   not_authorized:
-    "Your role cannot open patient records. Ask a clinician or an administrator to look this up.",
+    "Your role does not allow this here. Ask a facility administrator if you need it.",
   not_authenticated: "Your session expired. Sign in again.",
   lookup_input_required: "Type a CNIC or scan a card first.",
   rate_limited:

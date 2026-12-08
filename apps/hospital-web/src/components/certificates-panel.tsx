@@ -1,5 +1,6 @@
 "use client";
 
+import { formatDay } from "@/lib/clinic-time";
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -231,7 +232,7 @@ function CertificateItem({
         </div>
         <div>
           <dt className="text-ink-3">Issued</dt>
-          <dd className="mt-0.5 font-mono tabular-nums text-ink-2">{certificate.issued_at.slice(0, 10)}</dd>
+          <dd className="mt-0.5 font-mono tabular-nums text-ink-2">{formatDay(certificate.issued_at)}</dd>
         </div>
         <div>
           <dt className="text-ink-3">Issued by</dt>
@@ -253,7 +254,7 @@ function CertificateItem({
 
       {!isIssued && certificate.revocation_reason && (
         <p className="mt-3 text-xs text-danger">
-          Revoked {certificate.revoked_at?.slice(0, 10) ?? ""}: {certificate.revocation_reason}
+          Revoked {(certificate.revoked_at ? formatDay(certificate.revoked_at) : "")}: {certificate.revocation_reason}
         </p>
       )}
 

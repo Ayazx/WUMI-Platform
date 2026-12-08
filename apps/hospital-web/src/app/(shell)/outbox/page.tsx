@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { revalidatePath } from "next/cache";
 import { CloudOff, RefreshCw } from "lucide-react";
 import { Banner } from "@/components/ui/banner";
@@ -23,7 +24,7 @@ async function refreshQueue() {
   revalidatePath("/outbox");
 }
 
-const stamp = (value: string) => (value ? value.slice(0, 16).replace("T", " ") : "—");
+const stamp = (value: string) => formatTimestamp(value);
 
 /**
  * G-12 staff desk over api_get_outbox_status(). The RPC returns only the caller's

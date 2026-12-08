@@ -1,5 +1,6 @@
 "use client";
 
+import { formatTimestamp } from "@/lib/clinic-time";
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -76,7 +77,7 @@ function formatTimelineTimestamp(raw: string): string {
   if (/T.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(trimmed)) {
     const date = new Date(trimmed);
     if (Number.isFinite(date.getTime()))
-      return date.toISOString().slice(0, 16).replace("T", " ") + " UTC";
+      return formatTimestamp(trimmed);
   }
   const normalized = trimmed.replace("T", " ");
   if (/^\d{4}-\d{2}-\d{2}/.test(normalized)) {

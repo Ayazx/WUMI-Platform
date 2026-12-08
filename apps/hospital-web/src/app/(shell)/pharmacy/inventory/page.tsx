@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
@@ -195,7 +196,7 @@ export default async function PharmacyInventoryPage({
                 {inventory.movements.map((move) => (
                   <li key={move.id} className="flex flex-wrap justify-between gap-2 py-2">
                     <span>{movementLabels[move.kind] ?? move.kind} · Lot <span className="font-mono">{move.lot_number}</span></span>
-                    <span className="font-mono tabular-nums text-ink-3">{move.quantity_delta > 0 ? "+" : ""}{move.quantity_delta} · {move.created_at.slice(0, 16).replace("T", " ")} UTC</span>
+                    <span className="font-mono tabular-nums text-ink-3">{move.quantity_delta > 0 ? "+" : ""}{move.quantity_delta} · {formatTimestamp(move.created_at)}</span>
                   </li>
                 ))}
               </ul>

@@ -1,3 +1,4 @@
+import { formatTimestamp } from "@/lib/clinic-time";
 import tableStyles from "@/components/ui/desk-table.module.css";
 import { ReviewForm } from "@/components/ui/review-form";
 import { ShieldAlert, ToggleLeft } from "lucide-react";
@@ -22,7 +23,7 @@ type Flag = {
   last_reason: string | null;
 };
 
-const stamp = (value: string | null | undefined) => (value ? value.slice(0, 16).replace("T", " ") : "—");
+const stamp = (value: string | null | undefined) => formatTimestamp(value);
 const TH = "px-4 py-3 font-medium";
 const TD = "px-4 py-3 text-ink-2";
 const INPUT_CLASS =
