@@ -120,6 +120,41 @@ export async function createOrder(formData: FormData) {
 }
 
 /** Issues a prescription using an exact reviewed catalog product or a seeded generic. */
+export type InteractionFinding = {
+  tier: string; a: string | null; b: string | null; reason: string | null; action: string | null;
+};
+const SERIOUS_TIERS = new Set(["contraindicated", "major"]);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Drug-drug findings for a formulary medicine against what the patient takes now, via the safety
+ * check's prescribe-time mode. null means the check could not run.
+ */
+async function formularyInteractions(
+  supabase: Awaited<ReturnType<typeof createServerSupabase>>, patientId: string, code: string,
+): Promise<InteractionFinding[] | null> {
+  const { data: rows, error } = await supabase
+    .from("formulary_ingredients").select("ingredient_rxcui").eq("formulary_code", code);
+  if (error) return null;
+  const rxcuis = (rows ?? []).map((row) => String(row.ingredient_rxcui));
+  // shortcut: an unmapped formulary item has nothing to check here; the pharmacy check flags it.
+  if (!rxcuis.length) return [];
+  const { data, error: checkError } = await supabase.rpc("api_check_medication_safety", {
+    p_patient_id: patientId, p_candidate_ingredient_rxcuis: rxcuis,
+  });
+  if (checkError) return null;
+  const findings = (data as { findings?: (InteractionFinding & { kind?: string })[] } | null)?.findings ?? [];
+  return findings.filter((f) => f.kind === "ddi")
+    .map(({ tier, a, b, reason, action }) => ({ tier, a, b, reason, action }));
+}
+
+/** Live preview for the prescription form (D72). */
+export async function checkPrescriptionInteractions(patientId: string, code: string) {
+  if (!UUID.test(patientId) || !/^[A-Za-z0-9-]{1,40}$/.test(code)) return { findings: null };
+  const supabase = await createServerSupabase();
+  return { findings: await formularyInteractions(supabase, patientId, code) };
+}
+
 export async function prescribe(formData: FormData) {
   const { supabase } = await client();
   const patientId = String(formData.get("patientId") ?? "");
@@ -181,6 +216,13 @@ export async function prescribe(formData: FormData) {
       .maybeSingle();
     if (lookupError || !generic) {
       redirect(visitActionLocation(formData, patientId, "err", "medication_product_unavailable"));
+    }
+    // A contraindicated or major interaction (or a check that could not run) needs the prescriber's
+    // explicit review; the pharmacy's safety hold still applies after this.
+    const interactions = await formularyInteractions(supabase, patientId, generic.code);
+    if ((interactions === null || interactions.some((f) => SERIOUS_TIERS.has(f.tier)))
+        && formData.get("interactionReviewed") !== "on") {
+      redirect(visitActionLocation(formData, patientId, "err", "interaction_review_required"));
     }
     const { error } = await supabase.rpc("api_create_medication_request", {
       ...prescription,

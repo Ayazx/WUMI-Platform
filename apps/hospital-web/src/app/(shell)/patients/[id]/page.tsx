@@ -1361,6 +1361,7 @@ export default async function PatientPage({
                         )}
                         <PrescriptionSafetyPreview
                           key={draft.id}
+                          patientId={id}
                           medications={meds}
                           encounterId={draft.id}
                           requestKey={crypto.randomUUID()}

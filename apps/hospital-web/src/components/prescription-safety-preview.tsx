@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { checkPrescriptionInteractions, type InteractionFinding } from "@/app/(shell)/patients/[id]/actions";
 import { evaluatePrescriptionSafety } from "@/lib/prescription-safety";
 import { MarketMedicationPicker } from "@/components/market-medication-picker";
 import type { MarketMedication } from "@/lib/market-medications";
@@ -8,6 +9,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 
 type Medicine = { code: string; display: string };
 type Props = {
+  patientId: string;
   medications: Medicine[];
   encounterId: string;
   requestKey: string;
@@ -53,7 +55,10 @@ function AllergyReview({ id, required }: { id: string; required: boolean }) {
   );
 }
 
+const TIER_LABEL: Record<string, string> = { contraindicated: "Contraindicated", major: "Major", moderate: "Moderate", minor: "Minor" };
+
 export function PrescriptionSafetyPreview({
+  patientId,
   medications,
   encounterId,
   requestKey,
@@ -79,6 +84,21 @@ export function PrescriptionSafetyPreview({
       )
     : null;
   const allergyAlerts = evaluation?.allergyAlerts ?? [];
+  // Drug-drug interactions come from the server knowledge base (D72); undefined while checking.
+  const genericCode = marketProduct ? null : genericMedicine?.code ?? null;
+  const [checked, setChecked] = useState<{ code: string; findings: InteractionFinding[] | null } | null>(null);
+  useEffect(() => {
+    if (!genericCode) return;
+    let live = true;
+    checkPrescriptionInteractions(patientId, genericCode).then(
+      (result) => { if (live) setChecked({ code: genericCode, findings: result.findings }); },
+      () => { if (live) setChecked({ code: genericCode, findings: null }); },
+    );
+    return () => { live = false; };
+  }, [patientId, genericCode]);
+  const interactions = genericCode && checked?.code === genericCode ? checked.findings : undefined;
+  const seriousInteraction = interactions === null
+    || (interactions ?? []).some((f) => f.tier === "contraindicated" || f.tier === "major");
   const duplicates = evaluation?.duplicateAlerts ?? [];
   const reviewKey = JSON.stringify([
     selectedValue,
@@ -168,6 +188,27 @@ export function PrescriptionSafetyPreview({
             </ul>
           </div>
         )}
+        {genericCode && interactions === undefined && (
+          <p className="text-sm text-ink-2">Checking interactions with the patient’s current medicines…</p>
+        )}
+        {interactions === null && (
+          <p className="text-sm text-warn">
+            The interaction check could not run. Review the patient’s current medicines yourself before sending.
+          </p>
+        )}
+        {interactions && interactions.length > 0 && (
+          <div className={`rounded-[var(--radius-sm)] border p-3 ${seriousInteraction ? "border-danger/50 bg-danger-surface text-danger" : "border-warn/50 bg-warn-surface text-warn"}`}>
+            <h3 className="font-semibold">Drug interaction with a current medicine</h3>
+            <ul className="mt-2 space-y-2 text-sm">
+              {interactions.map((f, index) => (
+                <li key={index}>
+                  <span className="font-semibold">{TIER_LABEL[f.tier] ?? f.tier}: {f.a} with {f.b}.</span>{" "}
+                  {f.reason} {f.action && <span className="block">What to do: {f.action}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {duplicates.length > 0 && (
           <div className="rounded-[var(--radius-sm)] border border-warn/50 bg-warn-surface p-3 text-warn">
             <h3 className="font-semibold">Possible duplicate therapy</h3>
@@ -180,14 +221,22 @@ export function PrescriptionSafetyPreview({
         {medicine &&
           historyAvailable &&
           !allergyAlerts.length &&
-          !duplicates.length && (
+          !duplicates.length &&
+          (marketProduct || (interactions && interactions.length === 0)) && (
             <p className="text-sm text-ink-2">
-              No matches found in the recorded allergies or current medicines
-              checked for {medicine.display}.
+              {marketProduct
+                ? `No allergy or duplicate matches for ${medicine.display}. Interactions are checked by the pharmacy.`
+                : `No allergy, duplicate or interaction matches with the recorded allergies and current medicines for ${medicine.display}.`}
             </p>
           )}
       </div>
       {children}
+      {seriousInteraction && genericCode && interactions !== undefined && (
+        <label key={`ddi-${genericCode}`} className="flex items-start gap-2 text-sm font-medium text-ink">
+          <input type="checkbox" name="interactionReviewed" required className="mt-1" />
+          I reviewed this interaction and the alternatives, and still want to prescribe it.
+        </label>
+      )}
       {medicine &&
         (allergyAlerts.length ? (
           <AllergyReview key={reviewKey} id={overrideCheckboxId} required />
