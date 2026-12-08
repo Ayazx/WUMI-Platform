@@ -73,7 +73,7 @@ test("every staff role sees its own distinct workspace on / (zero dead tiles)", 
     { email: "doctor@wumihealth.dev", heading: "Clinical workspace" },
     { email: "lab.tech@wumihealth.dev", heading: "Laboratory" },
     { email: "pharmacist@wumihealth.dev", heading: "Pharmacy" },
-    { email: "clinic.admin@wumihealth.dev", heading: "Clinic administration" },
+    { email: "clinic.admin@wumihealth.dev", heading: "Facility administration" },
     { email: "superadmin@wumihealth.dev", heading: "Platform administration" },
   ];
 

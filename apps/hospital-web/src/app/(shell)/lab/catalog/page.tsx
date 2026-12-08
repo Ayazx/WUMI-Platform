@@ -126,10 +126,14 @@ export default async function LabCatalogPage({
                             <p className="text-xs text-ink-3">Awaiting a second lab director.</p>
                           )}
                           {catalog.can_approve && policy.state !== "retired" && (
-                            <form action={changeLabPolicy.bind(null, facility.id, "retire")}>
-                              <input type="hidden" name="policy" value={policy.id} />
-                              <SubmitButton className={outlineButtonClass}>Retire</SubmitButton>
-                            </form>
+                            <details className="max-w-48">
+                              <summary className={`${outlineButtonClass} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>Retire</summary>
+                              <p className="my-2 text-xs text-ink-2">New results stop using these limits. Restoring them needs a new proposal and a second director.</p>
+                              <form action={changeLabPolicy.bind(null, facility.id, "retire")}>
+                                <input type="hidden" name="policy" value={policy.id} />
+                                <SubmitButton className={outlineButtonClass}>Confirm retire</SubmitButton>
+                              </form>
+                            </details>
                           )}
                         </td>
                       </tr>
@@ -197,7 +201,7 @@ export default async function LabCatalogPage({
                       <input name="critical_high" type="number" step="any" className={`${controlClass} tabular-nums`} />
                     </label>
                   </fieldset>
-                  <label className={`${fieldClass} sm:max-w-xs`}>Effective from (UTC, optional)
+                  <label className={`${fieldClass} sm:max-w-xs`}>Effective from (clinic time, optional)
                     <input name="effective" type="datetime-local" className={controlClass} />
                   </label>
                   <SubmitButton className={primaryButtonClass}>Propose policy</SubmitButton>

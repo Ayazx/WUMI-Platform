@@ -16,8 +16,8 @@ export async function changeLabPolicy(expectedFacility: string, operation: Opera
 
   const field = (key: string) => String(form.get(key) ?? "").trim();
   const optional = (key: string) => field(key) || null;
-  // datetime-local carries no zone; the form labels it UTC.
-  const effective = field("effective") ? new Date(`${field("effective")}Z`) : new Date();
+  // datetime-local carries no zone; the form labels it clinic time (Pakistan, UTC+5).
+  const effective = field("effective") ? new Date(`${field("effective").slice(0, 16)}:00+05:00`) : new Date();
   if (Number.isNaN(effective.getTime())) redirect(`${path}?err=invalid_argument`);
   let result;
   switch (operation) {

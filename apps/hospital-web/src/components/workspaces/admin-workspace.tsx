@@ -138,7 +138,7 @@ export async function AdminWorkspace({
     <div className={styles.layout}>
       <MotionEnter delayMs={0}>
         <WorkspaceHeader
-          eyebrow="Clinic administration"
+          eyebrow="Facility administration"
           title={facility.name}
           subtitle="Review access, staff, and outstanding invoices."
           email={email}
