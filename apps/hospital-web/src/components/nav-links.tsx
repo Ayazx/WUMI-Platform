@@ -64,7 +64,7 @@ export function NavLinks({ links: destinations }: { links: readonly WorkstationD
   const analytics = destinations.find((item) => item.href === "/dashboard");
 
   return (
-    <div className="min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
+    <div className="wumi-nav-scroll min-w-0 lg:min-h-0 lg:flex-1 lg:overflow-y-auto"
       onKeyDown={(event) => {
         if (event.key === "Escape" && open) {
           setOpen(false);

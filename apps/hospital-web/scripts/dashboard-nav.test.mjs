@@ -16,9 +16,9 @@ const facility = (organization_id, role = "clinic_admin") => ({
   role,
 });
 
-test("all capabilities granted -> 14 links (including Analytics), no sub-route or receipt links", () => {
+test("all capabilities granted -> 15 links (including Analytics), no sub-route or receipt links", () => {
   const links = visibleLinks(all(true));
-  assert.equal(links.length, 14);
+  assert.equal(links.length, 15);
   assert.equal(links[0]?.key, "overview");
   assert.equal(links[1]?.key, "analytics");
   assert.equal(links[1]?.href, "/dashboard");
@@ -52,9 +52,9 @@ test("missing, unknown, or non-boolean keys fail closed", () => {
   );
 });
 
-test("15 fixed keys, one per contract route", () => {
-  assert.equal(CAPABILITY_KEYS.length, 15);
-  assert.equal(new Set(CAPABILITY_KEYS).size, 15);
+test("16 fixed keys, one per contract route", () => {
+  assert.equal(CAPABILITY_KEYS.length, 16);
+  assert.equal(new Set(CAPABILITY_KEYS).size, 16);
 });
 
 test("active org: one distinct organization resolves, even with two roles", () => {
@@ -237,9 +237,11 @@ test("workstation and search share the same capability-filtered destinations", (
   const administrator = workstationDestinations(null, [facility("clinic", "super_admin")]);
   assert.ok(administrator.some((item) => item.key === "platform"));
   assert.equal(administrator.find((item) => item.key === "staff").label, "Staff & invitations");
-  // The database gives lab_admin no staff.manage, so the nav must not offer staff management.
-  const labDirector = workstationDestinations({ lab: true }, [facility("clinic", "lab_admin")]);
-  assert.equal(labDirector.find((item) => item.key === "staff").label, "Accept staff invitation");
+  // lab_admin holds staff.manage (migration 315), and a solo owner's grant shows as the operations capability.
+  const labDirector = workstationDestinations({ lab: true }, [facility("lab", "lab_admin")]);
+  assert.equal(labDirector.find((item) => item.key === "staff").label, "Staff & invitations");
+  const soloOwner = workstationDestinations({ operations: true }, [facility("dental", "doctor")]);
+  assert.equal(soloOwner.find((item) => item.key === "staff").label, "Staff & invitations");
 });
 
 test("wave 13 destinations follow capability and role", () => {

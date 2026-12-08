@@ -176,7 +176,7 @@ export function CatalogImportForm() {
         <legend className="mb-2 text-sm font-semibold text-ink">Snapshot</legend>
         <label className={LABEL}>
           Upload the exported file (.json or .csv)
-          <input type="file" accept=".json,.csv,application/json,text/csv" onChange={onFile} className="text-sm text-ink-2" />
+          <input type="file" accept=".json,.csv,application/json,text/csv" onChange={onFile} className="block w-full text-sm text-ink-2 file:me-3 file:rounded-[var(--radius-sm)] file:border file:border-line-strong file:bg-raised file:px-3 file:py-1.5 file:text-sm file:text-ink-2" />
         </label>
         {fileNote && (
           <p role="status" className="text-xs text-ink-3">

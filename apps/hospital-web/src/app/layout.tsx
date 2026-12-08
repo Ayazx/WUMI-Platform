@@ -22,6 +22,8 @@ const geistMono = localFont({
 });
 
 export const metadata: Metadata = {
+  // Absolute base for social preview images; without it Next resolves them against localhost.
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL ?? "https://app.wumihealth.com"),
   title: { default: "Wumi workstation", template: "%s · Wumi" },
   description: "Clinical workstation for Wumi Health facilities.",
   icons: {

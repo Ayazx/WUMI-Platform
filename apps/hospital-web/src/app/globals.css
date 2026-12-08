@@ -591,3 +591,13 @@ html[data-wumi-busy] body::before {
   from { transform: scaleX(0.08); }
   to { transform: scaleX(0.92); }
 }
+
+/* D24: a sidebar that scrolls fades its last 2rem, so a cut-off item reads as "more below";
+   the bottom padding lets the last item scroll clear of the fade. */
+@media (min-width: 1024px) {
+  .wumi-nav-scroll {
+    mask-image: linear-gradient(to bottom, black calc(100% - 2rem), transparent);
+    padding-bottom: 2rem;
+    scrollbar-width: thin;
+  }
+}

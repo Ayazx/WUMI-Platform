@@ -47,5 +47,6 @@ export async function submitOrganizationApplication(formData: FormData) {
 
   revalidatePath("/onboarding/register-organization");
   revalidatePath("/platform");
-  back("ok", "submitted");
+  // A fresh nonce remounts the form empty, so a second submit cannot repeat the first application by accident.
+  redirect(`/onboarding/register-organization?ok=submitted&n=${crypto.randomUUID().slice(0, 8)}`);
 }

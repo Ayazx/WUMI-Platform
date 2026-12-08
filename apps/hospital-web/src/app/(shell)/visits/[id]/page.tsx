@@ -17,6 +17,7 @@ import { SectionCard } from "@/components/ui/section-card";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
+import { readDashboardCapabilities } from "@/lib/dashboard-nav";
 import { selectedFacility } from "@/lib/facility-context";
 import { PatientReportedHistoryPanel } from "@/components/patient-reported-history-panel";
 import { addAddendum } from "./actions";
@@ -127,6 +128,7 @@ export default async function VisitPage({
   // An addendum moves a signed visit to "amended"; it is still signed and can take more addenda.
   const isSigned = visit.status === "finished" || visit.status === "signed" || visit.status === "amended";
   const cameFromChart = sp.from === "chart" && Boolean(visit.patient_id);
+  const dentalHere = facility ? (await readDashboardCapabilities(supabase, facility.organization_id))?.dental === true : false;
   const rehabilitationPermission = visit.is_author && facility
     ? await supabase.rpc("api_has_permission", {
       p_facility_id: facility.organization_id, p_permission: "rehabilitation.plan.write",
@@ -166,7 +168,7 @@ export default async function VisitPage({
                 Continue visit
               </Link>
             )}
-            {dentalStageWorkspaceEnabled() && visit.is_author && (
+            {dentalStageWorkspaceEnabled() && dentalHere && visit.is_author && (
               <Link href={`/visits/${encodeURIComponent(id)}/dental`} className={dentalStageButton}>Dental treatment</Link>
             )}
             {rehabilitationPermission?.data === true && (

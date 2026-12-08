@@ -178,7 +178,7 @@ function ConsultationInput({ field, initial, specialty }: { field: Definition; i
 
 export function ConsultationEditor({
   action, patientId, encounterId, requestId, expectedUpdatedAt, reason, assessment, legacyNote,
-  document, classCode, stale,
+  document, classCode, stale, emergencyOption = false,
 }: {
   action: (previous: Result, form: FormData) => Promise<Result>;
   patientId: string;
@@ -191,6 +191,7 @@ export function ConsultationEditor({
   document: ConsultationDocument | null;
   classCode?: string | null;
   stale: boolean;
+  emergencyOption?: boolean;
 }) {
   const initialTemplate = document?.template ?? (classCode === "VR" ? "telehealth" : "acute-gp");
   const [template, setTemplate] = useState<VisitTemplate>(initialTemplate);
@@ -251,6 +252,16 @@ export function ConsultationEditor({
           <p className="mt-1.5 text-xs text-ink-3">Type ≥2 chars; Tab/Enter accepts. Denied &amp; laterality qualifiers are preserved.</p>
         </div>
       </div>
+      {classCode === "EMER" ? (
+        <p className="text-sm font-semibold text-ink">Emergency department visit<input type="hidden" name="emergency" value="on" /></p>
+      ) : emergencyOption && (
+        <label className="flex items-start gap-2.5 text-sm text-ink">
+          <input type="checkbox" name="emergency" className="mt-0.5 h-4 w-4 accent-[var(--accent-text)]" />
+          <span>This is an emergency department visit
+            <span className="block text-xs text-ink-3">The ED board can then match it to a triage case, and the patient can be admitted from it. This cannot be undone.</span>
+          </span>
+        </label>
+      )}
       {consultationGroups.map(({ title, fields: definitions }) => (
         <details key={title} open={title === "Assessment and plan"} className="rounded-[var(--radius-sm)] border border-line bg-sunken/40">
           <summary className="cursor-pointer px-3 py-2.5 font-semibold text-ink">{title}</summary>

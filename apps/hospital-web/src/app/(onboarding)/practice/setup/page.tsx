@@ -8,7 +8,7 @@ import { refusal } from "@/lib/errors";
 import { decisionReasonText, isDentalSpecialty, nextSetupStep, SETUP_STEPS, STATUS_COPY, type PracticeType } from "@/lib/practitioner-onboarding";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { CredentialForm } from "./credential-form";
-import { readBookableSpecialties, readOnboarding, VERIFIED_STATES, WAITING_STATES } from "./data";
+import { readBookableSpecialties, readOnboarding, readPractitionerDraft, VERIFIED_STATES, WAITING_STATES } from "./data";
 
 export const instant = false;
 
@@ -95,7 +95,10 @@ export default async function PracticeSetupPage({ searchParams }: { searchParams
   const signedUpAs = (await supabase.auth.getUser()).data.user?.user_metadata?.role_request_reason === "solo_practice:dental" ? "dental" : "medical";
   const practiceType: PracticeType =
     data.practice_type ?? (sp.type ? (sp.type === "dental" ? "dental" : "medical") : signedUpAs);
-  const all = await readBookableSpecialties(supabase);
+  const [all, draft] = await Promise.all([
+    readBookableSpecialties(supabase),
+    data.status === "needs_info" || data.status === "rejected" ? readPractitionerDraft(supabase) : null,
+  ]);
   const specialties = all.filter((s) => (practiceType === "dental") === isDentalSpecialty(s.code));
   const copy = STATUS_COPY[data.status] ?? STATUS_COPY.not_started;
 
@@ -114,7 +117,7 @@ export default async function PracticeSetupPage({ searchParams }: { searchParams
         </p>
       )}
       <SectionCard>
-        <CredentialForm practiceType={practiceType} specialties={specialties} requestId={crypto.randomUUID()} />
+        <CredentialForm practiceType={practiceType} specialties={specialties} requestId={crypto.randomUUID()} draft={draft} />
       </SectionCard>
     </div>
   );

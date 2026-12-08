@@ -2,6 +2,7 @@ import Link from "next/link";
 import { readSchedulePatient, type SchedulePatient } from "@/lib/schedule-selection";
 import { CalendarClock, CalendarX2, Clock, ListOrdered, Search, UserCheck } from "lucide-react";
 import { selectedFacilityDetail } from "@/lib/facility-context";
+import { readDashboardCapabilities } from "@/lib/dashboard-nav";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { Banner } from "@/components/ui/banner";
@@ -107,6 +108,7 @@ export default async function SchedulePage({
   const supabase = await createServerSupabase();
 
   const facility = await selectedFacilityDetail(supabase);
+  const dental = facility ? (await readDashboardCapabilities(supabase, facility.id))?.dental === true : false;
   // Only this facility's clinicians, named even when they joined by invite (migration 271).
   const { data: clinicianRows, error: practitionersError } = facility
     ? await supabase.rpc("api_list_facility_clinicians", { p_organization_id: facility.id })
@@ -144,10 +146,12 @@ export default async function SchedulePage({
               <Clock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
               <span>Clinic hours</span>
             </Link>
-            <Link href="/schedule/dental" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover">
-              <CalendarClock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
-              <span>Dental schedule</span>
-            </Link>
+            {dental && (
+              <Link href="/schedule/dental" className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover">
+                <CalendarClock className="h-3.5 w-3.5 text-accent-ink" aria-hidden="true" />
+                <span>Dental schedule</span>
+              </Link>
+            )}
             <Link
               href={`/queue?date=${encodeURIComponent(date)}`}
               className="inline-flex items-center gap-2 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink transition-colors hover:bg-hover"

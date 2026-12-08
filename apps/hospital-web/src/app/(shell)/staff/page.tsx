@@ -26,8 +26,9 @@ import { acceptStaffInvite, approveStaffMember, createStaffInvite } from "./acti
 
 export const instant = false;
 
-// Roles the database gives staff.manage; lab_admin manages the lab menu and policies, not staff.
-const ADMIN_ROLES = new Set(["clinic_admin", "hospital_admin", "super_admin"]);
+// Without an active facility, fall back to the roles the database gives staff.manage.
+const ADMIN_ROLES = new Set(["clinic_admin", "hospital_admin", "lab_admin", "super_admin"]);
+const LAB_ROLES = new Set(["lab_technician", "lab_admin"]);
 
 const INVITABLE_ROLES = [
   { value: "doctor", label: "Doctor" },
@@ -118,12 +119,16 @@ export default async function StaffPage({
     selectedFacilityDetail(supabase),
   ]);
 
-  // The active facility decides: an admin elsewhere is not an admin of the lab or pharmacy they switched to.
-  const isAdmin = facility
-    ? ADMIN_ROLES.has(facility.role)
-    : facilities.some((f) => ADMIN_ROLES.has(f.role));
-
   const activeFacilityId = facilityDetail?.id ?? facility?.organization_id ?? null;
+  // The active facility decides, by permission: a solo owner holds staff.manage as a grant, not a role.
+  const isAdmin = facility && activeFacilityId
+    ? (await supabase.rpc("api_has_permission", { p_permission: "staff.manage", p_facility_id: activeFacilityId })).data === true
+    : facilities.some((f) => ADMIN_ROLES.has(f.role));
+  const invitableRoles = facilityDetail?.type === "lab"
+    ? INVITABLE_ROLES.filter((r) => LAB_ROLES.has(r.value))
+    : facilityDetail?.type && facilityDetail.type !== "hospital"
+      ? INVITABLE_ROLES.filter((r) => r.value !== "hospital_admin")
+      : INVITABLE_ROLES;
   const activeFacilityName = facilityDetail?.name ?? facility?.name ?? null;
 
   const [
@@ -240,8 +245,8 @@ export default async function StaffPage({
                 <form action={createStaffInvite} className="flex flex-wrap items-end gap-3">
                   <label className="min-w-[170px] flex-1 text-sm">
                     <span className="mb-1.5 block text-xs font-medium text-ink-2">Role</span>
-                    <select name="role" defaultValue="doctor" className={INPUT_CLASS}>
-                      {INVITABLE_ROLES.map((item) => (
+                    <select name="role" defaultValue={invitableRoles[0].value} className={INPUT_CLASS}>
+                      {invitableRoles.map((item) => (
                         <option key={item.value} value={item.value}>
                           {item.label}
                         </option>

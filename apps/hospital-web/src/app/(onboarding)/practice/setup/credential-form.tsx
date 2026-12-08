@@ -10,7 +10,7 @@ import {
 } from "@/lib/practitioner-onboarding";
 import { useHydrated } from "@/lib/use-hydrated";
 import { submitVerification, type CredentialState } from "./actions";
-import type { Specialty } from "./data";
+import type { PractitionerDraft, Specialty } from "./data";
 import { UploadField } from "./upload-field";
 
 const field =
@@ -26,14 +26,20 @@ export function CredentialForm({
   practiceType,
   specialties,
   requestId,
+  draft,
 }: {
   practiceType: PracticeType;
   specialties: Specialty[];
   requestId: string;
+  draft?: PractitionerDraft | null;
 }) {
   const [state, dispatch, pending] = useActionState(submitVerification, initial);
   const [localError, setLocalError] = useState<string | null>(null);
-  const [rows, setRows] = useState(1);
+  const claims = draft?.specialty_claims ?? [];
+  const [rows, setRows] = useState(Math.max(1, Math.min(claims.length, MAX_SPECIALTIES)));
+  // Earlier uploads come back only when the server can accept them again (needs_info).
+  const kept = new Set((draft?.documents ?? []).map((d) => d.id));
+  const keptOf = (kind: string) => draft?.documents.find((d) => d.kind === kind)?.id;
   const hydrated = useHydrated();
   const error = localError ?? state.error;
 
@@ -58,21 +64,21 @@ export function CredentialForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
             <label htmlFor="pmdc-no" className={label}>PMDC registration number</label>
-            <input id="pmdc-no" name="pmdc_registration_no" required autoComplete="off" placeholder="For example 12345-P" className={field} />
+            <input id="pmdc-no" name="pmdc_registration_no" defaultValue={draft?.pmdc_registration_no ?? ""} required autoComplete="off" placeholder="For example 12345-P" className={field} />
           </div>
           <div>
             <label htmlFor="pmdc-category" className={label}>Registration type</label>
-            <select id="pmdc-category" name="registration_category" required defaultValue="full" className={field}>
+            <select id="pmdc-category" name="registration_category" required defaultValue={draft?.registration_category ?? "full"} className={field}>
               {REGISTRATION_CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
             </select>
           </div>
           <div>
             <label htmlFor="pmdc-name" className={label}>Your name, exactly as on the register</label>
-            <input id="pmdc-name" name="name_on_register" required minLength={3} autoComplete="name" className={field} />
+            <input id="pmdc-name" name="name_on_register" defaultValue={draft?.name_on_register ?? ""} required minLength={3} autoComplete="name" className={field} />
           </div>
           <div>
             <label htmlFor="pmdc-father" className={label}>Father&apos;s name, as on the register</label>
-            <input id="pmdc-father" name="father_name_on_register" minLength={3} autoComplete="off" className={field} />
+            <input id="pmdc-father" name="father_name_on_register" defaultValue={draft?.father_name_on_register ?? ""} minLength={3} autoComplete="off" className={field} />
           </div>
           <div>
             <label htmlFor="cnic" className={label}>CNIC number</label>
@@ -91,24 +97,25 @@ export function CredentialForm({
           <div key={i} className="grid gap-4 rounded-[var(--radius-md)] border border-line bg-sunken/40 p-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
               <label htmlFor={`spec-${i}`} className={label}>Specialty {i + 1}</label>
-              <select id={`spec-${i}`} name={`specialty_${i}_code`} required={i === 0} defaultValue="" className={field}>
+              <select id={`spec-${i}`} name={`specialty_${i}_code`} required={i === 0} defaultValue={claims[i]?.code ?? ""} className={field}>
                 <option value="">{i === 0 ? "Choose your specialty" : "No other specialty"}</option>
                 {specialties.map((s) => <option key={s.code} value={s.code}>{s.display}</option>)}
               </select>
             </div>
             <div>
               <label htmlFor={`spec-${i}-degree`} className={label}>Qualification (for example FCPS, MS, MDS)</label>
-              <input id={`spec-${i}-degree`} name={`specialty_${i}_degree`} className={field} />
+              <input id={`spec-${i}-degree`} name={`specialty_${i}_degree`} defaultValue={claims[i]?.qualification?.degree ?? ""} className={field} />
             </div>
             <div>
               <label htmlFor={`spec-${i}-inst`} className={label}>Awarding body or institution</label>
-              <input id={`spec-${i}-inst`} name={`specialty_${i}_institution`} className={field} />
+              <input id={`spec-${i}-inst`} name={`specialty_${i}_institution`} defaultValue={claims[i]?.qualification?.institution ?? ""} className={field} />
             </div>
             <div>
               <label htmlFor={`spec-${i}-year`} className={label}>Year awarded</label>
-              <input id={`spec-${i}-year`} name={`specialty_${i}_year`} inputMode="numeric" maxLength={4} className={field} />
+              <input id={`spec-${i}-year`} name={`specialty_${i}_year`} defaultValue={claims[i]?.qualification?.year ?? ""} inputMode="numeric" maxLength={4} className={field} />
             </div>
-            <UploadField kind="specialty_certificate" name={`specialty_${i}_certificate`} label="Qualification certificate" required={i === 0} />
+            <UploadField kind="specialty_certificate" name={`specialty_${i}_certificate`} label="Qualification certificate" required={i === 0}
+              initialId={claims[i] && kept.has(claims[i].certificate_document_id) ? claims[i].certificate_document_id : undefined} />
           </div>
         ))}
         {rows < MAX_SPECIALTIES && (
@@ -122,11 +129,11 @@ export function CredentialForm({
         <legend className="text-base font-semibold text-ink">Documents</legend>
         <p className="text-sm text-ink-3">PDF, JPEG, PNG or WebP, up to 10 MB each. Only you and the Wumi reviewers can open them.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <UploadField kind="pmdc_certificate" name="doc_pmdc_certificate" label="PMDC registration certificate" required />
-          <UploadField kind="degree" name="doc_degree" label={practiceType === "dental" ? "BDS degree" : "MBBS degree"} required />
-          <UploadField kind="cnic_front" name="doc_cnic_front" label="CNIC front" hint="Optional, but it speeds up the check." />
-          <UploadField kind="cnic_back" name="doc_cnic_back" label="CNIC back" hint="Optional." />
-          <UploadField kind="practice_photo" name="doc_practice_photo" label="Photo of your practice" hint="Optional." />
+          <UploadField kind="pmdc_certificate" name="doc_pmdc_certificate" initialId={keptOf("pmdc_certificate")} label="PMDC registration certificate" required />
+          <UploadField kind="degree" name="doc_degree" initialId={keptOf("degree")} label={practiceType === "dental" ? "BDS degree" : "MBBS degree"} required />
+          <UploadField kind="cnic_front" name="doc_cnic_front" initialId={keptOf("cnic_front")} label="CNIC front" hint="Optional, but it speeds up the check." />
+          <UploadField kind="cnic_back" name="doc_cnic_back" initialId={keptOf("cnic_back")} label="CNIC back" hint="Optional." />
+          <UploadField kind="practice_photo" name="doc_practice_photo" initialId={keptOf("practice_photo")} label="Photo of your practice" hint="Optional." />
         </div>
       </fieldset>
 

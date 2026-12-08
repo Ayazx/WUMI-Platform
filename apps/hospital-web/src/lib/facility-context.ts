@@ -106,13 +106,13 @@ export async function requireActiveFacility(
 /** Facility master detail (timezone) for pages that render local times. */
 export async function selectedFacilityDetail(
   supabase: SupabaseClient,
-): Promise<{ id: string; name: string; timezone: string } | null> {
+): Promise<{ id: string; name: string; timezone: string; type: string | null } | null> {
   const facility = await selectedFacility(supabase);
   if (!facility) return null;
   const { data } = await supabase
     .from("facilities")
-    .select("id, name, timezone")
+    .select("id, name, timezone, type")
     .eq("id", facility.organization_id)
     .maybeSingle();
-  return (data as { id: string; name: string; timezone: string } | null) ?? null;
+  return (data as { id: string; name: string; timezone: string; type: string | null } | null) ?? null;
 }

@@ -230,7 +230,7 @@ export function PatientNavLinks({
       </div>
 
       {/* Desktop full sidebar list */}
-      <div className="hidden lg:block lg:flex-1 lg:overflow-y-auto">
+      <div className="wumi-nav-scroll hidden lg:block lg:flex-1 lg:overflow-y-auto">
         {renderLinks()}
       </div>
     </>

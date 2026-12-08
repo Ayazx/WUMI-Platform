@@ -61,7 +61,7 @@ export async function saveEncounter(_previous: { error: string | null }, formDat
     p_organization_id: organizationId,
     p_encounter_id: encounterId,
     p_expected_updated_at: expectedUpdatedAt,
-    p_class_code: document.template === "telehealth" ? "VR" : "AMB",
+    p_class_code: formData.get("emergency") === "on" ? "EMER" : document.template === "telehealth" ? "VR" : "AMB",
     p_reason: reason || null,
     p_assessment: assessment || null,
     p_document: document,

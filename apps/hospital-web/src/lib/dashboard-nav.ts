@@ -22,6 +22,7 @@ export const CAPABILITY_KEYS = [
   "operations",
   "sessions",
   "outbox",
+  "dental",
 ] as const;
 
 export type CapabilityKey = (typeof CAPABILITY_KEYS)[number];
@@ -64,6 +65,7 @@ export const NAV_LINKS: readonly DeskLink[] = [
   { key: "reception", href: "/reception", label: "Find a patient", section: "Front desk", keywords: "lookup reception registration CNIC QR" },
   { key: "queue", href: "/queue", label: "Waiting room", section: "Front desk", keywords: "queue arrivals check in" },
   { key: "schedule", href: "/schedule", label: "Appointments", section: "Front desk", keywords: "schedule booking calendar" },
+  { key: "dental", href: "/schedule/dental", label: "Dental chairs", section: "Front desk", keywords: "dental chair schedule waitlist teeth" },
   { key: "worklist", href: "/worklist", label: "My clinical work", section: "Clinical care", keywords: "worklist orders open visits drafts" },
   { key: "billing", href: "/billing", label: "Invoices", section: "Billing", keywords: "billing balances receipts" },
   { key: "rails", href: "/rails", label: "Payments & settlements", section: "Billing", keywords: "rails ledger batches collections" },
@@ -92,7 +94,9 @@ export type FacilityRow = { organization_id: string; name: string; role: string 
 
 /** Account-level destinations use the same audience as the underlying pages. */
 export function workstationDestinations(capabilities: Capabilities | null, facilities: readonly FacilityRow[]): WorkstationDestination[] {
-  const canManageStaff = facilities.some((f) => ["clinic_admin", "hospital_admin", "super_admin"].includes(f.role)); // the roles with staff.manage
+  // operations is staff.manage at the active facility, which also covers a solo owner's grant.
+  const canManageStaff = capabilities?.operations === true
+    || facilities.some((f) => ["clinic_admin", "hospital_admin", "lab_admin", "super_admin"].includes(f.role));
   const items: WorkstationDestination[] = [...visibleLinks(capabilities)];
   items.push(
     { key: "verify", href: "/verify", label: "Verify a certificate", section: "Administration", keywords: "WMC QR medical certificate verification" },
@@ -120,7 +124,7 @@ export function workstationDestinations(capabilities: Capabilities | null, facil
       { key: "platform", href: "/platform", label: "Organization approvals", section: "Administration", keywords: "platform governance verification" },
       { key: "practitioner-verifications", href: "/platform/practitioner-verifications", label: "Practitioner verifications", section: "Administration", keywords: "PMDC doctor dentist solo practice review" },
       { key: "directory-moderation", href: "/platform/directory-moderation", label: "Directory moderation", section: "Administration", keywords: "public profiles publish review" },
-      { key: "feature-flags", href: "/platform/feature-flags", label: "Feature flags", section: "Administration", keywords: "flags rollout settings" },
+      { key: "feature-flags", href: "/platform/feature-flags", label: "Feature switches", section: "Administration", keywords: "flags switches rollout settings dental" },
     );
   }
   return items;

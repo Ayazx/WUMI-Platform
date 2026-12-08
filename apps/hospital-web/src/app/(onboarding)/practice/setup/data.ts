@@ -38,3 +38,20 @@ export async function readBookableSpecialties(supabase: SupabaseClient): Promise
 
 export const VERIFIED_STATES = new Set(["approved", "suspended", "expired"]);
 export const WAITING_STATES = new Set(["submitted", "in_review"]);
+
+/** Shape of public.api_get_my_practitioner_draft() (migration …000319). */
+export type PractitionerDraft = {
+  status: "needs_info" | "rejected";
+  practice_type: PracticeType;
+  pmdc_registration_no: string;
+  registration_category: string;
+  name_on_register: string;
+  father_name_on_register: string | null;
+  specialty_claims: { code: string; qualification?: { degree?: string; institution?: string; year?: number }; certificate_document_id: string }[];
+  documents: { id: string; kind: string; uploaded_at: string }[];
+};
+
+export async function readPractitionerDraft(supabase: SupabaseClient): Promise<PractitionerDraft | null> {
+  const { data, error } = await supabase.rpc("api_get_my_practitioner_draft");
+  return error || !data || typeof data !== "object" ? null : (data as PractitionerDraft);
+}

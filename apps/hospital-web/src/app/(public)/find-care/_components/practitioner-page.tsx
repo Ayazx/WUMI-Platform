@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
+import { connection } from "next/server";
 import { CalendarClock, GraduationCap, Languages, MapPin, Stethoscope } from "lucide-react";
 import type { PractitionerProfile } from "@/lib/public-directory.mjs";
 import { formatFee, jsonLdText, listingPath, MODE_LABEL, practitionerJsonLd, SLUG } from "@/lib/public-directory.mjs";
@@ -21,6 +22,8 @@ export async function loadPractitioner(slug: string) {
 }
 
 export async function practitionerMetadata(slug: string): Promise<Metadata> {
+  // Metadata renders before the page body, so it needs its own request-time marker (D15).
+  await connection();
   const res = await loadPractitioner(slug);
   if (!res.data) return { robots: { index: false, follow: false } };
   const p = res.data;

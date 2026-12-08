@@ -172,6 +172,14 @@ export default async function BillingPage({
           <>
             {facility && !error && <BillingExportControls invoices={exportRows} />}
             {dentalStageWorkspaceEnabled() && facility && <Link className={dentalStageButton} href="/billing/dental">Dental charges</Link>}
+            {facility && (
+              <Link
+                href="/billing/prices"
+                className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"
+              >
+                <span>Price list</span>
+              </Link>
+            )}
             <Link
               href="/queue"
               className="print:hidden inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink-2 transition-colors hover:bg-hover hover:text-ink"

@@ -2,6 +2,7 @@ import { formatTimestamp } from "@/lib/clinic-time";
 import { encounterClassLabel } from "@/lib/encounter-class";
 import { RoomingReadings } from "../../queue/rooming/readings";
 import type { RoomingRecord } from "../../queue/rooming/measurements";
+import { readDashboardCapabilities } from "@/lib/dashboard-nav";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
 import { ABNORMAL_FLAGS, CRITICAL_FLAGS, FLAG_LABELS, ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
@@ -588,6 +589,13 @@ export default async function PatientPage({
     supabase.rpc("api_list_patient_encounters", { p_patient_id: id }),
   ]);
   const facilityName = activeFacility?.name ?? "Active facility";
+  // Only a hospital runs an emergency department, so only there can a visit be opened as one.
+  const atHospital = activeFacility
+    ? (await supabase.from("facilities").select("type").eq("id", activeFacility.organization_id).maybeSingle()).data?.type === "hospital"
+    : false;
+  const dentalHere = activeFacility
+    ? (await readDashboardCapabilities(supabase, activeFacility.organization_id))?.dental === true
+    : false;
 
   // A record you cannot read is not an empty record. Showing "0 problems, 0 allergies" to a clinician
   // who has lost access is a lie about the patient, and a dangerous one: it reads as "nothing wrong".
@@ -1131,7 +1139,7 @@ export default async function PatientPage({
                 <h2 className="text-base font-semibold text-ink">
                   {draft ? "Continue visit" : "Start a visit"}
                 </h2>
-                {draft && dentalStageWorkspaceEnabled() && (
+                {draft && dentalHere && dentalStageWorkspaceEnabled() && (
                   <Link className={dentalStageButton} href={`/visits/${encodeURIComponent(draft.id)}/dental`}>Dental treatment</Link>
                 )}
                 {draft && (
@@ -1162,6 +1170,7 @@ export default async function PatientPage({
                   legacyNote={draft?.note ?? ""}
                   document={consultationDocument}
                   classCode={consultationRead?.data?.class_code}
+                  emergencyOption={atHospital}
                   stale={consultationRead?.data?.stale === true}
                 />
               )}

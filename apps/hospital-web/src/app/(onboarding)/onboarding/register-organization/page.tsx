@@ -54,7 +54,7 @@ const INPUT_CLASS =
 export default async function RegisterOrganizationPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; n?: string }>;
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
@@ -130,6 +130,7 @@ export default async function RegisterOrganizationPage({
         description="Provide the legal entity name and registration number (SECP, PHC, PMDC, or NTN) along with your first operational branch."
       >
         <ReviewForm
+          key={sp.n ?? "form"}
           action={submitOrganizationApplication}
           title="Review organization application"
           description="Check the registered organization and its first facility. The platform team reviews your application before activation."

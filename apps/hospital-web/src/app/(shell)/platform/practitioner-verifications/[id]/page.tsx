@@ -1,4 +1,4 @@
-import { formatTimestamp } from "@/lib/clinic-time";
+import { clinicToday, formatTimestamp } from "@/lib/clinic-time";
 import { FileText } from "lucide-react";
 import { UploadField } from "@/app/(onboarding)/practice/setup/upload-field";
 import { Banner } from "@/components/ui/banner";
@@ -29,7 +29,7 @@ type Detail = {
   name_on_register: string;
   father_name_on_register: string | null;
   specialties: { code: string; display: string | null; verified: boolean; qualification?: { degree?: string; institution?: string; year?: number | string } }[];
-  documents: { id: string; kind: CredentialKind; mime: string; size_bytes: number; bucket: string; path: string; uploaded_at: string }[];
+  documents: { id: string; kind: CredentialKind; mime: string; size_bytes: number; bucket: string; path: string; uploaded_at: string; current?: boolean }[];
   decision_reason: string | null;
   expires_at: string | null;
   awaiting_second_approval: boolean;
@@ -132,7 +132,8 @@ export default async function PractitionerVerificationPage({
               ) : (
                 <span className="text-ink-2">{DOCUMENT_LABELS[d.kind] ?? d.kind}</span>
               )}
-              <span className="text-xs text-ink-3">{Math.ceil(d.size_bytes / 1024)} KB</span>
+              <span className="text-xs text-ink-3">{Math.ceil(d.size_bytes / 1024)} KB · {formatTimestamp(d.uploaded_at)}</span>
+              {d.current === false && <span className="text-xs font-medium text-warn">Replaced by a newer upload</span>}
             </li>
           ))}
         </ul>
@@ -160,7 +161,7 @@ export default async function PractitionerVerificationPage({
                   </div>
                   <div>
                     <label htmlFor={`${decision}-valid`} className={label}>Valid until (as shown on the register)</label>
-                    <input id={`${decision}-valid`} name="registration_valid_until" type="date" required className={field} />
+                    <input id={`${decision}-valid`} name="registration_valid_until" type="date" required min={new Date(Date.parse(`${clinicToday()}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)} className={field} />
                   </div>
                   <div className="sm:col-span-2">
                     <UploadField kind="register_screenshot" name="register_screenshot_document_id" label="Screenshot of the register entry" required accept="image/png,image/jpeg,image/webp,application/pdf" />
@@ -176,7 +177,7 @@ export default async function PractitionerVerificationPage({
                         <label className="inline-flex items-center gap-1"><input type="radio" name={`verify_${s.code}`} value="yes" required /> Verified</label>
                         <label className="inline-flex items-center gap-1"><input type="radio" name={`verify_${s.code}`} value="no" /> Not on register</label>
                       </span>
-                      <input aria-label={`Qualification seen for ${s.display ?? s.code}`} name={`seen_${s.code}`} placeholder="Qualification shown on the register, e.g. FCPS Cardiology" className={`${field} sm:col-span-2`} />
+                      <input aria-label={`Qualification seen for ${s.display ?? s.code}`} name={`seen_${s.code}`} required placeholder="Qualification shown on the register, e.g. FCPS Cardiology, or Not listed" className={`${field} sm:col-span-2`} />
                     </div>
                   ))}
                 </fieldset>

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { connection } from "next/server";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Clock, MapPin, Phone } from "lucide-react";
 import type { FacilityProfile } from "@/lib/public-directory.mjs";
@@ -14,6 +15,8 @@ export async function loadFacility(slug: string) {
 }
 
 export async function facilityMetadata(slug: string): Promise<Metadata> {
+  // Metadata renders before the page body, so it needs its own request-time marker (D15).
+  await connection();
   const res = await loadFacility(slug);
   if (!res.data) return { robots: { index: false, follow: false } };
   const f = res.data;

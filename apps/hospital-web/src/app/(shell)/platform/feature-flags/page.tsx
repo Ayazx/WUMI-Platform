@@ -10,7 +10,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { readFacilities } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { setFeatureFlag } from "./actions";
+import { setDentalEnabled, setFeatureFlag } from "./actions";
 
 export const instant = false;
 
@@ -32,7 +32,7 @@ const INPUT_CLASS =
 export default async function FeatureFlagsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; err?: string; key?: string }>;
+  searchParams: Promise<{ ok?: string; err?: string; key?: string; name?: string }>;
 }) {
   const sp = await searchParams;
   const supabase = await createServerSupabase();
@@ -62,7 +62,11 @@ export default async function FeatureFlagsPage({
     );
   }
 
-  const { data, error } = await supabase.rpc("api_list_feature_flags");
+  const [{ data, error }, { data: dentalData, error: dentalError }] = await Promise.all([
+    supabase.rpc("api_list_feature_flags"),
+    supabase.rpc("api_list_dental_facilities"),
+  ]);
+  const dentalFacilities: { id: string; name: string; type: string; enabled: boolean }[] = Array.isArray(dentalData) ? dentalData : [];
   const flags: Flag[] = Array.isArray(data?.items) ? data.items : [];
 
   return (
@@ -73,6 +77,11 @@ export default async function FeatureFlagsPage({
         {(sp.ok === "on" || sp.ok === "off") && sp.key && (
           <Banner>
             {sp.key} is now {sp.ok}. The change and its reason are in the audit log.
+          </Banner>
+        )}
+        {(sp.ok === "dental-on" || sp.ok === "dental-off") && (
+          <Banner>
+            Dental is now {sp.ok === "dental-on" ? "on" : "off"} for {sp.name || "that facility"}. The change and its reason are in the audit log.
           </Banner>
         )}
         {error && <Banner tone="warn">{refusal(error.message)}</Banner>}
@@ -157,6 +166,52 @@ export default async function FeatureFlagsPage({
               </tbody>
             </table>
           </div>
+        )}
+      </SectionCard>
+      <SectionCard
+        title="Dental by facility"
+        titleId="dental"
+        description="Turn on dental chairs, dental charts and dental booking for a clinic or hospital once it is ready. Turning it off hides the dental desks and keeps recorded dental data."
+        noPadding
+      >
+        {dentalError ? (
+          <p role="status" className="px-5 py-4 text-sm text-ink-2">{refusal(dentalError.message)}</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {dentalFacilities.map((f) => {
+              const verb = f.enabled ? "Turn off dental" : "Turn on dental";
+              return (
+                <li key={f.id} className="flex flex-wrap items-end justify-between gap-3 px-5 py-4">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-ink">{f.name}</div>
+                    <div className="mt-0.5 text-xs text-ink-3">
+                      {f.type === "hospital" ? "Hospital" : f.type === "dental" ? "Dental practice" : "Clinic"} ·{" "}
+                      <span className={f.enabled ? "font-semibold text-success" : ""}>Dental {f.enabled ? "on" : "off"}</span>
+                    </div>
+                  </div>
+                  <ReviewForm
+                    action={setDentalEnabled}
+                    title={`${verb} for ${f.name}`}
+                    description={f.enabled ? `Dental desks disappear for ${f.name}. Recorded dental data stays.` : `${f.name} gets dental chairs, dental charts and dental booking.`}
+                    confirmLabel={verb}
+                    fields={[["reason", "Reason"]]}
+                    className="flex flex-wrap items-end gap-2"
+                  >
+                    <input type="hidden" name="facilityId" value={f.id} />
+                    <input type="hidden" name="name" value={f.name} />
+                    <input type="hidden" name="enabled" value={String(!f.enabled)} />
+                    <label className="text-sm">
+                      <span className="mb-1 block text-xs font-medium text-ink-2">Reason</span>
+                      <input name="reason" required minLength={5} maxLength={500} className={INPUT_CLASS} />
+                    </label>
+                    <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-sm font-semibold text-ink hover:bg-hover">
+                      {verb}
+                    </SubmitButton>
+                  </ReviewForm>
+                </li>
+              );
+            })}
+          </ul>
         )}
       </SectionCard>
     </div>

@@ -26,6 +26,7 @@ export function UploadField({
   required = false,
   accept = "application/pdf,image/jpeg,image/png,image/webp",
   resultKey = "document_id",
+  initialId,
 }: {
   kind: string;
   name: string;
@@ -34,10 +35,12 @@ export function UploadField({
   required?: boolean;
   accept?: string;
   resultKey?: "document_id" | "path";
+  /** A document already on the application; it is sent again unless a new file replaces it. */
+  initialId?: string;
 }) {
   const id = useId();
-  const [value, setValue] = useState("");
-  const [state, setState] = useState<"idle" | "uploading" | "done" | "error">("idle");
+  const [value, setValue] = useState(initialId ?? "");
+  const [state, setState] = useState<"idle" | "uploading" | "done" | "error" | "kept">(initialId ? "kept" : "idle");
   const [message, setMessage] = useState<string | null>(null);
 
   async function upload(file: File | undefined) {
@@ -96,6 +99,7 @@ export function UploadField({
           </span>
         )}
         {state === "error" && <span className="text-danger">{message}</span>}
+        {state === "kept" && "Sent with your earlier application. Choose a file only to replace it."}
         {state === "idle" && hint}
       </p>
     </div>
