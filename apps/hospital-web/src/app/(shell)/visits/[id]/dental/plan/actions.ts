@@ -10,7 +10,7 @@ const localTimestamp = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
 const labErrors = new Set([
   "dental_case_link_unavailable", "dental_case_unavailable", "dental_case_not_received",
   "stale_dental_case", "stage_completed", "not_authorized", "facility_frozen",
-  "invalid_dental_case_due_time", "request_conflict",
+  "invalid_dental_case_due_time", "dental_case_due_in_past", "request_conflict",
 ]);
 
 export async function createDentalPlan(visit: string, form: FormData) {

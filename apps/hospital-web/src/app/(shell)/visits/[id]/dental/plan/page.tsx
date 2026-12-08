@@ -4,10 +4,11 @@ import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { Banner } from "@/components/ui/banner";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { selectedFacility } from "@/lib/facility-context";
 import { formatMoney } from "@/lib/money.mjs";
-import { dentalStageButton, dentalStageWorkspaceEnabled, type DentalStage } from "@/lib/dental-stage";
+import { dentalStageButton, dentalStageWorkspaceEnabled, stageStatusLabel, type DentalStage } from "@/lib/dental-stage";
 import { acceptStageLabCase, addStageLabCase, createDentalPlan, linkDentalPlanStage } from "./actions";
 
 type Plan = { id: string; title: string };
@@ -41,6 +42,7 @@ const labErrors: Record<string, string> = {
   stage_completed: "This stage or lab acceptance is already complete.",
   facility_frozen: "Contact your administrator to update a paused facility.",
   invalid_dental_case_due_time: "Enter a valid time in the facility’s time zone.",
+  dental_case_due_in_past: "The lab due time has already passed. Choose a time later than now.",
   request_conflict: "This attempt changed after submission. Review the existing case before retrying.",
 };
 
@@ -93,12 +95,12 @@ export default async function DentalPlans({ params, searchParams }: {
                   {plan.grouped.map(stage => (
                     <li key={stage.id} className="space-y-2 py-3">
                       <p className="font-medium">{stage.service_label} · Tooth {stage.tooth}</p>
-                      <p className="text-sm text-ink-3">{stage.completed_at ? "Completed" : stage.decision} · {formatMoney(Number(stage.price), stage.currency)}</p>
+                      <p className="text-sm text-ink-3">{stageStatusLabel(stage)} · {formatMoney(Number(stage.price), stage.currency)}</p>
                       {stage.estimate_acknowledged_at && (
                         <p className="text-sm text-ink-3">Estimate acknowledged {formatDate.format(new Date(stage.estimate_acknowledged_at))}</p>
                       )}
                       {stage.appointment_start && (
-                        <p className="text-sm text-ink-3">{formatDate.format(new Date(stage.appointment_start))} · {stage.appointment_status}</p>
+                        <p className="flex flex-wrap items-center gap-2 text-sm text-ink-3">{formatDate.format(new Date(stage.appointment_start))} <StatusBadge status={stage.appointment_status ?? "booked"} /></p>
                       )}
                       {stage.lab_cases?.map(item => (
                         <div key={item.id} className="grid gap-2 rounded-[var(--radius-sm)] border border-line p-3 text-sm sm:flex sm:items-center sm:justify-between">

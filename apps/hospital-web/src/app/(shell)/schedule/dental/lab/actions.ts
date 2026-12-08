@@ -10,7 +10,7 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const reasons = new Set([
   "dental_case_link_unavailable", "dental_case_unavailable", "stale_dental_case",
   "invalid_dental_case_transition", "dental_case_due_required",
-  "invalid_dental_case_due_time", "facility_frozen", "not_authorized", "request_conflict",
+  "invalid_dental_case_due_time", "dental_case_due_in_past", "facility_frozen", "not_authorized", "request_conflict",
   "stale_dental_chair", "dental_chair_unavailable", "invalid_dental_resources", "stage_completed",
 ]);
 

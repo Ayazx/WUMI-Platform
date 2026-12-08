@@ -9,6 +9,7 @@ import {
   dentalStageButton,
   dentalStageNotice,
   dentalStageWorkspaceEnabled,
+  stageStatusLabel,
   type DentalStage,
 } from "@/lib/dental-stage";
 import { acknowledgeDentalEstimate, decideDentalStage } from "./actions";
@@ -39,8 +40,9 @@ export default async function MyDentalTreatment({
               {stage.patient_id && <p className="text-sm text-ink-3">
                 {stage.patient_name ? `Patient: ${stage.patient_name}` : `Patient record ending ${stage.patient_id.slice(-8)}`}
               </p>}
-              <p className="mt-1 text-sm text-ink-3">Tooth {stage.tooth} · {stage.surface} · {formatMoney(Number(stage.price), stage.currency)}</p>
-              <p className="mt-2 text-sm font-medium">{stage.completed_at ? "Treatment completed" : stage.decision ?? "Awaiting your decision"}</p>
+              <p className="mt-1 text-sm text-ink-3">Tooth {stage.tooth} · <span className="capitalize">{stage.surface}</span> · {formatMoney(Number(stage.price), stage.currency)}</p>
+              {stage.recall_due && <p className="text-sm text-ink-3">Follow-up check {stage.recall_completed_at ? "completed" : `due ${stage.recall_due}`}</p>}
+              <p className="mt-2 text-sm font-medium">{stageStatusLabel(stage, "patient")}</p>
               {!stage.completed_at && (
                 <form action={decideDentalStage} className="mt-3 flex flex-wrap gap-2">
                   <input type="hidden" name="organization" value={stage.organization_id} />

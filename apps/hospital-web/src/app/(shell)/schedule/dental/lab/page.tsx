@@ -3,6 +3,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { createDentalLabCase, reassignDentalChair, updateDentalLabCase } from "./actions";
@@ -27,6 +28,7 @@ const errors: Record<string, string> = {
   invalid_dental_case_transition: "That update does not follow the current case status.",
   dental_case_due_required: "Enter a new due time for the remake.",
   invalid_dental_case_due_time: "Choose a due time that exists in the facility’s time zone.",
+  dental_case_due_in_past: "The lab due time has already passed. Choose a time later than now.",
   facility_frozen: "This facility is paused. Contact your administrator before updating the case.",
   not_authorized: "Choose a dental-enabled facility where you have scheduling access.",
   request_conflict: "This request changed after it was saved. Check the existing case before creating another.",
@@ -133,9 +135,10 @@ export default async function DentalLabCases({
                         <p className="font-semibold">{item.patient_name} · {item.reference}</p>
                         <p className="text-sm text-ink-2">{item.laboratory} · {status.label}</p>
                         <p className="text-sm text-ink-2">Due {timeFormat.format(new Date(item.due_at))}</p>
-                        <p className="text-sm text-ink-2">
-                          Fitting {timeFormat.format(new Date(item.fitting_at))} · {item.fitting_status}
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-2">
+                          Fitting {timeFormat.format(new Date(item.fitting_at))}
                           {item.chair_name && ` · ${item.chair_name}`}
+                          <StatusBadge status={item.fitting_status} />
                         </p>
                         {item.stage_id && item.status === "received" && (
                           <p className="text-sm text-ink-2">{item.accepted_at

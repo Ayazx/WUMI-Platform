@@ -22,3 +22,8 @@ export function formatTimestamp(value: string | null | undefined): string {
 export function formatDay(value: string | null | undefined): string {
   return formatTimestamp(value).slice(0, 10);
 }
+
+/** Today's date ("YYYY-MM-DD") on the clinic's calendar. */
+export function clinicToday(): string {
+  return formatDay(new Date().toISOString());
+}

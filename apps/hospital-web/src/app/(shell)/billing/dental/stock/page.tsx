@@ -113,7 +113,7 @@ export default async function DentalStockPage({
                   <label className={label}>Item name<input name="label" className={input} required maxLength={120} /></label>
                   <label className={label}>Stock code<input name="sku" className={input} required maxLength={40} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,39}" /></label>
                   <label className={label}>Unit<select name="unit" className={input}>
-                    {["piece", "pack", "box", "kit", "bottle", "cartridge"].map(unit => <option key={unit}>{unit}</option>)}
+                    {["piece", "pack", "box", "kit", "bottle", "cartridge"].map(unit => <option key={unit} value={unit}>{unit[0].toUpperCase() + unit.slice(1)}</option>)}
                   </select></label>
                   <label className={label}>Reorder threshold<input name="reorder" className={input} type="number" required min="0" max="1000000" defaultValue="0" /></label>
                 </div>
@@ -131,7 +131,7 @@ export default async function DentalStockPage({
                     <li key={lot.id} className="space-y-3 py-4">
                       <div>
                         <p className="font-semibold">{lot.label} · Batch {lot.batch}</p>
-                        <p className="text-sm text-ink-3">{lot.remaining} of {lot.quantity} {lot.unit}s remain · {lot.expires_on ? `Expiry ${lot.expires_on}` : "No recorded expiry"}</p>
+                        <p className="text-sm text-ink-3">{lot.remaining} of {lot.quantity} {lot.unit}{lot.quantity === 1 ? "" : "s"} remain · {lot.expires_on ? `Expiry ${lot.expires_on}` : "No recorded expiry"}</p>
                         {expired && <p className="text-sm font-semibold text-warn">Expired</p>}
                       </div>
                       <form action={changeDentalStock.bind(null, facility.id, "consume")} className="flex flex-wrap items-end gap-3">

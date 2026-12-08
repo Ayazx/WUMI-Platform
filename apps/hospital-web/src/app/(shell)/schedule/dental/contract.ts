@@ -68,7 +68,7 @@ const dentalErrors: Record<string, string> = {
   slot_taken: "That combination is no longer available. Choose an updated time or change the date, chair or assistant.",
   invalid_resource_hours: "Select working days and valid start and end times. A chair cleanup buffer can be up to 120 minutes.",
   invalid_waitlist_date: "Choose today or a later date in this facility’s timezone.",
-  patient_not_registered_here: "Register the patient with this facility before adding them to its waitlist.",
+  patient_not_registered_here: "The waitlist is for patients this clinic already sees. Book this patient's first visit from Available times instead.",
   already_waitlisted: "This patient already has an open waitlist entry at this facility.",
   waitlist_closed: "This waitlist entry has already been resolved or is outside this facility.",
   waitlist_before_earliest_date: "Choose a date on or after the patient’s earliest requested date.",

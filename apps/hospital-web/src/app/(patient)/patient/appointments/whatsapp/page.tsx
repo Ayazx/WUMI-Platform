@@ -30,7 +30,7 @@ export default async function DentalWhatsAppPreferences({ searchParams }: {
       {result === "saved" && <Banner tone="success">Reminder preference saved.</Banner>}
       {result === "error" && <Banner tone="warn">The preference could not be saved. Check your verified phone and try again.</Banner>}
       {error ? <EmptyState title="Preferences unavailable" description="Try again later or ask the dental practice for help." /> :
-        preferences.length === 0 ? <EmptyState title="No participating dental practices" description="A participating practice appears here after you book a dental appointment." /> :
+        preferences.length === 0 ? <EmptyState title="No WhatsApp reminders available" description="None of the dental practices you have booked with send reminders through WhatsApp yet." /> :
           preferences.map(preference => (
             <SectionCard key={`${preference.organization_id}-${preference.patient_id}`} title={preference.name}>
               <p className="text-sm text-ink-2">Allow this practice to send appointment reminders through WhatsApp to your verified account phone. You can turn them off here or reply STOP.</p>

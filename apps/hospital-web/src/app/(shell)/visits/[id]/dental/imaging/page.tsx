@@ -6,6 +6,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { selectedFacility } from "@/lib/facility-context";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
+import { clinicToday } from "@/lib/clinic-time";
 import { linkImagingReference, voidImagingReference } from "./actions";
 
 const modalities = {
@@ -43,7 +44,7 @@ export default async function DentalImaging({ params, searchParams }: {
     <div className="space-y-5">
       <PageHeader title="Imaging references" subtitle="Record the reference needed to locate a study in the clinic’s imaging system." backHref={`/visits/${id}/dental`} backLabel="Back to dental treatment" />
       {saved === "yes" && <Banner>Imaging references updated.</Banner>}
-      {(saved === "no" || err) && <Banner tone="warn">The reference could not be updated. Check the identifier and current visit access.</Banner>}
+      {(saved === "no" || err) && <Banner tone="warn">The reference could not be updated. Check the identifiers, that the study date is not in the future, and that this visit is still open to you.</Banner>}
       {!result?.data?.ok ? <Banner tone="warn">Imaging references are unavailable for this visit.</Banner> : (
         <>
           {result.data.can_link && (
@@ -61,7 +62,7 @@ export default async function DentalImaging({ params, searchParams }: {
                       {Object.entries(modalities).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                   </label>
-                  <label className="grid gap-1 text-sm">Study date<input required type="date" name="date" className={field} /></label>
+                  <label className="grid gap-1 text-sm">Study date<input required type="date" name="date" max={clinicToday()} className={field} /></label>
                 </div>
                 <SubmitButton className={dentalStageButton}>Link study</SubmitButton>
               </form>

@@ -48,3 +48,18 @@ export function dentalStageNotice(code?: string) {
       return "Wumi could not save that change. Refresh the record and check the current stage before trying again.";
   }
 }
+
+const STAGE_DECISIONS: Record<string, string> = {
+  pending: "Awaiting the patient's decision", approved: "Approved by the patient",
+  declined: "Declined by the patient", withdrawn: "Approval withdrawn by the patient",
+};
+const PATIENT_DECISIONS: Record<string, string> = {
+  pending: "Awaiting your decision", approved: "You approved this stage",
+  declined: "You declined this stage", withdrawn: "You withdrew your approval",
+};
+/** Wording for a stage's state; never shows the stored code. */
+export function stageStatusLabel(stage: Pick<DentalStage, "decision" | "completed_at">, reader: "staff" | "patient" = "staff"): string {
+  if (stage.completed_at) return reader === "patient" ? "Treatment completed" : "Signed complete";
+  const labels = reader === "patient" ? PATIENT_DECISIONS : STAGE_DECISIONS;
+  return labels[stage.decision ?? "pending"] ?? labels.pending;
+}

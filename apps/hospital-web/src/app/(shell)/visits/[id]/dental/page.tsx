@@ -13,16 +13,16 @@ import {
   dentalStageButton,
   dentalStageNotice,
   dentalStageWorkspaceEnabled,
+  stageStatusLabel,
   type DentalStage,
 } from "@/lib/dental-stage";
 import { closeDentalRecall, completeDentalStage, saveDentalStage } from "./actions";
-import { isUuid, type DentalChartData } from "./chart-contract";
+import { isUuid, SURFACES, type DentalChartData } from "./chart-contract";
 import { Odontogram } from "./odontogram";
 
 export const instant = false;
 
 const input = "mt-1 w-full rounded-[var(--radius-sm)] border border-line bg-surface px-3 py-2";
-const surfaces = ["occlusal", "incisal", "mesial", "distal", "buccal", "labial", "lingual", "palatal", "whole"];
 
 type Service = {
   id: string;
@@ -99,9 +99,9 @@ export default async function DentalVisit({
               {stages.map(stage => (
                 <li key={stage.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
                   <div>
-                    <p className="font-semibold">{stage.service_label} · Tooth {stage.tooth} · {stage.surface}</p>
+                    <p className="font-semibold">{stage.service_label} · Tooth {stage.tooth} · <span className="capitalize">{stage.surface}</span></p>
                     <p className="text-sm text-ink-3">
-                      {formatMoney(Number(stage.price), stage.currency)} · {stage.completed_at ? "Signed complete" : stage.decision ?? "Awaiting approval"}
+                      {formatMoney(Number(stage.price), stage.currency)} · {stageStatusLabel(stage)}
                     </p>
                     {stage.recall_due && <p className="text-sm text-ink-3">Recall {stage.recall_completed_at ? "completed" : `due ${stage.recall_due}`}</p>}
                   </div>
@@ -145,7 +145,7 @@ export default async function DentalVisit({
                 <label className="text-sm">Surface
                   <select required name="surface" className={input}>
                     <option value="">Choose a surface</option>
-                    {surfaces.map(surface => <option key={surface}>{surface}</option>)}
+                    {Object.entries(SURFACES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                   </select>
                 </label>
                 <label className="text-sm">Recall due (optional)

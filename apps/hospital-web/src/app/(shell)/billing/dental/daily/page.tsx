@@ -54,7 +54,7 @@ export default async function DentalDaily({ searchParams }: { searchParams: Prom
               <ul className="divide-y divide-line">
                 {procedures.map(row => (
                   <li className="flex flex-wrap justify-between gap-3 py-3" key={JSON.stringify([row.practitioner_key, row.procedure])}>
-                    <div><p>{row.procedure}</p><p className="text-sm text-ink-3">{row.dentist} · {row.treatments} stages</p></div>
+                    <div><p>{row.procedure}</p><p className="text-sm text-ink-3">{row.dentist} · {row.treatments} {Number(row.treatments) === 1 ? "stage" : "stages"}</p></div>
                     <p className="font-semibold tabular-nums">{formatMoney(Number(row.issued_amount))}</p>
                   </li>
                 ))}
