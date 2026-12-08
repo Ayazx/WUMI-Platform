@@ -34,6 +34,14 @@ const human: Record<string, string> = {
   not_found: "No matching record.",
   patient_not_found: "No such patient record.",
   invoice_not_found: "No such invoice at this facility.",
+  // Billing refusals returned as { reason } (Matrix D126: these all showed as request_failed).
+  exceeds_outstanding: "That amount is more than the balance still owed. Enter the outstanding amount or less.",
+  invoice_not_payable: "This invoice is not open for payment. Issue it first, or check whether it was paid or voided.",
+  not_draft: "This invoice has already been issued, so its charges cannot change. Void it and issue a new one to correct it.",
+  empty_invoice: "Add a charge before issuing this invoice.",
+  has_payments: "This invoice has payments recorded against it, so it cannot be voided.",
+  already_void: "This invoice was already voided.",
+  service_not_found: "That service is not on this facility's price list. Refresh and choose again.",
   order_not_found: "No such lab order at this facility.",
   contraindicated_blocked:
     "Blocked by a contraindicated drug interaction. This prescription cannot be dispensed here — contact the prescriber.",
@@ -72,7 +80,7 @@ const human: Record<string, string> = {
   reauth_required:
     "Signing and dispensing need your own password. That one was not accepted, so nothing was written.",
   reason_required: "A reason is required for this action.",
-  cannot_grant_unheld_permission: "You can only grant a permission you hold yourself at this facility.",
+  cannot_grant_unheld_permission: "You can only grant a permission you hold yourself at this facility. Ask Wumi support to grant this one.",
   cannot_deny_unheld_permission: "This person does not hold that permission, so there is nothing to remove.",
   consent_required: "Patient consent is required before accessing this record.",
   consent_revoked: "Patient consent has been revoked.",
@@ -102,6 +110,8 @@ const human: Record<string, string> = {
   // Pharmacy
   medication_product_unavailable: "This product is unavailable or its verified catalog has changed. Search again before prescribing.",
   encounter_sign_author_only: "Only the clinician who started this visit can sign it.",
+  inpatient_discharge_note_required:
+    "Save a clinical note before signing. This visit is a hospital stay, and its bed cannot be released without a signed note.",
   interaction_review_required:
     "This medicine interacts seriously with one the patient takes. Review the interaction and tick that you reviewed it before sending.",
   medication_product_review_required: "Review the exact product and enter the dispense unit before sending.",

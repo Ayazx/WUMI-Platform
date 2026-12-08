@@ -7,6 +7,8 @@ import styles from "./receipt.module.css";
 import { WumiLogo } from "@/components/brand/wumi-logo";
 import { PrintButton } from "@/components/print-button";
 import { formatMoney } from "@/lib/money.mjs";
+import { paymentMethodLabel } from "@/lib/payment-methods";
+import { statusLabel } from "@/components/ui/status-badge";
 
 export const instant = false;
 
@@ -92,7 +94,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
           {invoice.amount_paid > 0 ? "Receipt" : "Statement"} {invoice.number}
         </h1>
         <p className="mt-1 text-sm text-ink-3 print:text-xs print:text-ink">
-          {when(invoice.issued_at)} · {invoice.status}
+          {when(invoice.issued_at)} · {statusLabel(invoice.status)}
           {invoice.status === "void" && " — this invoice was voided"}
         </p>
       </header>
@@ -168,7 +170,7 @@ export default async function ReceiptPage({ params }: { params: Promise<{ id: st
                 className="flex items-baseline justify-between gap-3 border-b border-line/60 py-1 print:border-ink/40"
               >
                 <span className="min-w-0 break-words text-ink-2 print:text-ink">
-                  {when(p.received_at)} · {p.method.replaceAll("_", " ")}
+                  {when(p.received_at)} · {paymentMethodLabel(p.method)}
                   {p.reference ? ` · ${p.reference}` : ""}
                 </span>
                 <span className="shrink-0 tabular-nums whitespace-nowrap">

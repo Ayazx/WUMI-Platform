@@ -51,6 +51,11 @@ const tones = {
   closed: "bg-danger-surface text-danger border-danger/35",
 } as const;
 
+/** The badge's words without the badge, for prose such as a printed receipt. */
+export function statusLabel(status: string): string {
+  return statuses[status]?.label ?? status.replace(/_/g, " ");
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const meta = statuses[status] ?? {
     label: status.replace(/_/g, " "),

@@ -25,6 +25,7 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { addInvoiceLine, issueInvoice, voidInvoice } from "../actions";
 import { PaymentSubmitForm } from "./payment-submit-form";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 
 export const instant = false;
 
@@ -103,8 +104,9 @@ export default async function InvoicePage({
     },
     {
       label: "Outstanding",
-      value: formatMoney(invoice.outstanding, invoice.currency),
-      detail: invoice.status === "void" ? "invoice voided" : "balance due",
+      // A void invoice is owed by nobody (D129): the patient portal already says so.
+      value: invoice.status === "void" ? "Voided" : formatMoney(invoice.outstanding, invoice.currency),
+      detail: invoice.status === "void" ? "nothing is owed" : "balance due",
       tone:
         invoice.status === "void"
           ? "danger"
@@ -115,7 +117,7 @@ export default async function InvoicePage({
     {
       label: "Line items",
       value: invoice.lines.length,
-      detail: invoice.currency,
+      detail: invoice.lines.length === 1 ? "charge" : "charges",
     },
   ];
 
@@ -144,8 +146,8 @@ export default async function InvoicePage({
               <StatusBadge status={invoice.status} />
             </h1>
             <p className="mt-1.5 text-sm text-ink-3">
-              paid {formatMoney(invoice.amount_paid, invoice.currency)} · outstanding{" "}
-              {formatMoney(invoice.outstanding, invoice.currency)}
+              paid {formatMoney(invoice.amount_paid, invoice.currency)} ·{" "}
+              {invoice.status === "void" ? "voided, nothing owed" : <>outstanding {formatMoney(invoice.outstanding, invoice.currency)}</>}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -311,6 +313,7 @@ export default async function InvoicePage({
                 Issuing freezes the lines. Nothing can be added or edited afterwards — a mistake is
                 fixed with a void and a fresh invoice.
               </p>
+              {!invoice.lines.length && <p className="text-sm font-medium text-ink-2">Add a charge before issuing.</p>}
               <SubmitButton disabled={!invoice.lines.length} className="inline-flex w-fit items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                 <span>Issue invoice</span>
@@ -378,7 +381,7 @@ export default async function InvoicePage({
                   {formatMoney(p.amount, invoice.currency)}
                 </span>
                 <span className="rounded-[var(--radius-sm)] border border-line bg-sunken px-2 py-0.5 font-mono text-[11px] uppercase tracking-wide text-ink-3">
-                  {p.method.replace("_", " ")}
+                  {paymentMethodLabel(p.method)}
                 </span>
                 {p.reference && <span className="text-xs text-ink-3">{p.reference}</span>}
                 <span className="ms-auto font-mono text-xs text-ink-4">

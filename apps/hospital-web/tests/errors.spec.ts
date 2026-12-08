@@ -25,3 +25,9 @@ test("unknown or missing details use the same public recovery message", () => {
     expect(refusal(detail)).toBe(message);
   }
 });
+
+test("billing refusals returned as a reason read as sentences, not request_failed", () => {
+  for (const code of ["exceeds_outstanding", "invoice_not_payable", "not_draft", "empty_invoice", "has_payments", "already_void", "service_not_found"]) {
+    expect(refusal(code), code).not.toContain("request_failed");
+  }
+});

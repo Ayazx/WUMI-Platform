@@ -23,7 +23,8 @@ export function StatGrid({ items }: { items: readonly StatItem[] }) {
         const body = (
           <>
             <p className="text-xs font-medium text-ink-3">{item.label}</p>
-            <p className="mt-2 font-mono text-2xl font-semibold tracking-tight text-ink tabular-nums sm:text-3xl">
+            {/* Sized to the card (D128): "PKR 20,000.00" wrapped at 1440px in a four-up row. */}
+            <p className="mt-2 font-mono text-[clamp(1.25rem,10cqi,1.875rem)] font-semibold tracking-tight text-ink tabular-nums">
               {item.value}
             </p>
             {item.detail && (
@@ -31,7 +32,7 @@ export function StatGrid({ items }: { items: readonly StatItem[] }) {
             )}
           </>
         );
-        const cls = `rounded-[var(--radius-md)] border bg-raised p-5 shadow-[var(--lift-sm)] transition-colors ${TONE_BORDER[tone]} ${
+        const cls = `@container rounded-[var(--radius-md)] border bg-raised p-5 shadow-[var(--lift-sm)] transition-colors ${TONE_BORDER[tone]} ${
           item.href ? "hover:border-line-strong hover:bg-hover" : ""
         }`;
         return item.href ? (

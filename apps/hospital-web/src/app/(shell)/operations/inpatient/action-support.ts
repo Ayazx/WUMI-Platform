@@ -22,6 +22,7 @@ export const hospitalErrors: Record<string, string> = {
   mar_order_mismatch: "This dose does not belong to the selected inpatient order and stay.",
   mar_order_not_schedulable: "A structured, active inpatient order is needed to schedule this dose.",
   mar_slot_already_exists: "A dose is already scheduled for this order at that time.",
+  mar_schedule_outside_stay: "Choose a dose time after the admission time and within the next 30 days.",
   mar_duplicate_administration: "A dose outcome already exists. Review the MAR before proceeding.",
   mar_override_not_authorized: "An authorized prescriber other than the original recorder is required to amend this outcome.",
   mar_reason_required: "Enter the reason for this dose outcome or amendment.",

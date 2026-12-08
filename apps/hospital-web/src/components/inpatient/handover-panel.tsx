@@ -7,7 +7,7 @@ type Nurse = { id: string; name: string | null };
 type Handover = {
   id: string; status: "pending_ack" | "acknowledged" | "disputed"; shift_label: string;
   signed_at: string; acknowledged_at: string | null; incoming: boolean; outgoing: boolean;
-  incoming_name: string | null; outgoing_name: string | null; superseded: boolean;
+  incoming_id: string | null; incoming_name: string | null; outgoing_name: string | null; superseded: boolean;
   dispute: string | null; sbar: Record<(typeof sbarFields)[number][0], string>;
 };
 export type HandoverData = { nurses: Nurse[]; closed: boolean; handovers: Handover[] };
@@ -21,7 +21,7 @@ export function HandoverComposer({ stay, nurses, correction }: { stay: string; n
     <div className="grid gap-3 sm:grid-cols-2">
       <TextField name="shift" label="Shift" maximum={80} initial={correction?.shift_label} />
       <label className={field}>Receiving nurse
-        <select name="nurse" className={control} defaultValue="" required>
+        <select name="nurse" className={control} defaultValue={correction?.incoming_id ?? ""} required>
           <option value="">Select a different nurse</option>
           {nurses.map(nurse => <option key={nurse.id} value={nurse.id}>{nurse.name ?? "Nurse"} · {nurse.id.slice(0, 8)}</option>)}
         </select>

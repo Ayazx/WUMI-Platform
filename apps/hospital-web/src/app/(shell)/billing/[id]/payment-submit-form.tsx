@@ -5,6 +5,7 @@ import { Banknote } from "lucide-react";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { recordPayment } from "../actions";
+import { PAYMENT_METHODS } from "@/lib/payment-methods";
 
 /**
  * Client wrapper for payment submission so the idempotency key is generated once
@@ -47,9 +48,9 @@ export function PaymentSubmitForm({
               name="method"
               className="rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
             >
-              {["cash", "card", "bank_transfer", "wallet", "other"].map((m) => (
+              {Object.entries(PAYMENT_METHODS).map(([m, label]) => (
                 <option key={m} value={m}>
-                  {m.replace("_", " ")}
+                  {label}
                 </option>
               ))}
             </select>

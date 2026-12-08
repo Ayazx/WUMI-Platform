@@ -25,6 +25,8 @@ const readinessLabels = {
   unsigned_discharge_note: "Signed discharge note required",
   undocumented_due_doses: "Due medication doses need an outcome",
 };
+const outcomeLabels: Record<string, string> = { administered: "Administered", held: "Held", refused: "Refused", omitted: "Omitted" };
+const outcomeLabel = (outcome: string) => outcomeLabels[outcome] ?? outcome;
 export type Readiness = Record<keyof typeof readinessLabels, boolean> & { ready: boolean };
 export type MarData = {
   closed: boolean; can_mar: boolean; can_schedule: boolean; operate: boolean; can_transfer: boolean;
@@ -89,20 +91,20 @@ function DoseCard({ stay, dose, data }: { stay: WorkstationStay; dose: Dose; dat
   return <article className={frame}>
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h3 className="break-words font-semibold text-ink">{dose.product}</h3>
-      <span className="text-sm font-semibold text-ink-2">{dose.cancelled ? "Schedule cancelled" : latest ? latest.outcome : dose.due ? "Due" : "Scheduled"}</span>
+      <span className="text-sm font-semibold text-ink-2">{dose.cancelled ? "Schedule cancelled" : latest ? outcomeLabel(latest.outcome) : dose.due ? "Due" : "Scheduled"}</span>
     </div>
     <p className="break-words text-sm text-ink-2">{dose.dose_quantity} {dose.dose_unit} · {dose.route} · {writeDateTime(dose.scheduled_for)}</p>
     {dose.safety_hold && <p className="font-semibold text-danger">Medication safety hold</p>}
     {!dose.order_current && <p className="font-semibold text-warn">Order changed or inactive</p>}
     {dose.outcomes.length > 0 && <ul className="space-y-2 text-sm text-ink-2" aria-label="Dose outcome history">
       {dose.outcomes.map((record, index) => <li key={record.id} className="break-words">
-        <span className="font-semibold">{record.outcome}</span> · {writeDateTime(record.recorded_at)}{index > 0 && " · Amended"}
+        <span className="font-semibold">{outcomeLabel(record.outcome)}</span> · {writeDateTime(record.recorded_at)}{index > 0 && " · Amended"}
         {record.dose_given !== null && ` · ${record.dose_given} ${record.dose_unit} · ${record.route}`}
         {record.reason && <p className="whitespace-pre-wrap">{record.reason}</p>}
       </li>)}
     </ul>}
     {editable && (!latest || amend) && <div className="grid gap-2">
-      {doseOptions(dose).map(outcome => <DoseOutcomeForm key={outcome} stay={stay} slot={dose} outcome={outcome} previous={amend ? latest : undefined} />)}
+      {doseOptions(dose).filter(outcome => !amend || outcome !== latest.outcome).map(outcome => <DoseOutcomeForm key={outcome} stay={stay} slot={dose} outcome={outcome} previous={amend ? latest : undefined} />)}
       {data.can_schedule && !latest && <details className="rounded-[var(--radius-sm)] border border-line px-3 pb-2">
         <summary className={disclosure}>Cancel scheduled dose</summary>
         <ClinicalForm action={cancelDose} requestId={crypto.randomUUID()}>

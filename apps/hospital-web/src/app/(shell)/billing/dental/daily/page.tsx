@@ -6,6 +6,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import { selectedFacilityDetail } from "@/lib/facility-context";
 import { formatMoney } from "@/lib/money.mjs";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
+import { paymentMethodLabel } from "@/lib/payment-methods";
 
 type Procedure = {
   dentist: string;
@@ -66,7 +67,7 @@ export default async function DentalDaily({ searchParams }: { searchParams: Prom
               <ul className="divide-y divide-line">
                 {collections.map(row => (
                   <li className="flex flex-wrap justify-between gap-3 py-3" key={row.method}>
-                    <div><p className="capitalize">{row.method.replace(/_/g, " ")}</p><p className="text-sm text-ink-3">{row.payments} receipts</p></div>
+                    <div><p>{paymentMethodLabel(row.method)}</p><p className="text-sm text-ink-3">{row.payments} receipts</p></div>
                     <p className="font-semibold tabular-nums">{formatMoney(Number(row.collected_amount))}</p>
                   </li>
                 ))}
