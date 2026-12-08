@@ -299,6 +299,17 @@ export async function addDiagnosis(formData: FormData) {
   redirect(visitActionLocation(formData, patientId, "ok", "diagnosis"));
 }
 
+/** Withdraws a diagnosis added in error while the visit is open (…0289). After signing, use an addendum. */
+export async function withdrawDiagnosis(formData: FormData) {
+  const { supabase } = await client();
+  const patientId = String(formData.get("patientId") ?? "");
+  const diagnosisId = String(formData.get("diagnosisId") ?? "");
+  const { error } = await supabase.rpc("api_withdraw_encounter_diagnosis", { p_diagnosis_id: diagnosisId });
+  if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
+  revalidatePath(`/patients/${patientId}`);
+  redirect(visitActionLocation(formData, patientId, "ok", "diagnosis_withdrawn"));
+}
+
 /**
  * Merges a duplicate record into this one (ADR-0012). The database owns every rule — permission,
  * reason, chains, claimed accounts — so this action only resolves the app id a human typed and

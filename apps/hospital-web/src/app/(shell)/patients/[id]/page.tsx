@@ -59,6 +59,7 @@ import {
 } from "@/components/vitals-trend-strip";
 import {
   addDiagnosis,
+  withdrawDiagnosis,
   createCarePlan,
   createClinicalReferral,
   createOrder,
@@ -131,6 +132,7 @@ const OK_MESSAGES: Record<string, string> = {
   prescribed: "Prescription written — it is now in the pharmacy inbox.",
   vitals: "Vitals recorded.",
   diagnosis: "Diagnosis recorded.",
+  diagnosis_withdrawn: "Diagnosis withdrawn. The problem list keeps it marked as recorded in error.",
   consent_requested: "Consent request sent to patient.",
   break_glass: "Emergency break-glass access recorded and audited.",
   referral_created: "Specialist referral created and queued.",
@@ -912,7 +914,7 @@ export default async function PatientPage({
     writePermissions.filter((row) => row.granted).map((row) => row.permission),
   );
   const permissionUnavailable = writePermissions.some((row) => row.unavailable);
-  const [consultationRead, diagnosisCatalog, roomingRead] = draft && activeFacility && canWrite.has("encounter.write")
+  const [consultationRead, diagnosisCatalog, roomingRead, visitDiagnosesRead] = draft && activeFacility && canWrite.has("encounter.write")
     ? await Promise.all([
         supabase.rpc("api_read_consultation", {
           p_encounter_id: draft.id,
@@ -924,8 +926,12 @@ export default async function PatientPage({
           p_encounter_id: draft.id,
           p_organization_id: activeFacility.organization_id,
         }),
+        supabase.rpc("api_list_encounter_diagnoses", { p_encounter_id: draft.id }),
       ])
-    : [null, null, null];
+    : [null, null, null, null];
+  const visitDiagnoses = (Array.isArray(visitDiagnosesRead?.data) ? visitDiagnosesRead.data : []) as {
+    id: string; code: string | null; display: string | null;
+  }[];
   const rooming = roomingRead?.data as RoomingRecord | null;
   const diagnosisEntries: DiagnosisEntry[] = Array.isArray(diagnosisCatalog?.data) ? diagnosisCatalog.data : [];
   const consultationDocument = readConsultationDocument(consultationRead?.data?.document);
@@ -1221,7 +1227,28 @@ export default async function PatientPage({
 
                 {/* Record Diagnosis (ICD-10) Card */}
                 {canWrite.has("encounter.write") && (
-                  <VisitTask title="Diagnosis">
+                  <VisitTask title={visitDiagnoses.length ? `Diagnosis · ${visitDiagnoses.length}` : "Diagnosis"}>
+                    {visitDiagnoses.length > 0 && (
+                      <ul className="divide-y divide-line border-b border-line">
+                        {visitDiagnoses.map((dx) => (
+                          <li key={dx.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 text-sm">
+                            <span className="min-w-0 break-words text-ink">
+                              {dx.code && <span className="mr-2 font-mono text-xs text-ink-3">{dx.code}</span>}
+                              {dx.display ?? "Free-text diagnosis"}
+                            </span>
+                            <form action={withdrawDiagnosis}>
+                              <input type="hidden" name="patientId" value={id} />
+                              <input type="hidden" name="diagnosisId" value={dx.id} />
+                              <input type="hidden" name="encounterId" value={draft.id} />
+                              {returnToVisit}
+                              <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong px-3 py-1.5 text-xs font-semibold text-ink-2 hover:bg-hover">
+                                Recorded in error
+                              </SubmitButton>
+                            </form>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                     <form action={addDiagnosis}>
                       <input type="hidden" name="patientId" value={id} />
                       {returnToVisit}
