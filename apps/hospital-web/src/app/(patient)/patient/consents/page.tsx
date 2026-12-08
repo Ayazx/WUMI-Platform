@@ -43,6 +43,7 @@ type ConsentItem = {
   id: string;
   grantee_type: string;
   grantee_label: string | null;
+  grantee_detail?: string | null;
   scope: string;
   category: string | null;
   status: string;
@@ -281,6 +282,9 @@ export default async function PatientConsentsPage({
                             </p>
                             <StatusBadge status="pending" />
                           </div>
+                          {req.grantee_detail && (
+                            <p className="mt-1 text-sm text-ink-2">{req.grantee_detail}</p>
+                          )}
                           <p className="mt-1 font-mono text-xs text-ink-3">
                             Requested records:{" "}
                             {req.scope === "category" && req.category
@@ -429,7 +433,7 @@ export default async function PatientConsentsPage({
                                 {consent.grantee_label || "Care provider"}
                               </p>
                               <span className="rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-2 py-0.5 font-mono text-[10px] uppercase text-ink-2">
-                                {consent.grantee_type}
+                                {consent.grantee_type === "provider" ? "Clinician" : consent.grantee_type === "facility" ? "Facility" : consent.grantee_type}
                               </span>
                               <span className="rounded-[var(--radius-sm)] border border-accent-ink/35 bg-accent-surface px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-accent-ink">
                                 {consent.access_level === "read_write"
@@ -439,6 +443,9 @@ export default async function PatientConsentsPage({
                                     : "Access level unavailable"}
                               </span>
                             </div>
+                            {consent.grantee_detail && (
+                              <p className="mt-1 text-sm text-ink-2">{consent.grantee_detail}</p>
+                            )}
                             <p className="mt-1 font-mono text-xs text-ink-3">
                               Scope:{" "}
                               {consent.scope === "category" && consent.category

@@ -21,11 +21,11 @@ async function context(id: string) {
   return { path, supabase, facilityId: facility.organization_id };
 }
 
-function finish(path: string, ok: boolean, error?: string): never {
+function finish(path: string, ok: boolean, error?: string, saved = "yes"): never {
   if (!ok) redirect(`${path}?err=${error && errors.has(error) ? error : "save_failed"}`);
   revalidatePath("/patient");
   revalidatePath("/patient/records");
-  redirect(`${path}?saved=yes`);
+  redirect(`${path}?saved=${saved}`);
 }
 
 export async function createRehabilitationPlan(id: string, form: FormData) {
@@ -80,7 +80,7 @@ export async function consumeRehabEntitlement(id: string, form: FormData) {
     p_facility_id: facilityId,
     p_entitlement_id: entitlementId,
   });
-  finish(path, !error && data?.ok === true, error?.message);
+  finish(path, !error && data?.ok === true, error?.message, "session");
 }
 
 export async function recordRehabPlateauAndReferral(id: string, form: FormData) {
@@ -101,5 +101,5 @@ export async function recordRehabPlateauAndReferral(id: string, form: FormData) 
     p_reason_text: field(form, "reasonText"),
     p_request_id: request,
   });
-  finish(path, !error && data?.ok === true, error?.message);
+  finish(path, !error && data?.ok === true, error?.message, "referral");
 }

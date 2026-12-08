@@ -75,9 +75,13 @@ export default async function RehabilitationVisit({ params, searchParams }: {
     p_facility_id: facility.id,
     p_encounter_id: id,
   });
+  // Entitlements are per patient; without the visit's patient none were ever listed (Matrix D95).
+  const patientId = facility
+    ? ((await supabase.rpc("api_get_encounter_visit", { p_encounter_id: id })).data?.patient_id as string | undefined) ?? null
+    : null;
   const govRes = facility && await supabase.rpc("api_get_rehab_governance_context", {
     p_facility_id: facility.id,
-    p_patient_id: null,
+    p_patient_id: patientId,
   });
   const templates = Array.isArray(govRes?.data?.templates)
     ? (govRes.data.templates as Array<{
@@ -110,7 +114,9 @@ export default async function RehabilitationVisit({ params, searchParams }: {
     <div className="space-y-5">
       <PageHeader title="Rehabilitation care plan" subtitle={facility?.name}
         backHref={`/visits/${id}`} backLabel="Back to visit" />
-      {search.saved === "yes" && <Banner>Rehabilitation plan updated.</Banner>}
+      {search.saved === "yes" && <Banner>Rehabilitation plan saved.</Banner>}
+      {search.saved === "session" && <Banner>Covered session recorded against the payer authorization.</Banner>}
+      {search.saved === "referral" && <Banner>Logged on the plan, and a return referral was sent. The patient sees it under Appointments.</Banner>}
       {search.err && <Banner tone="warn">{Object.hasOwn(messages, search.err)
         ? messages[search.err] : "The update could not be saved. Review the plan and try again."}</Banner>}
       {result?.data?.ok !== true ? (
@@ -154,7 +160,10 @@ export default async function RehabilitationVisit({ params, searchParams }: {
                       <p className="font-semibold text-ink">{ent.payer_ref} · <span className="font-mono tabular-nums">{ent.used_sessions}/{ent.authorized_sessions}</span> sessions used</p>
                       <p className="text-ink-3">Valid until {ent.valid_until} · Remaining: <span className="font-mono tabular-nums">{ent.remaining_sessions}</span></p>
                     </div>
-                    {editable && (
+                    {editable && ent.remaining_sessions === 0 && (
+                      <span className="text-ink-2">All authorized sessions used. Renewal needed.</span>
+                    )}
+                    {editable && ent.remaining_sessions > 0 && (
                       <form action={consumeRehabEntitlement.bind(null, id)}>
                         <input type="hidden" name="entitlementId" value={ent.id} />
                         <SubmitButton className={button}>Record covered session</SubmitButton>
@@ -238,7 +247,8 @@ function PlanUpdateForm({ encounter, plan, type, reviewDate }: {
         <input className={field} name="current" maxLength={120} required />
       </label>
       {type === "progress" ? (
-        <label className={label}>Next review date<input className={field} name="review" type="date" min={reviewDate} required /></label>
+        <label className={label}>Next review date<input className={field} name="review" type="date" min={reviewDate} required
+          defaultValue={plan.next_review_date >= reviewDate ? plan.next_review_date : undefined} /></label>
       ) : <>
         <label className={label}>Disposition<select name="disposition" className={field} required defaultValue="">
           <option value="" disabled>Choose a disposition</option>
