@@ -1,0 +1,93 @@
+/* Aurora workstation loader. Tokens only (G-75); transform/opacity/clip-path only (M-02). */
+
+.root {
+  opacity: 0;
+  animation: fade-in 360ms var(--ease-out-expo) 150ms forwards;
+}
+
+/* Two slow light pools over the website aurora, like the wumihealth.com hero. */
+.glow {
+  position: absolute;
+  width: 48vmax;
+  height: 40vmax;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.24;
+  pointer-events: none;
+}
+.glowTide {
+  left: -12vmax;
+  top: -14vmax;
+  background: var(--tide);
+  animation: drift-a 9s ease-in-out infinite alternate;
+}
+.glowBrand {
+  right: -14vmax;
+  bottom: -18vmax;
+  background: var(--brand-mark-w);
+  animation: drift-b 11s ease-in-out infinite alternate;
+}
+
+/* The W writes itself in left to right, then the dot lands. */
+.mark {
+  clip-path: inset(0 100% 0 0);
+  animation: write 1200ms var(--ease-out-expo) 250ms forwards;
+}
+
+.mark > path:first-of-type {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0);
+  animation: dot-in 520ms var(--ease-out-expo) 1200ms forwards;
+}
+
+.copy {
+  opacity: 0;
+  animation: rise 520ms var(--ease-out-expo) 900ms forwards;
+}
+
+.ellipsis span {
+  animation: blink 1200ms var(--ease-standard) infinite;
+}
+.ellipsis span:nth-child(2) { animation-delay: 200ms; }
+.ellipsis span:nth-child(3) { animation-delay: 400ms; }
+
+.bar {
+  background: var(--accent-text);
+  animation: sweep 1600ms var(--ease-out-expo) infinite;
+}
+
+@keyframes drift-a {
+  from { transform: translate(-4vmax, -2vmax) scale(1); }
+  to { transform: translate(6vmax, 4vmax) scale(1.15); }
+}
+@keyframes drift-b {
+  from { transform: translate(5vmax, 3vmax) scale(1.1); }
+  to { transform: translate(-6vmax, -3vmax) scale(0.95); }
+}
+@keyframes fade-in { to { opacity: 1; } }
+@keyframes write { to { clip-path: inset(0 0 0 0); } }
+@keyframes dot-in {
+  70% { transform: scale(1.3); }
+  to { transform: scale(1); }
+}
+@keyframes rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes blink {
+  0%, 100% { opacity: 0.25; }
+  50% { opacity: 1; }
+}
+@keyframes sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .root, .copy { opacity: 1; animation: none; }
+  .mark { clip-path: none; animation: none; }
+  .mark > path:first-of-type { transform: none; animation: none; }
+  .ellipsis span, .bar, .glow { animation: none; }
+  .bar { transform: translateX(75%); }
+}
