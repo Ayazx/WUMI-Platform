@@ -5,6 +5,7 @@ import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { FLAG_LABELS, ResultFlag } from "@/components/ui/result-flag";
 import { PasswordInput } from "@/components/ui/password-input";
 import { QueueViewLinks } from "@/components/queue-view-links";
 import {
@@ -53,8 +54,9 @@ function observedValue(o: Observation) {
   return o.value_type === "quantity" ? `${o.value_quantity ?? "—"} ${o.unit ?? ""}`.trim() : o.value_string ?? "—";
 }
 
-function changeValue(value: string | null, flag: string | null) {
-  return `${value ?? "—"}${flag ? ` (${flag})` : ""}`;
+function changeValue(value: string | null, unit: string | null, flag: string | null) {
+  const label = flag ? FLAG_LABELS[flag.toUpperCase()] ?? flag : null;
+  return `${value ?? "—"}${unit ? ` ${unit}` : ""}${label ? ` (${label.toLowerCase()})` : ""}`;
 }
 
 export default async function LabAmendmentsPage({
@@ -76,6 +78,7 @@ export default async function LabAmendmentsPage({
   const charges = chargeResult?.error ? undefined : (chargeResult?.data as Charges | undefined);
   const ready = Boolean(facility && specimens?.ok && !specimenResult?.error);
   const detail = lineage?.detail ?? null;
+  const barcodeOf = (id: string) => specimens?.specimens.find((s) => s.id === id)?.accession_barcode ?? short(id);
   const awaitingRecollect = (orderId: string) =>
     specimens?.specimens.filter((s) => s.service_request_id === orderId && s.status === "recollect_requested" && !s.replaced_by_specimen_id) ?? [];
 
@@ -105,7 +108,7 @@ export default async function LabAmendmentsPage({
                   const replaceable = awaitingRecollect(order.id);
                   return (
                     <li key={order.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
-                      <p className="text-sm text-ink"><span className="font-semibold">{order.order ?? "Lab order"}</span> · Order {short(order.id)}{order.priority && order.priority !== "routine" ? ` · ${order.priority}` : ""}</p>
+                      <p className="text-sm text-ink"><span className="font-semibold">{order.order ?? "Lab order"}</span> · Order {short(order.id)}{order.priority && order.priority !== "routine" ? ` · ${order.priority === "stat" ? "STAT" : order.priority === "asap" ? "ASAP" : "Urgent"}` : ""}</p>
                       <form action={changeLabRecord.bind(null, facility.id, "accession")} className="grid gap-3 sm:grid-cols-5 sm:items-end">
                         <input type="hidden" name="order" value={order.id} />
                         <input type="hidden" name="request" value={randomUUID()} />
@@ -115,7 +118,7 @@ export default async function LabAmendmentsPage({
                         <label className={fieldClass}>Specimen type
                           <input name="specimen" required minLength={2} maxLength={80} className={controlClass} autoComplete="off" />
                         </label>
-                        <label className={fieldClass}>Collected (UTC)
+                        <label className={fieldClass}>Collected at
                           <input name="collected" type="datetime-local" required className={controlClass} />
                         </label>
                         <label className={fieldClass}>Replaces
@@ -141,9 +144,9 @@ export default async function LabAmendmentsPage({
                     <p className="text-sm text-ink">
                       <span className="font-mono font-semibold">{s.accession_barcode}</span> · {s.order ?? "Lab order"} · {s.specimen_type} · {specimenStates[s.status] ?? s.status}
                       {s.rejection_reason && ` (${rejectionReasons[s.rejection_reason] ?? s.rejection_reason})`}
-                      {s.replaces_specimen_id && <> · replaces {short(s.replaces_specimen_id)}</>}
-                      {s.replaced_by_specimen_id && <> · replaced by {short(s.replaced_by_specimen_id)}</>}
-                      {" "}· <span className="tabular-nums text-ink-3">collected {stamp(s.collected_at)}</span>
+                      {s.replaces_specimen_id && <> · replaces <span className="font-mono">{barcodeOf(s.replaces_specimen_id)}</span></>}
+                      {s.replaced_by_specimen_id && <> · replaced by <span className="font-mono">{barcodeOf(s.replaced_by_specimen_id)}</span></>}
+                      {" "}· <span className="whitespace-nowrap tabular-nums text-ink-3">collected {stamp(s.collected_at)}</span>
                     </p>
                     {s.status === "accessioned" && (
                       <form action={changeLabRecord.bind(null, facility.id, "reject")} className="grid gap-3 sm:grid-cols-4 sm:items-end">
@@ -199,7 +202,7 @@ export default async function LabAmendmentsPage({
                   {detail.observations.map((o) => (
                     <li key={o.id} className="flex flex-wrap justify-between gap-2 py-2">
                       <span>{o.display ?? "Result"}</span>
-                      <span className="tabular-nums">{observedValue(o)}{o.interpretation && <span className="ml-2 font-mono font-semibold">{o.interpretation}</span>}</span>
+                      <span className="tabular-nums">{observedValue(o)}{o.interpretation && <span className="ml-2"><ResultFlag flag={o.interpretation} /></span>}</span>
                     </li>
                   ))}
                 </ul>
@@ -215,7 +218,7 @@ export default async function LabAmendmentsPage({
                           {a.changes && (
                             <ul className="mt-1 text-ink-3">
                               {a.changes.map((c) => (
-                                <li key={c.observation_id} className="tabular-nums">{c.display ?? "Result"}: {changeValue(c.prior_value, c.prior_interpretation)} to {changeValue(c.new_value, c.new_interpretation)} {c.unit ?? ""}</li>
+                                <li key={c.observation_id} className="tabular-nums">{c.display ?? "Result"}: {changeValue(c.prior_value, c.unit, c.prior_interpretation)} to {changeValue(c.new_value, c.unit, c.new_interpretation)}</li>
                               ))}
                             </ul>
                           )}

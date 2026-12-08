@@ -22,8 +22,8 @@ export async function changeLabRecord(expectedFacility: string, operation: Opera
   let result;
   switch (operation) {
     case "accession": {
-      // datetime-local carries no zone; the form labels it UTC.
-      const collected = new Date(`${field("collected")}Z`);
+      // shortcut: datetime-local carries no zone; read it as Pakistan wall time (+05:00, no DST), like MAR. Use the lab's zone once labs open elsewhere.
+      const collected = new Date(`${field("collected")}:00+05:00`);
       if (Number.isNaN(collected.getTime())) redirect(`${path}?err=invalid_argument`);
       result = await supabase.rpc("api_accession_lab_specimen", {
         p_facility_id: facility.id, p_service_request_id: field("order"), p_accession_barcode: field("barcode"),

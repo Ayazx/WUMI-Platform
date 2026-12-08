@@ -15,7 +15,7 @@ function flagBadgeClass(flag: string, critical: boolean): string {
   return "border-line-strong bg-raised text-ink-3";
 }
 
-const FLAG_LABELS: Record<string, string> = {
+export const FLAG_LABELS: Record<string, string> = {
   LL: "Critically low",
   HH: "Critically high",
   CRIT: "Critical",

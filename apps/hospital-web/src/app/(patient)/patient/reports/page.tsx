@@ -226,6 +226,18 @@ export default async function PatientReportsPage({
     }
   }
 
+  // D108: say what a correction changed, when and why, instead of a bare "Corrected" badge.
+  type Correction = { report_id: string; seq: number; kind: string; amended_at: string; lab: string | null; reason: string | null;
+    changes: { display?: string | null; unit?: string | null; prior_value?: string | null; new_value?: string | null }[] | null };
+  const correctedIds = reports.filter((r) => r.status === "amended" || r.status === "corrected").map((r) => r.id);
+  const correctionsByReport = new Map<string, Correction[]>();
+  if (correctedIds.length) {
+    const { data } = await supabase.rpc("api_list_report_corrections", { p_report_ids: correctedIds });
+    for (const c of ((data as { corrections?: Correction[] } | null)?.corrections ?? [])) {
+      correctionsByReport.set(c.report_id, [...(correctionsByReport.get(c.report_id) ?? []), c]);
+    }
+  }
+
   const obsByReport = new Map<string, ObservationRow[]>();
   for (const o of observations) {
     if (!o.diagnostic_report_id) continue;
@@ -375,6 +387,19 @@ export default async function PatientReportsPage({
                   </summary>
 
                   <div className="space-y-4 border-t border-line p-5">
+                    {(correctionsByReport.get(report.id) ?? []).map((c) => (
+                      <div key={c.seq} className="space-y-1 rounded-[var(--radius-sm)] border border-warn/35 bg-warn-surface px-4 py-3 text-sm text-ink-2">
+                        <p className="font-semibold text-ink">
+                          {c.kind === "corrected" ? "Corrected" : "Updated"} by {c.lab ?? "the laboratory"} on {formatTimestamp(c.amended_at)}
+                        </p>
+                        {(c.changes ?? []).map((ch, i) => (
+                          <p key={i} className="tabular-nums">
+                            {ch.display ?? "Result"} changed from {ch.prior_value ?? "—"} to {ch.new_value ?? "—"}{ch.unit ? ` ${ch.unit}` : ""}.
+                          </p>
+                        ))}
+                        {c.reason && <p>Reason given by the laboratory: {c.reason}</p>}
+                      </div>
+                    ))}
                     {(report.collected_at || report.specimen_type) && (
                       <dl className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-ink-3">
                         {report.collected_at && <div><dt className="font-semibold">Collected</dt><dd>{formatTimestamp(report.collected_at)}</dd></div>}

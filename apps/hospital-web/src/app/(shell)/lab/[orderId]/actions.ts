@@ -182,6 +182,23 @@ export async function holdLabOrder(formData: FormData) {
   redirect("/lab?ok=held");
 }
 
+/** Takes a held lab order off hold so results can be entered (D102). */
+export async function resumeLabOrder(formData: FormData) {
+  const orderId = String(formData.get("orderId") ?? "").trim();
+  const supabase = await createServerSupabase();
+
+  const { error } = await supabase.rpc("api_resume_service_request", {
+    p_service_request_id: orderId,
+  });
+  if (error) {
+    redirect(`/lab/${orderId}?err=${encodeURIComponent(publicErrorCode(error.message))}`);
+  }
+
+  revalidatePath("/lab");
+  revalidatePath(`/lab/${orderId}`);
+  redirect(`/lab/${orderId}?ok=resumed`);
+}
+
 /** Rejects a claimed lab order with a required clinical reason (min 10 chars). */
 export async function rejectLabOrder(formData: FormData) {
   const orderId = String(formData.get("orderId") ?? "").trim();

@@ -2,6 +2,8 @@ import { Banner } from "@/components/ui/banner";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { ResultFlag } from "@/components/ui/result-flag";
+import { controlClass, primaryButtonClass } from "@/components/pharmacy/copy";
 import { refusal } from "@/lib/errors";
 import { selectedFacility, selectedFacilityDetail } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -82,7 +84,7 @@ export default async function CriticalResultsPage({
           {items.length === 0 && <p className="text-sm text-ink-3">No critical alerts are visible for this facility.</p>}
           {items.map((item) => (
             <article key={item.alert_id} className="space-y-3 border-b border-line py-4 last:border-b-0">
-              <h3 className="font-semibold">{item.test ?? "Diagnostic result"}</h3>
+              <h3 className="font-semibold text-ink">{item.test ?? "Diagnostic result"}</h3>
               <p className="text-sm text-ink-3">{[item.patient_name, item.patient_app_id].filter(Boolean).join(" · ")}</p>
               <p className="text-sm">
                 {item.acknowledged_at
@@ -94,7 +96,7 @@ export default async function CriticalResultsPage({
                   {item.critical_values.map((reading) => (
                     <div key={reading.observation_id} className="flex flex-wrap gap-2">
                       <dt className="font-medium">{reading.analyte ?? "Analyte"}</dt>
-                      <dd>{[reading.value, reading.unit, reading.interpretation].filter(Boolean).join(" ") || "Value unavailable"}</dd>
+                      <dd className="flex flex-wrap items-center gap-2 tabular-nums">{[reading.value, reading.unit].filter(Boolean).join(" ") || "Value unavailable"}{reading.interpretation && <ResultFlag flag={reading.interpretation} />}</dd>
                     </div>
                   ))}
                 </dl>
@@ -108,14 +110,14 @@ export default async function CriticalResultsPage({
               {item.can_act && item.status !== "acknowledged" && (
                 <form action={acknowledgeResult}>
                   <input type="hidden" name="alertId" value={item.alert_id} />
-                  <SubmitButton>Acknowledge receipt</SubmitButton>
+                  <SubmitButton className={primaryButtonClass}>Acknowledge receipt</SubmitButton>
                 </form>
               )}
               {item.can_act && item.acknowledged_at && !item.follow_up_recorded_at && (
                 <form action={recordResultFollowUp} className="grid gap-2">
                   <input type="hidden" name="alertId" value={item.alert_id} />
                   <input type="hidden" name="acknowledgedAt" value={item.acknowledged_at} />
-                  <label className="grid gap-1 text-sm">
+                  <label className="grid gap-1 text-sm font-medium text-ink-2">
                     Clinical action taken
                     <textarea
                       name="action"
@@ -123,10 +125,10 @@ export default async function CriticalResultsPage({
                       minLength={10}
                       maxLength={4000}
                       rows={3}
-                      className="rounded-[var(--radius-sm)] border border-line bg-surface p-2"
+                      className={controlClass}
                     />
                   </label>
-                  <div><SubmitButton>Record follow-up</SubmitButton></div>
+                  <div><SubmitButton className={primaryButtonClass}>Record follow-up</SubmitButton></div>
                 </form>
               )}
             </article>

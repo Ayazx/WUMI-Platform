@@ -3,7 +3,7 @@ import { encounterClassLabel } from "@/lib/encounter-class";
 import { RoomingReadings } from "../../queue/rooming/readings";
 import type { RoomingRecord } from "../../queue/rooming/measurements";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
-import { ResultFlag } from "@/components/ui/result-flag";
+import { ABNORMAL_FLAGS, CRITICAL_FLAGS, FLAG_LABELS, ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
@@ -551,8 +551,13 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
   encounter: "Visit",
   observation: "Vital sign",
   condition: "Diagnosis",
+  diagnostic_report: "Lab report",
 };
-const ENTRY_STATUS_LABELS: Record<string, string> = { revoked: "cancelled", "in-progress": "in progress", "entered-in-error": "recorded in error", "on-hold": "on hold" };
+const ENTRY_STATUS_LABELS: Record<string, string> = { revoked: "cancelled", "in-progress": "in progress", "entered-in-error": "recorded in error", "on-hold": "on hold", registered: "awaiting results", partial: "provisional", preliminary: "provisional", final: "released" };
+function flagRank(flag: unknown): number {
+  const f = typeof flag === "string" ? flag.toUpperCase() : "";
+  return CRITICAL_FLAGS.has(f) ? 2 : ABNORMAL_FLAGS.has(f) ? 1 : 0;
+}
 
 export default async function PatientPage({
   params,
@@ -865,6 +870,16 @@ export default async function PatientPage({
 
   const items =
     (thread as { items?: Record<string, string>[] } | null)?.items ?? [];
+  // D108: a corrected lab report on this visit says what changed, when and why.
+  const correctedReportIds = items
+    .filter((it) => it.entry_type === "diagnostic_report" && (it.status === "corrected" || it.status === "amended"))
+    .map((it) => it.resource_id).filter(Boolean);
+  const reportCorrections = correctedReportIds.length
+    ? ((((await supabase.rpc("api_list_report_corrections", { p_report_ids: correctedReportIds })).data as
+        { corrections?: { report_id: string; seq: number; amended_at: string; lab: string | null; reason: string | null;
+          changes: { display?: string | null; unit?: string | null; prior_value?: string | null; new_value?: string | null }[] | null }[] } | null)
+        ?.corrections) ?? [])
+    : [];
   const meds = (formulary ?? []) as { code: string; display: string }[];
   const labFacilities = normalizeFacilities(labFacilitiesRaw);
   const pharmacyFacilities = normalizeFacilities(pharmacyFacilitiesRaw);
@@ -988,8 +1003,17 @@ export default async function PatientPage({
     },
     {
       label: "Recent results",
-      entries: Array.isArray(s.recent_results) ? s.recent_results.slice(0, 3).map((row) =>
-        String(row.code_display ?? row.display ?? row.title ?? "Recorded result")) : null,
+      // D105: a name alone hid a critical value; show value, flag and provisional state, critical first.
+      entries: Array.isArray(s.recent_results) ? [...s.recent_results]
+        .sort((a, b) => flagRank(b.interpretation) - flagRank(a.interpretation)).slice(0, 3).map((row) => {
+          const flag = typeof row.interpretation === "string" ? FLAG_LABELS[row.interpretation.toUpperCase()] : undefined;
+          return [
+            String(row.code_display ?? row.display ?? row.title ?? "Recorded result"),
+            row.value_quantity != null ? `${String(row.value_quantity)}${row.value_unit ? ` ${String(row.value_unit)}` : ""}` : null,
+            flag && flag !== "Normal" ? flag.toLowerCase() : null,
+            row.is_provisional === true ? "provisional" : null,
+          ].filter(Boolean).join(" · ");
+        }) : null,
     },
     {
       label: "Open referrals",
@@ -1533,6 +1557,18 @@ export default async function PatientPage({
 
               {draft && thread == null && (
                 <p role="status">The activity for this visit is unavailable.</p>
+              )}
+              {reportCorrections.length > 0 && (
+                <ul className="grid gap-2">
+                  {reportCorrections.map((c) => (
+                    <li key={`${c.report_id}-${c.seq}`} role="status"
+                      className="rounded-[var(--radius-sm)] border border-warn/35 bg-warn-surface px-5 py-3 text-sm leading-relaxed text-ink">
+                      <span className="font-semibold">{c.lab ?? "The laboratory"} corrected a result on {formatTimestamp(c.amended_at)}.</span>{" "}
+                      {(c.changes ?? []).map((ch) => `${ch.display ?? "Result"} changed from ${ch.prior_value ?? "—"} to ${ch.new_value ?? "—"}${ch.unit ? ` ${ch.unit}` : ""}.`).join(" ")}
+                      {c.reason ? ` Reason: ${c.reason}` : ""}
+                    </li>
+                  ))}
+                </ul>
               )}
               {declinedPrescriptions.length > 0 && (
                 <ul className="grid gap-2">

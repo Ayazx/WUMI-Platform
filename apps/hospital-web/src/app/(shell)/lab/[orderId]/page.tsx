@@ -11,6 +11,7 @@ import {
   FlaskConical,
   Lock,
   PauseCircle,
+  PlayCircle,
   ShieldAlert,
   XCircle,
 } from "lucide-react";
@@ -32,6 +33,7 @@ import { authoritativeRange } from "@/lib/lab-observations.mjs";
 import {
   holdLabOrder,
   rejectLabOrder,
+  resumeLabOrder,
   releaseReport,
   openLabAttachment,
   saveResults,
@@ -368,7 +370,7 @@ export default async function LabResultPage({
 
       {(sp.err || sp.ok || sp.notice === "already_final") && (
         <Banner tone={sp.err ? "danger" : sp.notice ? "warn" : "success"}>
-          {sp.err ? refusal(sp.err) : sp.notice === "already_final" ? "This report was already released." : sp.ok === "0" ? "No result values changed." : (/^\d+$/.test(sp.ok ?? "") ? `Saved ${sp.ok} result${sp.ok === "1" ? "" : "s"} to the draft.` : "Draft results saved.")}
+          {sp.err ? refusal(sp.err) : sp.notice === "already_final" ? "This report was already released." : sp.ok === "0" ? "No result values changed." : sp.ok === "resumed" ? "Order taken off hold. The ordering clinician was told." : (/^\d+$/.test(sp.ok ?? "") ? `Saved ${sp.ok} result${sp.ok === "1" ? "" : "s"} to the draft.` : "Draft results saved.")}
         </Banner>
       )}
 
@@ -478,7 +480,7 @@ export default async function LabResultPage({
                           defaultValue={prior?.value_quantity ?? ""} inputMode="decimal" aria-describedby={`lab-context-${code}`}
                           className="min-w-0 max-w-full flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 font-mono text-sm tabular-nums text-ink" />
                       )}
-                      {unit && <span className="text-sm text-ink-2">{unit}</span>}
+                      {unit && <span className="min-w-14 shrink-0 text-sm text-ink-2">{unit}</span>}
                     </div>
                     <div id={`lab-context-${code}`} className="space-y-1 text-sm text-ink-2">
                       <p>{prior ? `Saved range · ${savedRange(prior)}` : range ? `Catalog range ${range.low ?? "—"}–${range.high ?? "—"} ${range.unit ?? ""}` : "Reference range unavailable"}</p>
@@ -566,10 +568,23 @@ export default async function LabResultPage({
         <SectionCard
           title="Order actions"
           titleId="order-actions-heading"
-          description={active ? "Hold this order while awaiting clarification, or reject it with a clinical reason." : "The order is on hold. You may reject it with a clinical reason."}
+          description={active ? "Hold this order while awaiting clarification, or reject it with a clinical reason." : "The order is on hold. Resume it to enter results, or reject it with a clinical reason."}
           className="print:hidden"
         >
           <div className="space-y-5">
+            {order.status === "on-hold" && <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-band/40 px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-ink">Resume order</p>
+                <p className="mt-0.5 text-xs text-ink-3">Takes the order off hold so results can be entered, and tells the ordering clinician.</p>
+              </div>
+              <form action={resumeLabOrder} className="shrink-0">
+                <input type="hidden" name="orderId" value={orderId} />
+                <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3.5 py-2 text-xs font-semibold text-ink hover:bg-hover">
+                  <PlayCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Resume order</span>
+                </SubmitButton>
+              </form>
+            </div>}
             {active && <div className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-sm)] border border-line bg-band/40 px-4 py-3">
               <div className="min-w-0">
                 <p className="text-sm font-medium text-ink">Hold order</p>
