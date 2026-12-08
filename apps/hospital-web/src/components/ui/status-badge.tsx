@@ -31,6 +31,7 @@ const statuses: Record<
   resulted: { label: "Resulted", tone: "active" },
   signed: { label: "Signed", tone: "done" },
   dispensed: { label: "Dispensed", tone: "done" },
+  "on-hold": { label: "On hold", tone: "active" },
   refused: { label: "Refused", tone: "closed" },
   // prescription refills
   requested: { label: "Requested", tone: "open" },

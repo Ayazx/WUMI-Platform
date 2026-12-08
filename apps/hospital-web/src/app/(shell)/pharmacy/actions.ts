@@ -67,6 +67,33 @@ export async function dispensePrescription(formData: FormData) {
   const idempotencyKey =
     String(formData.get("idempotencyKey") ?? "").trim() || crypto.randomUUID();
 
+  const lotId = String(formData.get("lotId") ?? "").trim();
+  if (lotId) {
+    // Stock on record: dispense through the lot ledger so the balance falls and a recall can
+    // trace the recipient (Matrix D92). The RPC keeps step-up, the safety gate and fill accounting.
+    const facility = await requireActiveFacility(supabase);
+    const handover = formData.get("handoverRecipient") === "proxy" ? "proxy" : "patient";
+    const { data: lotResult, error: lotError } = await supabase.rpc("api_dispense_from_lot", {
+      p_facility_id: facility.organization_id,
+      p_medication_request_id: requestId,
+      p_lot_id: lotId,
+      p_quantity: quantity,
+      p_quantity_unit: unit,
+      p_counseling_confirmed: formData.get("counselingConfirmed") === "yes",
+      p_handover_recipient_type: handover,
+      p_proxy_relationship: handover === "proxy" ? String(formData.get("proxyRelationship") ?? "").trim() || null : null,
+      p_request_id: idempotencyKey,
+      p_stepup_password: String(formData.get("stepupPassword") ?? "") || null,
+      p_interaction_ack: ack.length > 0 ? ack : null,
+      p_interaction_override_note: String(formData.get("overrideNote") ?? "") || null,
+      p_expected_result_digest: expectedResultDigest,
+    });
+    if (lotError) redirect(`/pharmacy?err=${encodeURIComponent(publicErrorCode(lotError.message))}`);
+    if (lotResult?.ok !== true) redirect("/pharmacy?err=dispense_unconfirmed");
+    revalidatePath("/pharmacy");
+    redirect("/pharmacy?ok=dispensed");
+  }
+
   const { data: result, error } = await supabase.rpc("api_dispense_medication", {
     p_medication_request_id: requestId,
     p_quantity_value: quantity,

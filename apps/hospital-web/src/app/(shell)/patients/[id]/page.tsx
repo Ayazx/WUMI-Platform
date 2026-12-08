@@ -552,7 +552,7 @@ const ENTRY_TYPE_LABELS: Record<string, string> = {
   observation: "Vital sign",
   condition: "Diagnosis",
 };
-const ENTRY_STATUS_LABELS: Record<string, string> = { revoked: "cancelled", "in-progress": "in progress", "entered-in-error": "recorded in error" };
+const ENTRY_STATUS_LABELS: Record<string, string> = { revoked: "cancelled", "in-progress": "in progress", "entered-in-error": "recorded in error", "on-hold": "on hold" };
 
 export default async function PatientPage({
   params,
@@ -704,6 +704,13 @@ export default async function PatientPage({
   const draftAuthor = draft
     ? (await supabase.rpc("api_get_encounter_visit", { p_encounter_id: draft.id })).data?.is_author === true
     : false;
+  // The pharmacist's decline reason reaches the prescriber on their own visit (Matrix D88).
+  const declinedPrescriptions: { id: string; medication: string | null; reason: string | null }[] =
+    draftAuthor
+      ? (((await supabase.rpc("api_list_declined_prescriptions", { p_encounter_id: draft!.id })).data as
+          | { id: string; medication: string | null; reason: string | null }[]
+          | null) ?? [])
+      : [];
 
   const [
     writePermissions,
@@ -1526,6 +1533,22 @@ export default async function PatientPage({
 
               {draft && thread == null && (
                 <p role="status">The activity for this visit is unavailable.</p>
+              )}
+              {declinedPrescriptions.length > 0 && (
+                <ul className="grid gap-2">
+                  {declinedPrescriptions.map((d) => (
+                    <li
+                      key={d.id}
+                      role="status"
+                      className="rounded-[var(--radius-sm)] border border-warn/35 bg-warn-surface px-5 py-3 text-sm leading-relaxed text-ink"
+                    >
+                      <span className="font-semibold">
+                        The pharmacy declined {d.medication ?? "a prescription"}.
+                      </span>{" "}
+                      {d.reason ? `Pharmacist's note: ${d.reason}` : "The pharmacist left no note."}
+                    </li>
+                  ))}
+                </ul>
               )}
               {draft && items.length > 0 && (
                 <section className="overflow-hidden rounded-[var(--radius-md)] border border-line bg-raised shadow-[var(--lift-sm)]">

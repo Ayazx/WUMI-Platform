@@ -25,7 +25,7 @@ import {
   manageOperationalHold,
   reviewPrescriptionRefill,
 } from "./actions";
-import { DispenseForm } from "./dispense-form";
+import { DispenseForm, type DispensableLot } from "./dispense-form";
 import { readDispenseDraft, readMedicationSafety, type DispenseDraft, reasonOptions, type MedicationFinding, type MedicationSafety } from "@/lib/pharmacy-ack.mjs";
 
 export const instant = false;
@@ -170,6 +170,7 @@ export default async function PharmacyPage({
     }));
   }
   const fills = new Map<string, DispenseDraft | null>();
+  const lots = new Map<string, DispensableLot[]>();
   const safety = new Map<string, MedicationSafety | null>();
   if (!refillsView) {
     await Promise.all(rows.filter((r) => r.accepted && r.status === "active").map(async (r) => {
@@ -180,6 +181,13 @@ export default async function PharmacyPage({
         } else if (prescription) {
           const result = await supabase.rpc("api_get_dispense_draft", { p_medication_request_id: r.id });
           fills.set(r.id, result.error ? null : readDispenseDraft(result.data, r.id));
+        }
+        // Stock this claim can be dispensed from; none means the untracked path (Matrix D92).
+        if (activeFacility) {
+          const lotRes = await supabase.rpc("api_list_dispensable_lots", {
+            p_facility_id: activeFacility.organization_id, p_medication_request_id: r.id,
+          });
+          lots.set(r.id, Array.isArray(lotRes.data) ? lotRes.data as DispensableLot[] : []);
         }
         const check = await supabase.rpc("api_check_medication_safety", { p_medication_request_id: r.id });
         safety.set(r.id, check.error ? null : readMedicationSafety(check.data));
@@ -283,7 +291,7 @@ export default async function PharmacyPage({
                               <FindingList findings={check.major} requestId={r.id} />
                             </div>}
                             <div className="min-w-0 [&_input]:min-w-0 [&_input]:max-w-full [&_select]:max-w-full">
-                              <DispenseForm formId={formId} requestId={r.id} expectedResultDigest={check.digest} balance={fill.balance} dispenseUnit={fill.unit}
+                              <DispenseForm formId={formId} requestId={r.id} expectedResultDigest={check.digest} balance={fill.balance} dispenseUnit={fill.unit} lots={lots.get(r.id) ?? []}
                                 action={dispensePrescription} hasMajorFindings={state === "review"} />
                             </div>
                           </div>}

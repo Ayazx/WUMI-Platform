@@ -80,6 +80,14 @@ const human: Record<string, string> = {
   invalid_phone: "Enter a valid phone number.",
   cnic_matches_existing_record:
     "A patient record with this CNIC already exists at this facility.",
+  // Pharmacy stock lots (Matrix D92)
+  insufficient_stock: "That lot does not hold enough stock for this quantity. Choose another lot or dispense less.",
+  lot_not_available: "That lot is quarantined or used up. Choose another lot.",
+  lot_expired: "That lot has expired and cannot be dispensed. Choose another lot.",
+  lot_not_found: "That lot is not in this pharmacy's stock. Refresh and choose again.",
+  counseling_not_confirmed: "Confirm that you counselled the patient before handing the medicine over.",
+  proxy_details_required: "Say how the person collecting is related to the patient.",
+  formulation_unverifiable: "That lot is a different product from the one prescribed.",
   // Lab
   incomplete_lab_panel: "Complete all required measurements in the configured units before releasing this report.",
   empty_report: "A report with no results cannot be released. Enter at least one value.",

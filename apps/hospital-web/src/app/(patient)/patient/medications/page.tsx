@@ -86,13 +86,16 @@ type MedicalInfoPayload = {
 const INPUT_CLASS =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:border-accent-ink focus:outline-none";
 
+// Prescribers pick from these four codes (patients/[id]/actions.ts); patients read the plain words (Matrix D90).
+const FREQUENCY_WORDS: Record<string, string> = { OD: "once daily", BD: "twice daily", TDS: "three times daily", QID: "four times daily" };
+
 function formatDosage(rx: MedicationRequestRow): string {
   const parts: string[] = [];
   if (rx.dose_quantity != null) {
     parts.push(`${rx.dose_quantity}${rx.dose_unit ? ` ${rx.dose_unit}` : ""}`);
   }
   if (rx.route) parts.push(rx.route);
-  if (rx.frequency) parts.push(rx.frequency);
+  if (rx.frequency) parts.push(FREQUENCY_WORDS[rx.frequency] ?? rx.frequency);
   if (rx.duration_days != null) parts.push(`${rx.duration_days} days`);
   return parts.join(" · ") || "As directed by prescriber";
 }

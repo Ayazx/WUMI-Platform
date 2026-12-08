@@ -310,7 +310,7 @@ function PrescriptionRefillsCard({
                       {med.refillsAllowed != null && (
                         <span className="font-mono tabular-nums">
                           {" "}
-                          · {med.refillsAllowed} refills allowed
+                          · {med.refillsAllowed} {med.refillsAllowed === 1 ? "refill" : "refills"} allowed
                         </span>
                       )}
                     </p>
