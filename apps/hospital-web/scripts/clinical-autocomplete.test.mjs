@@ -113,3 +113,10 @@ test("specialty packs scope suggestions accurately and prioritize facility overr
   assert.equal(specialtyForVisitTemplate("dental-focused"), "dental");
   assert.equal(specialtyForVisitTemplate("acute-gp"), "general_practice");
 });
+
+test("specialty packs fall back to general-practice phrases after their own", () => {
+  const peds = suggestClinicalPhrases({ input: "left whee", specialty: "pediatrics", fieldKey: "examFindings" });
+  assert.ok(peds.some((s) => s.completion === "left wheeze"));
+  const own = suggestClinicalPhrases({ input: "ORS", specialty: "pediatrics", fieldKey: "advice" });
+  assert.equal(own[0].specialty, "pediatrics");
+});

@@ -98,10 +98,12 @@ export function ClinicalAutocompleteInput({
       setActiveIndex(-1);
     } else if (
       ((event.key === "Tab" && !event.shiftKey) || event.key === "Enter") &&
-      activeOption
+      options.length > 0
     ) {
+      // With nothing highlighted, Tab/Enter take the top suggestion (as the field hint says)
+      // instead of moving on or submitting the visit note.
       event.preventDefault();
-      accept(activeOption.completion);
+      accept((activeOption ?? options[0]).completion);
     }
   }
 

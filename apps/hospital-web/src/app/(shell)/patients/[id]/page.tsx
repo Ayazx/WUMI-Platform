@@ -1,4 +1,5 @@
 import { formatTimestamp } from "@/lib/clinic-time";
+import { encounterClassLabel } from "@/lib/encounter-class";
 import { RoomingReadings } from "../../queue/rooming/readings";
 import type { RoomingRecord } from "../../queue/rooming/measurements";
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
@@ -1492,7 +1493,7 @@ export default async function PatientPage({
                           {it.entry_type?.replace("_", " ")}
                         </span>
                         <span className="font-medium text-ink-2">
-                          {it.title}
+                          {it.entry_type === "encounter" ? encounterClassLabel(it.title) : it.title}
                         </span>
                         <span className="ml-auto font-mono text-[11px] uppercase text-ink-4">
                           {it.status}

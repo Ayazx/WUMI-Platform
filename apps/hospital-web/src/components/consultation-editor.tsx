@@ -58,9 +58,10 @@ function TermInput({ name, id, initial, kind, describedBy }: {
       event.preventDefault();
       setDismissed(true);
       setActive(-1);
-    } else if ((event.key === "Tab" && !event.shiftKey || event.key === "Enter") && current) {
+    } else if ((event.key === "Tab" && !event.shiftKey || event.key === "Enter") && options.length) {
+      // As in ClinicalAutocompleteInput: with nothing highlighted, take the top suggestion.
       event.preventDefault();
-      accept(current.completion);
+      accept((current ?? options[0]).completion);
     }
   }
 

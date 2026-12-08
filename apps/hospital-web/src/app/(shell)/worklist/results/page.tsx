@@ -49,7 +49,7 @@ export default async function CriticalResultsPage({
   const facility = await selectedFacility(client);
   const { data, error } = facility
     ? await client.rpc("api_list_critical_follow_up_queue", { p_organization_id: facility.organization_id, p_limit: pageLimit })
-    : { data: null, error: { message: "not_authorized" } };
+    : { data: null, error: null };
   const items = (Array.isArray(data?.items) ? data.items : []) as CriticalResult[];
   const timeZone = facility ? (await selectedFacilityDetail(client))?.timezone : undefined;
 
@@ -70,7 +70,9 @@ export default async function CriticalResultsPage({
       )}
       {query.ok === "acknowledged" && <Banner tone="success">Receipt acknowledged. Record clinical follow-up after the action is taken.</Banner>}
       {query.ok === "recorded" && <Banner tone="success">Clinical follow-up recorded.</Banner>}
-      {error ? (
+      {!facility ? (
+        <Banner tone="warn">Choose the facility you are working at with Switch facility at the top, then its critical results appear here.</Banner>
+      ) : error ? (
         <Banner tone="danger">{refusal(error.message)}</Banner>
       ) : (
         <SectionCard title="Recent critical alerts">

@@ -1,4 +1,5 @@
 import styles from "@/components/ui/desk-table.module.css";
+import { encounterClassLabel } from "@/lib/encounter-class";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -116,6 +117,7 @@ const formatTimestamp = (iso: string | null | undefined) => {
     hour: "2-digit",
     minute: "2-digit",
     hour12: false,
+    timeZone: "Asia/Karachi", // shortcut: one clinic time zone, as in lib/clinic-time.ts
   }).format(parsed);
 };
 
@@ -173,7 +175,7 @@ export default async function WorklistPage({
       ? supabase.rpc("api_get_clinician_worklist", {
           p_organization_id: facility.organization_id,
         })
-      : Promise.resolve({ data: null, error: { message: "not_authorized" } }),
+      : Promise.resolve({ data: null, error: null }),
     supabase.rpc("api_get_my_provider_badge"),
     facility
       ? supabase
@@ -284,6 +286,9 @@ export default async function WorklistPage({
           {sp.err === "referral_response_changed" ? "The referral response has changed. Review the current response." : refusal(sp.err)}
         </Banner>
       )}
+      {!facility && (
+        <Banner tone="warn">Choose the facility you are working at with Switch facility at the top, then your work appears here.</Banner>
+      )}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
       {referralsRes.unavailable && <Banner tone="warn">Referrals could not be loaded. Refresh to try again.</Banner>}
@@ -292,9 +297,9 @@ export default async function WorklistPage({
           <EmptyState
             icon={<ClipboardCheck className="h-5 w-5" aria-hidden="true" />}
             title="Your worklist is clear"
-            description="No draft encounters, open orders, or patients seen today yet. Look up a patient or check today's schedule to begin."
-            actionHref="/reception"
-            actionLabel="Find patient"
+            description="No draft encounters, open orders, or patients seen today yet. Checked-in patients wait in the waiting room."
+            actionHref="/queue"
+            actionLabel="Open waiting room"
           />
         </SectionCard>
       ) : (
@@ -330,7 +335,7 @@ export default async function WorklistPage({
                           {enc.patient_app_id ?? "—"}
                         </td>
                         <td role="cell" data-label="Visit type" className="whitespace-nowrap px-4 py-3 text-ink-2">
-                          {enc.class_display ?? enc.class_code ?? "Outpatient"}
+                          {enc.class_display ?? encounterClassLabel(enc.class_code)}
                         </td>
                         <td role="cell" data-label="Started" className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink-3">
                           {formatTimestamp(enc.period_start)}

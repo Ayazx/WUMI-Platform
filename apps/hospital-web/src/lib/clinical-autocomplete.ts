@@ -189,7 +189,8 @@ export function suggestClinicalPhrases({
   }
 
   const pool = [...customEntries, ...CLINICAL_VOCABULARY_PACK].filter(
-    (entry) => entry.specialty === specialty && entry.fieldKey === fieldKey,
+    // Specialty packs are small: general-practice phrases follow the pack's own as a fallback.
+    (entry) => (entry.specialty === specialty || entry.specialty === "general_practice") && entry.fieldKey === fieldKey,
   );
 
   const seen = new Set<string>();
@@ -211,6 +212,8 @@ export function suggestClinicalPhrases({
   }
 
   matches.sort((a, b) => {
+    const aOwn = a.entry.specialty === specialty;
+    if (aOwn !== (b.entry.specialty === specialty)) return aOwn ? -1 : 1;
     if (a.exactPrefix !== b.exactPrefix) return a.exactPrefix ? -1 : 1;
     const aOverride = Boolean(a.entry.facilityOverride);
     const bOverride = Boolean(b.entry.facilityOverride);

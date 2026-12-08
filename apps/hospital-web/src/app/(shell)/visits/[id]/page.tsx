@@ -1,4 +1,5 @@
 import { dentalStageButton, dentalStageWorkspaceEnabled } from "@/lib/dental-stage";
+import { encounterClassLabel } from "@/lib/encounter-class";
 import { ResultFlag } from "@/components/ui/result-flag";
 import Link from "next/link";
 import {
@@ -206,7 +207,7 @@ export default async function VisitPage({
         title="Visit summary"
         titleId="visit-summary-heading"
         description={
-          visit.class ? `Encounter class: ${visit.class}` : undefined
+          visit.class ? `Visit type: ${encounterClassLabel(visit.class)}` : undefined
         }
         action={
           <span className="font-mono text-xs tabular-nums text-ink-3">

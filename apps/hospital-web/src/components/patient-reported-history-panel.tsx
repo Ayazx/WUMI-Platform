@@ -44,6 +44,22 @@ const URGENCY_LABEL: Record<string, string> = {
   self_care_information: "Self-care information",
 };
 
+// Short clinician labels for the symptom navigator's question bank (authz.symptom_question_bank).
+const SYMPTOM_FIELDS: [key: string, label: string, values?: Record<string, string>][] = [
+  ["age_band", "Age", { child_under_5: "under 5", child_5_12: "5 to 12", teen_13_17: "13 to 17", adult_18_64: "18 to 64", older_65_plus: "65 or older" }],
+  ["sex", "Sex"],
+  ["pregnant", "Could be pregnant"],
+  ["duration", "Going on for", { today: "started today", days_1_3: "1 to 3 days", days_4_7: "4 to 7 days", weeks_1_4: "1 to 4 weeks", over_1_month: "more than a month" }],
+  ["severity", "Severity now (0 to 10)"],
+  ["fever", "Fever"],
+];
+
+function symptomAnswerLines(answers: Record<string, unknown> = {}): string[] {
+  return SYMPTOM_FIELDS.filter(([k]) => answers[k] !== undefined && answers[k] !== null && answers[k] !== "").map(
+    ([k, label, values]) => `${label}: ${values?.[String(answers[k])] ?? valueLabel(String(answers[k]))}`,
+  );
+}
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const RETURN_RE = /^\/(visits|patients)\/[0-9a-f-]{36}(\?visit=[0-9a-f-]{36})?$/i;
 const ACTIONS = ["confirm", "refute"] as const;
@@ -109,7 +125,8 @@ function answerLines(answers: Record<string, unknown> = {}): string[] {
     .filter(([k, v]) => k !== "protect" && v !== "has_items" && v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => {
       const text = Array.isArray(v) ? v.map((x) => valueLabel(String(x))).join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : valueLabel(String(v));
-      return `${fieldLabel(k)}: ${text}`;
+      const label = fieldLabel(k);
+      return `${label}${label.endsWith("?") ? "" : ":"} ${text}`;
     });
 }
 
@@ -196,11 +213,11 @@ export async function PatientReportedHistoryPanel({ patientId }: { patientId: st
                 <p className="break-words">
                   {s.category_label ?? "Symptoms"}
                   {s.urgency && <> · Navigator urgency: {URGENCY_LABEL[s.urgency] ?? s.urgency}</>}
-                  {s.specialty_codes && s.specialty_codes.length > 0 && <> · Suggested: {s.specialty_codes.join(", ")}</>}
+                  {s.specialty_codes && s.specialty_codes.length > 0 && <> · Suggested: {s.specialty_codes.map(valueLabel).join(", ")}</>}
                 </p>
-                {answerLines(s.answers).length > 0 && <p className="text-xs text-ink-2">{answerLines(s.answers).join(" · ")}</p>}
+                {symptomAnswerLines(s.answers).length > 0 && <p className="text-xs text-ink-2">{symptomAnswerLines(s.answers).join(" · ")}</p>}
                 <p className="text-xs text-ink-3">
-                  Reported by the patient{s.shared_at ? ` on ${new Date(s.shared_at).toLocaleDateString("en-GB", { timeZone: "Asia/Karachi" })}` : ""}. Guidance only, not a diagnosis.
+                  Reported by the patient{s.shared_at ? ` on ${fmtDate(s.shared_at)}` : ""}. Guidance only, not a diagnosis.
                 </p>
               </li>
             ))}
