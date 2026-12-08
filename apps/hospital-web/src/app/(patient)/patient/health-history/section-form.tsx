@@ -49,6 +49,16 @@ function visible(section: IntakeSection, field: string, row: Row, answers: Row):
 
 type FieldProps = { id: string; name: string; spec: Spec; value: unknown; invalid: boolean; onChange: (v: unknown) => void };
 
+/** Says what a valid answer looks like, per schema type, instead of a bare "check this". */
+const FIX_HINT: Record<string, (spec: Spec) => string> = {
+  phone: () => "Enter a phone number with at least 7 digits, for example 0300 1234567.",
+  past_date: () => "Enter a date that is not in the future.",
+  recent_date: () => "Enter a date within the last 12 months.",
+  year: () => "Enter a year between 1900 and this year.",
+  int: (spec) => `Enter a whole number from ${spec.min ?? 0} to ${spec.max ?? 0}.`,
+  text: (spec) => `Keep this answer under ${spec.max ?? 0} characters.`,
+};
+
 // aria-invalid alone left a radio group (e.g. allergy Type) looking fine under the "needs a look" banner.
 function Field(props: FieldProps) {
   return (
@@ -56,7 +66,7 @@ function Field(props: FieldProps) {
       <FieldControl {...props} />
       {props.invalid && (
         <p className="mt-1 text-sm font-medium text-danger">
-          {blank(props.value) ? "This answer is needed." : "Check this answer."}
+          {blank(props.value) ? "This answer is needed." : (FIX_HINT[props.spec.type]?.(props.spec) ?? "Check this answer.")}
         </p>
       )}
     </div>
@@ -189,6 +199,11 @@ function CodedName({
             onChange({ display: e.target.value || undefined, code_system: undefined, code_code: undefined });
           }} />
       </label>
+      {invalid && (
+        <p className="mt-1 text-sm font-medium text-danger">
+          {system ? "Pick a match from the list, or describe it in your own words." : "Describe it in your own words."}
+        </p>
+      )}
       <p id={`${listId}-hint`} className="mt-1 text-xs text-ink-3">
         {coded
           ? `Matched to the list: ${String(row.display)}`
@@ -261,6 +276,10 @@ export function SectionForm(props: {
         ? (keyField ? keyedRows : items)
             .filter((r) => !keyField || !blank(r[section === "lifestyle" ? "answer" : "status"]))
             .map((r) => clean(Object.fromEntries(Object.entries(r).filter(([k]) => visible(section, k, r, answers)))))
+            // A condition picked from the short list names itself; the patient need not type it again.
+            .map((r) => (blank(r.display) && !blank(r.condition_key) && r.condition_key !== "other"
+              ? { ...r, display: valueLabel(String(r.condition_key)) }
+              : r))
         : [];
       out.items = kept;
     }

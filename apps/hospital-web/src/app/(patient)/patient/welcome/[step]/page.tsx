@@ -19,6 +19,7 @@ import {
   requestInPersonClaim,
   saveMinimumIdentity,
 } from "../actions";
+import { IdentityCheck } from "./identity-check";
 
 export const instant = false;
 
@@ -339,6 +340,7 @@ export default async function WelcomeStepPage({
           <form action={saveMinimumIdentity} className="space-y-4">
             <RequestId />
             <Hidden name="then" value={sp.then === "defer" ? "defer" : ""} />
+            <IdentityCheck />
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label htmlFor="givenName" className="mb-1.5 block text-sm font-medium text-ink">First name</label>

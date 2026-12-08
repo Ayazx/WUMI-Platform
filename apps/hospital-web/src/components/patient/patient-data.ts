@@ -32,6 +32,8 @@ export type PatientSelfProfile = {
 export type PatientContextResult = {
   userId: string;
   email: string | null;
+  /** The name typed at sign-up; shown until a patient profile has a name. */
+  accountName: string | null;
   patient: PatientSelfProfile | null;
   error: string | null;
 };
@@ -58,13 +60,13 @@ function toBaseVersion(updatedAt: string | null): number {
 
 export function formatPatientFullName(
   patient: Pick<PatientSelfProfile, "given_name" | "family_name"> | null,
-  fallbackEmail?: string | null,
+  fallback?: string | null,
 ): string {
   const parts = [patient?.given_name, patient?.family_name]
     .map((s) => (s ?? "").trim())
     .filter(Boolean);
   if (parts.length > 0) return parts.join(" ");
-  if (fallbackEmail) return fallbackEmail.split("@")[0] || "Wumi Patient";
+  if (fallback) return (fallback.includes("@") ? fallback.split("@")[0] : fallback) || "Wumi Patient";
   return "Wumi Patient";
 }
 
@@ -107,7 +109,8 @@ export function formatShortDate(value: string | null | undefined): string {
     month: "short",
     day: "numeric",
     year: "numeric",
-    timeZone: "UTC",
+    // A plain date has no time zone; an instant is shown on the clinic's day.
+    timeZone: value.length > 10 ? "Asia/Karachi" : "UTC",
   });
 }
 
@@ -117,7 +120,7 @@ export function formatChartLabel(iso: string): string {
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
-    timeZone: "UTC",
+    timeZone: iso.length > 10 ? "Asia/Karachi" : "UTC",
   });
 }
 
@@ -213,6 +216,7 @@ export const readCachedPatientContext = cache(
     return {
       userId: user.id,
       email: user.email ?? null,
+      accountName: typeof user.user_metadata?.full_name === "string" && user.user_metadata.full_name.trim() ? user.user_metadata.full_name.trim() : null,
       patient,
       error,
     };

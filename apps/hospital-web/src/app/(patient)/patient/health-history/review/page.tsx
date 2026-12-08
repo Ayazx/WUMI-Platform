@@ -21,7 +21,7 @@ export default async function HealthHistoryReviewPage({ searchParams }: { search
       <PageHeader
         backHref={`/patient/health-history${q}`}
         backLabel="All sections"
-        kicker={`Step 15 of 15`}
+        kicker="Last step"
         title="Review and submit"
         subtitle="Check each section, then send it to your care team. You can change answers after sending."
       />

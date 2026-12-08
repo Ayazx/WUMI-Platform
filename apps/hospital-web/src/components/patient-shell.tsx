@@ -43,7 +43,7 @@ export async function PatientShell({ children }: { children: React.ReactNode }) 
     (c) => c.status === "proposed",
   ).length;
 
-  const fullName = formatPatientFullName(ctx.patient, ctx.email);
+  const fullName = formatPatientFullName(ctx.patient, ctx.accountName ?? ctx.email);
   const profileUnavailable = !ctx.patient && Boolean(ctx.error);
 
   return (

@@ -85,7 +85,7 @@ export default async function PatientInsightsPage({
 
   const ctx = await readCachedPatientContext();
   const patient = ctx?.patient ?? null;
-  const fullName = formatPatientFullName(patient, ctx?.email);
+  const fullName = formatPatientFullName(patient, ctx?.accountName ?? ctx?.email);
 
   const supabase = await createServerSupabase();
   const setupCard = ctx?.error ? null : onboardingCard(await readOnboardingState(supabase));

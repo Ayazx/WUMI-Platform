@@ -63,7 +63,7 @@ export default async function ReceptionIntakeListPage({ searchParams }: { search
                     </td>
                     <td className="px-5 py-2.5 text-ink-2">
                       {r.arrived_at ? "In waiting room" : r.appointment_start
-                        ? new Date(r.appointment_start).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })
+                        ? new Date(r.appointment_start).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" })
                         : "—"}
                     </td>
                     <td className="px-5 py-2.5 font-mono text-xs tabular-nums text-ink-2">{r.intake_progress_pct}%</td>

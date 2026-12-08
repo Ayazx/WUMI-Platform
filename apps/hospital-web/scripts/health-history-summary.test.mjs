@@ -50,3 +50,12 @@ test("highlights: names, plain status, skipped, protected conditions, not answer
   const fresh = { ...intake, sections: [section("allergies", "skipped"), section("conditions", "not_started")] };
   assert.deepEqual(intakeHighlights(fresh).map((h) => h.text), ["Skipped", null, null]);
 });
+
+test("read-back keeps the form's order although jsonb re-sorts keys and rows", () => {
+  // jsonb returns shorter keys first: "activity" before "answer".
+  assert.deepEqual(describeItem("lifestyle", { activity: "moderate", answer: "current", item_key: "physical_activity" }).details.map((d) => d.label)[0], "Your answer");
+  const s = describeSection("lifestyle", section("lifestyle", "completed", { answers: {}, items: [
+    { item_key: "sleep", answer: "unknown" }, { item_key: "tobacco_smoked", answer: "never" },
+  ] }));
+  assert.deepEqual(s.items.map((i) => i.title), ["Cigarettes or bidi", "Sleep"]);
+});

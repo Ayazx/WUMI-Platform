@@ -29,6 +29,7 @@ import { encodeQrMatrix, qrMatrixToSvgPath } from "@/lib/qr-svg";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { loadIntake } from "../health-history/intake-data";
 import { IntakeHighlights } from "../health-history/intake-views";
+import { intakeHighlights } from "../health-history/summary";
 import { regenerateCardToken } from "./actions";
 
 export const instant = false;
@@ -99,7 +100,7 @@ export default async function PatientCardPage({
 
   const cnicRaw =
     patient?.identifiers.find((i) => i.type === "cnic")?.value ?? null;
-  const fullName = formatPatientFullName(patient, ctx?.email);
+  const fullName = formatPatientFullName(patient, ctx?.accountName ?? ctx?.email);
 
   const token = patient?.card_token?.trim();
   const qrData =
@@ -343,7 +344,8 @@ export default async function PatientCardPage({
                                 ),
                               ),
                             ].join(", ")
-                          : "None reported"}
+                          : // "None reported" read as "no known allergies" before the patient had answered.
+                            ((intake && intakeHighlights(intake).find((h) => h.key === "allergies")?.text) ?? "Not answered yet")}
                     </p>
                   </div>
                 </div>

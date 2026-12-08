@@ -300,7 +300,13 @@ export default async function PatientProfilePage({
                           className="h-3.5 w-3.5 text-tide"
                           aria-hidden="true"
                         />
-                        <span>Leave both blank to clear</span>
+                        {patient ? (
+                          <span>Leave both blank to clear</span>
+                        ) : (
+                          <span>
+                            Save your <Link href="/patient/profile?section=personal" className="font-medium text-accent-ink underline">personal details</Link> first.
+                          </span>
+                        )}
                       </span>
                       <SubmitButton
                         disabled={!patient}

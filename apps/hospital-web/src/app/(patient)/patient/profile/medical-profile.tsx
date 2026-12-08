@@ -19,7 +19,7 @@ export async function MedicalProfile() {
   const started = intake.sections.some((s) => s.status !== "not_started");
   const next = firstOpenSection(intake);
   const sentOn = intake.submitted_at
-    ? new Date(intake.submitted_at).toLocaleDateString("en-GB", { dateStyle: "medium" })
+    ? new Date(intake.submitted_at).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "Asia/Karachi" })
     : null;
 
   return (

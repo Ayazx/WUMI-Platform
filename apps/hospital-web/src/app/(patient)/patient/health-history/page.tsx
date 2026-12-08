@@ -28,7 +28,7 @@ export default async function HealthHistoryPage({ searchParams }: { searchParams
         <>
           {intake.submitted_at && (
             <p className="text-sm text-ink-2">
-              Last sent on {new Date(intake.submitted_at).toLocaleDateString("en-GB", { dateStyle: "medium" })}. You can still update any section and send again.
+              Last sent on {new Date(intake.submitted_at).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "Asia/Karachi" })}. You can still update any section and send again.
             </p>
           )}
           {!forId && intake.sections.some((s) => s.status !== "not_started") && (

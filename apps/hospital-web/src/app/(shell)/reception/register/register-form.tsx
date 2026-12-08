@@ -31,6 +31,11 @@ const LABEL_CLASS =
 
 const blankFields = { givenName: "", familyName: "", birthDate: "", cnic: "", gender: "", phone: "", email: "" };
 
+const DUPLICATE_REASON: Record<string, string> = {
+  phone_surname_birth_date: "Same phone number, family name and date of birth",
+  name_birth_date: "Same full name and date of birth",
+};
+
 export function RegisterForm() {
   const [session, setSession] = useState(0);
   return <RegistrationSession key={session} onNew={() => setSession((value) => value + 1)} />;
@@ -147,15 +152,15 @@ function RegistrationSession({ onNew }: { onNew: () => void }) {
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
               <span className="font-mono text-xs font-semibold uppercase tracking-[0.08em]">
-                Possible duplicate ({dupes.count}):
+                Possible duplicate: {dupes.count === 1 ? "1 record" : `${dupes.count} records`} at this facility
               </span>
               {dupes.reasons.map((r) => (
                 <p key={r} className="mt-1 text-sm">
-                  {r}
+                  {DUPLICATE_REASON[r] ?? "Some details match an existing record"}
                 </p>
               ))}
               <p className="mt-2 text-xs text-ink-2">
-                Review the match above. Choose “Register anyway” only if this is a different patient.
+                Search for the patient by CNIC or health card and open the existing record. Choose “Register anyway” only if this is a different person.
               </p>
             </div>
           </div>

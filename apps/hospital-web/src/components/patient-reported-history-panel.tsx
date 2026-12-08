@@ -48,7 +48,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RETURN_RE = /^\/(visits|patients)\/[0-9a-f-]{36}(\?visit=[0-9a-f-]{36})?$/i;
 const ACTIONS = ["confirm", "refute"] as const;
 
-const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium" }) : "");
+const fmtDate = (iso?: string) => (iso ? new Date(iso).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "Asia/Karachi" }) : "");
 
 async function backTo(): Promise<string> {
   const ref = (await headers()).get("referer");

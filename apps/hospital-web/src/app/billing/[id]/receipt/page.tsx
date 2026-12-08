@@ -33,7 +33,7 @@ type Invoice = {
 };
 
 const when = (iso: string | null) =>
-  iso ? new Date(iso).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short" }) : "—";
+  iso ? new Date(iso).toLocaleString("en-PK", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Karachi" }) : "—";
 
 /**
  * The receipt is a VIEW of the invoice as of its payments — deliberately no receipts table,

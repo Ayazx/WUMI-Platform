@@ -5,6 +5,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { PageHeader } from "@/components/ui/page-header";
 import { SectionCard } from "@/components/ui/section-card";
 import { SubmitButton } from "@/components/ui/submit-button";
+import { formatTimestamp } from "@/lib/clinic-time";
 import { refusal } from "@/lib/errors";
 import { selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
@@ -64,7 +65,7 @@ export default async function ReceptionClaimsPage({
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <p className="text-sm font-semibold text-ink">{claim.display_name_masked ?? "Patient"}</p>
                   <p className="font-mono text-xs tabular-nums text-ink-3">
-                    {claim.app_id} · asked {new Date(claim.requested_at).toLocaleDateString("en-PK")}
+                    {claim.app_id} · asked {formatTimestamp(claim.requested_at)}
                   </p>
                 </div>
                 <form action={completeInPersonClaim} className="mt-3 space-y-3">

@@ -36,7 +36,11 @@ function format(value: unknown, spec: Spec | undefined): string {
 }
 
 function lines(row: Row, specs: Record<string, Spec>, skip: Set<string>): Line[] {
+  // Saved payloads come back from jsonb with keys re-sorted; read back in the form's order.
+  const order = Object.keys(specs);
+  const rank = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
   return Object.entries(row)
+    .sort(([a], [b]) => rank(a) - rank(b))
     .filter(([k, v]) => !HIDDEN.has(k) && !skip.has(k) && !blank(v))
     // Form hints such as "(for example 500 mg)" or "(optional)" are noise when reading back.
     .map(([k, v]) => ({ label: fieldLabel(k).replace(/\s*\((for example|optional)[^)]*\)/, ""), value: format(v, specs[k]) }));
@@ -65,6 +69,16 @@ export function describeItem(section: IntakeSection, row: Row): ItemSummary {
   return { title, details: lines(row, specs, used) };
 }
 
+/** Keyed sections (habits, women's health) list their rows in the form's order, not storage order. */
+function inFormOrder(section: IntakeSection, items: Row[]): Row[] {
+  const spec = (INTAKE_SCHEMA[section] as { items?: ItemSpec & { fields: Record<string, { values?: readonly string[] }> } }).items;
+  const keyField = spec?.key_field;
+  const values = keyField ? spec?.fields[keyField]?.values : undefined;
+  if (!keyField || !values) return items;
+  const rank = (r: Row) => { const i = values.indexOf(String(r[keyField])); return i < 0 ? values.length : i; };
+  return [...items].sort((a, b) => rank(a) - rank(b));
+}
+
 export function describeSection(key: IntakeSection, state: SectionState | undefined): SectionSummary {
   const status = state?.status ?? "not_started";
   const answers = state?.payload.answers ?? {};
@@ -77,7 +91,7 @@ export function describeSection(key: IntakeSection, state: SectionState | undefi
     status,
     statusLabel: STATUS_LABEL[status] ?? status,
     answers: lines(answers, specs, skip),
-    items: (state?.payload.items ?? []).map((row) => describeItem(key, row)),
+    items: inFormOrder(key, state?.payload.items ?? []).map((row) => describeItem(key, row)),
     confirmed: (state?.locked_items ?? []).map((l) => l.summary).filter(Boolean),
   };
 }
