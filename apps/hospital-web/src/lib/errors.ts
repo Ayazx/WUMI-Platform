@@ -93,6 +93,7 @@ const human: Record<string, string> = {
   not_a_lab_member: "You are not a member of a laboratory, so the lab desk is not open to you.",
   // Pharmacy
   medication_product_unavailable: "This product is unavailable or its verified catalog has changed. Search again before prescribing.",
+  encounter_sign_author_only: "Only the clinician who started this visit can sign it.",
   interaction_review_required:
     "This medicine interacts seriously with one the patient takes. Review the interaction and tick that you reviewed it before sending.",
   medication_product_review_required: "Review the exact product and enter the dispense unit before sending.",

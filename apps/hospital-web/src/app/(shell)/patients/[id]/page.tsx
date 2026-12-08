@@ -700,6 +700,10 @@ export default async function PatientPage({
       ? openVisits[0]
       : undefined;
   const chooseVisit = !draft && (Boolean(sp.visit) || openVisits.length > 1);
+  // Only the visit's own clinician signs it (Matrix D86); colleagues still see and document the visit.
+  const draftAuthor = draft
+    ? (await supabase.rpc("api_get_encounter_visit", { p_encounter_id: draft.id })).data?.is_author === true
+    : false;
 
   const [
     writePermissions,
@@ -1561,6 +1565,7 @@ export default async function PatientPage({
                       Review and sign
                     </h2>
                   </div>
+{draftAuthor ? (
                   <ReviewVisitSignature action={finalizeEncounter}>
                     <input type="hidden" name="patientId" value={id} />
                     {returnToVisit}
@@ -1574,6 +1579,11 @@ export default async function PatientPage({
                       Sign and close visit
                     </SubmitButton>
                   </ReviewVisitSignature>
+                  ) : (
+                    <p className="px-5 py-4 text-sm leading-relaxed text-ink-2">
+                      The clinician who started this visit signs it. Your notes and orders stay on the visit.
+                    </p>
+                  )}
                 </section>
               )}
             </>

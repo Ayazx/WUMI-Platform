@@ -114,7 +114,7 @@ export default async function RehabilitationVisit({ params, searchParams }: {
       {search.err && <Banner tone="warn">{Object.hasOwn(messages, search.err)
         ? messages[search.err] : "The update could not be saved. Review the plan and try again."}</Banner>}
       {result?.data?.ok !== true ? (
-        <Banner tone="warn">Open the visit in its active facility. Rehabilitation access must be granted by the facility.</Banner>
+        <Banner tone="warn">Rehabilitation is written on a visit you started yourself, at a facility that has granted you rehabilitation access. Start your own visit from the patient&apos;s chart, then open Rehabilitation from that visit.</Banner>
       ) : (
         <>
           {editable && <SectionCard title="Start a rehabilitation plan">

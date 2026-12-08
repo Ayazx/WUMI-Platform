@@ -560,7 +560,7 @@ export default async function StaffDetailPage({
                             <input type="hidden" name="permission" value={ov.permission} />
                             <input type="hidden" name="facilityId" value={ov.facility_id ?? ""} />
                             <SubmitButton className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-danger/40 hover:bg-danger-surface hover:text-danger">
-                              <Trash2 className="h-3 w-3" aria-hidden="true" />
+                              <Trash2 className="h-3 w-3 shrink-0" aria-hidden="true" />
                               <span>Restore role default</span>
                             </SubmitButton>
                           </ReviewForm>
