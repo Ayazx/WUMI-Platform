@@ -83,6 +83,7 @@ type FacilityReferralRow = {
   response_note: string | null;
   responded_at: string | null;
   can_review_response: boolean;
+  withdrawn_by_sender?: boolean;
   response_reviewed_at: string | null;
   review_disposition: string | null;
   created_at: string;
@@ -508,7 +509,11 @@ export default async function WorklistPage({
                             )}
                             {isTerminal && (
                               <p className="mt-1 whitespace-pre-wrap break-words text-xs text-ink-3">
-                                {ref.response_note ? `Response: ${ref.response_note}` : "No written response was recorded."}
+                                {ref.response_note
+                                  ? `Response: ${ref.response_note}`
+                                  : ref.withdrawn_by_sender
+                                    ? "The sending clinician cancelled this referral."
+                                    : "No written response was recorded."}
                               </p>
                             )}
                             {ref.review_disposition && (
@@ -522,7 +527,11 @@ export default async function WorklistPage({
                             <StatusBadge status={ref.status} />
                             {isTerminal && ref.responded_at && (
                               <p className="mt-1 whitespace-normal text-xs text-ink-3">
-                                {ref.response_reviewed_at ? "Response reviewed" : "Sending team review pending"}
+                                {ref.withdrawn_by_sender
+                                  ? "Withdrawn by the sending clinician"
+                                  : ref.response_reviewed_at
+                                    ? "Response reviewed"
+                                    : "Sending team review pending"}
                               </p>
                             )}
                           </td>

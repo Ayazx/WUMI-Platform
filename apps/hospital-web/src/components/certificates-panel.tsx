@@ -208,7 +208,7 @@ function CertificateItem({
         <code className="rounded-[var(--radius-sm)] border border-line-strong px-2 py-1 font-mono text-xs text-ink">
           {certificate.verification_code}
         </code>
-        <CopyButton value={certificate.verification_code} label="Copy verification code" />
+        <span className="print:hidden"><CopyButton value={certificate.verification_code} label="Copy verification code" /></span>
         <Link
           href={`/verify?code=${encodeURIComponent(certificate.verification_code)}`}
           className="print:hidden inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2.5 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-hover"
@@ -216,9 +216,11 @@ function CertificateItem({
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
           <span>Verify</span>
         </Link>
-        <div className="print:hidden">
-          <PrintButton label="Print certificate" />
-        </div>
+        {isIssued && (
+          <div className="print:hidden">
+            <PrintButton label="Print certificate" onlyEnclosing />
+          </div>
+        )}
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-3 text-xs sm:grid-cols-4">
@@ -246,7 +248,7 @@ function CertificateItem({
       <p className="mt-3 text-xs leading-relaxed text-ink-2">{certificate.summary_text}</p>
 
       {certificate.clinical_notes && (
-        <p className="mt-2 rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-2 text-xs text-ink-2">
+        <p className="mt-2 rounded-[var(--radius-sm)] border border-line bg-raised px-3 py-2 text-xs text-ink-2 print:hidden">
           <span className="font-semibold text-ink-3">Private clinical notes (not printed on the patient copy): </span>
           {certificate.clinical_notes}
         </p>
@@ -259,7 +261,7 @@ function CertificateItem({
       )}
 
       {isIssued && (
-        <div className="mt-4 border-t border-line pt-3">
+        <div className="mt-4 border-t border-line pt-3 print:hidden">
           <details className="group">
             <summary className={`${BUTTON_NEUTRAL} cursor-pointer list-none`}>
               <Ban className="h-3.5 w-3.5" aria-hidden="true" />

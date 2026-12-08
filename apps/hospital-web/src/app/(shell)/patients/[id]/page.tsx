@@ -1684,6 +1684,7 @@ export default async function PatientPage({
             patientId={id}
             patientName={patientFullName}
             encounterId={draft?.id ?? null}
+            returnToVisit={sp.visit && draft?.id === sp.visit ? draft.id : null}
             createReferralAction={createClinicalReferral}
           />
         )}

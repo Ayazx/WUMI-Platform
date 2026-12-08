@@ -14,6 +14,8 @@ type ClinicalReferralModalProps = {
   patientId: string;
   patientName: string;
   encounterId?: string | null;
+  /** Open visit to stay in after sending; null on the plain chart. */
+  returnToVisit?: string | null;
   facilities?: { id: string; name: string }[];
   createReferralAction: (formData: FormData) => Promise<ClinicalReferralActionResult>;
 };
@@ -27,6 +29,7 @@ const SPECIALTY_OPTIONS = [
   "Pulmonology",
   "Nephrology",
   "General Surgery",
+  "Physical Medicine & Rehabilitation",
   "Other",
 ] as const;
 
@@ -37,6 +40,7 @@ export function ClinicalReferralModal({
   patientId,
   patientName,
   encounterId,
+  returnToVisit = null,
   facilities = [],
   createReferralAction,
 }: ClinicalReferralModalProps) {
@@ -102,7 +106,9 @@ export function ClinicalReferralModal({
       setPriority("routine");
       setToFacilityId("");
       setErrorMessage(null);
-      router.replace(`/patients/${patientId}?ok=referral_created`);
+      router.replace(
+        `/patients/${patientId}?ok=referral_created${returnToVisit ? `&visit=${encodeURIComponent(returnToVisit)}` : ""}`,
+      );
       router.refresh();
     });
   }

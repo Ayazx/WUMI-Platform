@@ -503,6 +503,16 @@ a.bg-accent,
     display: none !important;
   }
 
+  /* The sidebar column is hidden in print; let the page use the full sheet width. */
+  .wumi-shell {
+    display: block !important;
+  }
+
+  /* PrintButton onlyEnclosing: keep the target and its ancestors, drop everything else. */
+  html.print-one body *:not(:has(.print-target)):not(.print-target):not(.print-target *) {
+    display: none !important;
+  }
+
   table {
     break-inside: auto;
   }

@@ -183,7 +183,9 @@ export function CareMessagesThread({
         <h2 id="care-messages-title" className="text-sm font-semibold text-ink">
           Care messages
         </h2>
-        <p className="text-xs text-ink-3">Conversation with {facilityName}</p>
+        <p className="text-xs text-ink-3">
+          {viewerKind === "patient" ? `Conversation with ${facilityName}` : `The patient and the ${facilityName} care team see this conversation`}
+        </p>
       </div>
 
       <div
@@ -195,7 +197,9 @@ export function CareMessagesThread({
       >
         {messages.length === 0 ? (
           <p className="py-8 text-center text-sm text-ink-3">
-            No messages yet. Send a note to your care team below.
+            {viewerKind === "patient"
+              ? "No messages yet. Send a note to your care team below."
+              : "No messages yet. Send the patient a note below. They see it in their portal."}
           </p>
         ) : (
           <ol className="space-y-3">
@@ -296,7 +300,11 @@ export function CareMessagesThread({
             value={body}
             onChange={(e) => setBody(e.target.value)}
             aria-describedby="care-message-body-count"
-            placeholder="Describe your question or update for the care team…"
+            placeholder={
+              viewerKind === "patient"
+                ? "Describe your question or update for the care team…"
+                : "Write to the patient: results, instructions or a follow-up…"
+            }
             className={INPUT_CLASS}
           />
         </div>
