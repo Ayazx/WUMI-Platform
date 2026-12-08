@@ -266,14 +266,14 @@ export default async function PatientConsentsPage({
             <SectionCard
               title="Access requests"
               titleId="pending-consents-heading"
-              description={`${pendingRequests.length} clinician or facility ${
+              description={loadError ? "Waiting requests are not shown right now." : `${pendingRequests.length} clinician or facility ${
                 pendingRequests.length === 1 ? "request" : "requests"
               } awaiting approval.`}
-              noPadding={pendingRequests.length === 0}
+              noPadding={!loadError && pendingRequests.length === 0}
             >
               {loadError ? (
                 <p className="text-sm text-ink-2">
-                  Requests could not be loaded.
+                  Requests could not be loaded. Refresh in a few minutes.
                 </p>
               ) : pendingRequests.length === 0 ? (
                 <EmptyState
@@ -422,19 +422,19 @@ export default async function PatientConsentsPage({
           </MotionEnter>
 
           {/* Active Consents + Grant New Scoped Consent */}
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,0.7fr)]">
             <MotionEnter delayMs={140}>
               <SectionCard
                 title="People and clinics with access"
                 titleId="active-consents-heading"
-                description={`${activeConsents.length} active ${
+                description={loadError ? "Your current grants are not shown right now." : `${activeConsents.length} active ${
                   activeConsents.length === 1 ? "grant" : "grants"
                 }. Adjust access level or revoke anytime.`}
-                noPadding={activeConsents.length === 0}
+                noPadding={!loadError && activeConsents.length === 0}
               >
                 {loadError ? (
                   <p className="text-sm text-ink-2">
-                    Current permissions could not be loaded.
+                    Current permissions could not be loaded. Refresh before you grant or revoke anything.
                   </p>
                 ) : activeConsents.length === 0 ? (
                   <EmptyState

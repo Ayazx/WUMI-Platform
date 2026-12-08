@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { CheckCircle2, Loader2 } from "lucide-react";
 import { MAX_UPLOAD_BYTES, uploadProblem } from "@/lib/practitioner-onboarding";
 
@@ -42,6 +42,23 @@ export function UploadField({
   const [value, setValue] = useState(initialId ?? "");
   const [state, setState] = useState<"idle" | "uploading" | "done" | "error" | "kept">(initialId ? "kept" : "idle");
   const [message, setMessage] = useState<string | null>(null);
+  const [held, setHeld] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const busy = useRef(false);
+
+  // A save pressed mid-upload would send the form without this file and still report success.
+  useEffect(() => {
+    const form = fileRef.current?.form;
+    if (!form) return;
+    const hold = (event: Event) => {
+      if (!busy.current) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setHeld(true);
+    };
+    form.addEventListener("submit", hold, true);
+    return () => form.removeEventListener("submit", hold, true);
+  }, []);
 
   async function upload(file: File | undefined) {
     setValue("");
@@ -53,6 +70,8 @@ export function UploadField({
       return setMessage(MESSAGES[problem] ?? "That file cannot be used.");
     }
     setState("uploading");
+    setHeld(false);
+    busy.current = true;
     const body = new FormData();
     body.set("kind", kind);
     body.set("requestId", crypto.randomUUID());
@@ -69,6 +88,8 @@ export function UploadField({
     } catch {
       setState("error");
       setMessage("The upload did not finish. Check your connection and try again.");
+    } finally {
+      busy.current = false;
     }
   }
 
@@ -80,6 +101,7 @@ export function UploadField({
       </label>
       <input
         id={id}
+        ref={fileRef}
         type="file"
         accept={accept}
         aria-describedby={`${id}-status`}
@@ -91,6 +113,7 @@ export function UploadField({
         {state === "uploading" && (
           <span className="inline-flex items-center gap-1">
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> Uploading…
+            {held && " Not saved yet: press save again once this says Uploaded."}
           </span>
         )}
         {state === "done" && (

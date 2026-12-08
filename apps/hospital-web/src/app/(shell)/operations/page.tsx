@@ -597,10 +597,13 @@ export default async function OperationsPage({
                       defaultValue="sev2"
                       className="w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm font-normal normal-case tracking-normal text-ink"
                     >
-                      <option value="sev1">sev1 — data at risk or crossed between patients</option>
-                      <option value="sev2">sev2 — a capability is wrong for real work</option>
-                      <option value="sev3">sev3 — cosmetic or a single user</option>
+                      <option value="sev1">sev1 · data at risk</option>
+                      <option value="sev2">sev2 · capability wrong</option>
+                      <option value="sev3">sev3 · cosmetic</option>
                     </select>
+                    <span className="text-xs font-normal normal-case tracking-normal text-ink-3">
+                      sev1: data at risk or crossed between patients. sev2: a capability is wrong for real work. sev3: cosmetic or a single user.
+                    </span>
                   </label>
                   <label className="grid gap-1.5 text-xs font-medium uppercase tracking-wide text-ink-3">
                     Describe the issue in one line

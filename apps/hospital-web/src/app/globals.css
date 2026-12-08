@@ -257,6 +257,8 @@ a.bg-accent,
 }
 .wumi-shell-header :is(button, a, select) { min-height: 44px; }
 .wumi-shell-header button[aria-haspopup="dialog"] { min-width: 44px; }
+/* Phones: every button is a 44 px touch target (Final Boss FB-D62). */
+@media (max-width: 639px) { :is(button, [role="button"], summary) { min-height: 44px; min-width: 44px; } }
 .wumi-auth {
   background-color: var(--surface-base);
   color: var(--text-primary);

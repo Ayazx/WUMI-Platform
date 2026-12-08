@@ -86,19 +86,24 @@ export function PrescriptionSafetyPreview({
   const allergyAlerts = evaluation?.allergyAlerts ?? [];
   // Drug-drug interactions come from the server knowledge base (D72); undefined while checking.
   const genericCode = marketProduct ? null : genericMedicine?.code ?? null;
+  // A registered product is previewed too (FB-D30); its key is the product id.
+  const checkCode = marketProduct ? marketProduct.id : genericCode;
   const [checked, setChecked] = useState<{ code: string; findings: InteractionFinding[] | null } | null>(null);
   useEffect(() => {
-    if (!genericCode) return;
+    if (!checkCode) return;
     let live = true;
-    checkPrescriptionInteractions(patientId, genericCode).then(
-      (result) => { if (live) setChecked({ code: genericCode, findings: result.findings }); },
-      () => { if (live) setChecked({ code: genericCode, findings: null }); },
+    const productId = marketProduct?.id;
+    checkPrescriptionInteractions(patientId, productId ? "catalog" : checkCode, productId).then(
+      (result) => { if (live) setChecked({ code: checkCode, findings: result.findings }); },
+      () => { if (live) setChecked({ code: checkCode, findings: null }); },
     );
     return () => { live = false; };
-  }, [patientId, genericCode]);
-  const interactions = genericCode && checked?.code === genericCode ? checked.findings : undefined;
+  }, [patientId, checkCode, marketProduct?.id]);
+  const interactions = checkCode && checked?.code === checkCode ? checked.findings : undefined;
   const seriousInteraction = interactions === null
     || (interactions ?? []).some((f) => f.tier === "contraindicated" || f.tier === "major");
+  // A registered product with a contraindicated pair is refused by the server; say so before Send.
+  const productBlocked = Boolean(marketProduct) && (interactions ?? []).some((f) => f.tier === "contraindicated");
   const duplicates = evaluation?.duplicateAlerts ?? [];
   const reviewKey = JSON.stringify([
     selectedValue,
@@ -188,7 +193,7 @@ export function PrescriptionSafetyPreview({
             </ul>
           </div>
         )}
-        {genericCode && interactions === undefined && (
+        {checkCode && interactions === undefined && (
           <p className="text-sm text-ink-2">Checking interactions with the patient’s current medicines…</p>
         )}
         {interactions === null && (
@@ -222,17 +227,20 @@ export function PrescriptionSafetyPreview({
           historyAvailable &&
           !allergyAlerts.length &&
           !duplicates.length &&
-          (marketProduct || (interactions && interactions.length === 0)) && (
+          interactions && interactions.length === 0 && (
             <p className="text-sm text-ink-2">
-              {marketProduct
-                ? `No allergy or duplicate matches for ${medicine.display}. Interactions are checked by the pharmacy.`
-                : `No allergy, duplicate or interaction matches with the recorded allergies and current medicines for ${medicine.display}.`}
+              {`No allergy, duplicate or interaction matches with the recorded allergies and current medicines for ${medicine.display}.`}
             </p>
           )}
+        {productBlocked && (
+          <p className="text-sm font-semibold text-danger">
+            This registered product cannot be prescribed with that medicine. Choose a different medicine.
+          </p>
+        )}
       </div>
       {children}
-      {seriousInteraction && genericCode && interactions !== undefined && (
-        <label key={`ddi-${genericCode}`} className="flex items-start gap-2 text-sm font-medium text-ink">
+      {seriousInteraction && checkCode && interactions !== undefined && !productBlocked && (
+        <label key={`ddi-${checkCode}`} className="flex items-start gap-2 text-sm font-medium text-ink">
           <input type="checkbox" name="interactionReviewed" required className="mt-1" />
           I reviewed this interaction and the alternatives, and still want to prescribe it.
         </label>
@@ -252,7 +260,7 @@ export function PrescriptionSafetyPreview({
         ))}
       <div className="flex flex-wrap items-center gap-3">
         <SubmitButton
-          disabled={!medicine}
+          disabled={!medicine || productBlocked}
           className="rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold text-accent-fg hover:bg-accent-hover"
         >
           Send prescription

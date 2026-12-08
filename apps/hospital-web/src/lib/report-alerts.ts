@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { selectedFacility } from "@/lib/facility-context";
+import { readFacilities, selectedFacility } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
 
 export type ReportAlertStatus = "pending" | "acknowledged" | "unavailable";
@@ -43,7 +43,16 @@ export async function reportAlertStatus(reportId: string, fresh = false): Promis
   if (!pending.complete) return "unavailable";
   const all = await (fresh ? readAlerts(pending.facilityId, "all") : cachedAll(pending.facilityId)).catch(() => null);
   if (!all) return "unavailable";
-  const matches = all.rows.filter((row) => row.diagnostic_report_id === reportId);
+  let matches = all.rows.filter((row) => row.diagnostic_report_id === reportId);
+  // FB-D31: the alert lives at the facility that ordered the test. A clinician who acknowledged it there
+  // and now works at another facility must still see it as acknowledged, not as unknown.
+  if (!matches.length) {
+    const others = (await readFacilities().catch(() => [])).filter((f) => f.organization_id !== pending.facilityId);
+    for (const facility of others) {
+      const rows = (await cachedAll(facility.organization_id).catch(() => null))?.rows.filter((row) => row.diagnostic_report_id === reportId);
+      if (rows?.length) { matches = rows; break; }
+    }
+  }
   return matches.length && matches.every((row) => row.status === "acknowledged" || Boolean(row.acknowledged_at))
     ? "acknowledged" : "unavailable";
 }

@@ -33,3 +33,33 @@ export async function reviewOrganizationApplication(formData: FormData) {
   revalidatePath("/onboarding/register-organization");
   back("ok", decision === "approve" ? "approved" : "rejected");
 }
+
+export async function addOrganizationFacility(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const field = (k: string) => String(formData.get(k) ?? "").trim();
+  const { error } = await supabase.rpc("api_add_organization_facility", {
+    p_organization_id: field("organizationId"),
+    p_facility_name: field("facilityName"),
+    p_facility_type: field("facilityType"),
+    p_city: field("city") || null,
+    p_booking_mode: field("bookingMode") || "appointments",
+    p_reason: field("reason"),
+  });
+  if (error) back("err", error.message);
+  revalidatePath("/platform");
+  back("ok", "facility_added");
+}
+
+/** Time-limited, audited support access to one facility (authz.super_admin_access); it closes by itself. */
+export async function grantSupportAccess(formData: FormData) {
+  const supabase = await createServerSupabase();
+  const field = (k: string) => String(formData.get(k) ?? "").trim();
+  const { error } = await supabase.rpc("api_grant_super_admin_access", {
+    p_organization_id: field("facilityId"),
+    p_reason: field("reason"),
+    p_ticket_ref: field("ticketRef"),
+    p_ttl_minutes: Number(field("minutes")) || 60,
+  });
+  if (error) back("err", error.message);
+  back("ok", "support_access");
+}

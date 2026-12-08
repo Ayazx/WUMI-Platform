@@ -67,7 +67,7 @@ export default async function DentalDaily({ searchParams }: { searchParams: Prom
               <ul className="divide-y divide-line">
                 {collections.map(row => (
                   <li className="flex flex-wrap justify-between gap-3 py-3" key={row.method}>
-                    <div><p>{paymentMethodLabel(row.method)}</p><p className="text-sm text-ink-3">{row.payments} receipts</p></div>
+                    <div><p>{paymentMethodLabel(row.method)}</p><p className="text-sm text-ink-3">{row.payments} {Number(row.payments) === 1 ? "receipt" : "receipts"}</p></div>
                     <p className="font-semibold tabular-nums">{formatMoney(Number(row.collected_amount))}</p>
                   </li>
                 ))}

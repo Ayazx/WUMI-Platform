@@ -51,6 +51,7 @@ export const PUBLIC_PREFIXES: string[];
 export function isPublicDirectoryPath(path: unknown): boolean;
 export const KINDS: DirectoryKind[];
 export const SLUG: RegExp;
+export const PROHIBITED_CLAIM: RegExp;
 export function listingPath(kind: string, slug: string): string | null;
 export function clientIpFrom(forwardedFor: string | null | undefined, realIp: string | null | undefined): string;
 export function searchArgs(sp: Record<string, string | string[] | undefined>, specialtyFromPath?: string | null): SearchArgs;

@@ -12,8 +12,8 @@ test("a walk-in booking turns Pakistan wall time into an instant", () => {
 });
 
 test("a time in the past or beyond 30 days is refused", () => {
-  assert.equal(parseBookingForm({ mode: "walk_in", date: "2026-12-06", time: "08:00" }, now).ok, false);
-  assert.equal(parseBookingForm({ mode: "walk_in", date: "2027-02-01", time: "08:00" }, now).ok, false);
+  assert.deepEqual(parseBookingForm({ mode: "walk_in", date: "2026-12-06", time: "08:00" }, now), { ok: false, code: "slot_in_past" });
+  assert.deepEqual(parseBookingForm({ mode: "walk_in", date: "2027-02-01", time: "08:00" }, now), { ok: false, code: "slot_too_far" });
   assert.equal(parseBookingForm({ mode: "walk_in", date: "2026-12-08", time: "25:00" }, now).ok, false);
 });
 

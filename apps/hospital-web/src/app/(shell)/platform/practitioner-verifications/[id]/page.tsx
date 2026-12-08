@@ -28,7 +28,7 @@ type Detail = {
   registration_category: string;
   name_on_register: string;
   father_name_on_register: string | null;
-  specialties: { code: string; display: string | null; verified: boolean; qualification?: { degree?: string; institution?: string; year?: number | string } }[];
+  specialties: { code: string; display: string | null; verified: boolean; certificate_document_id?: string; qualification?: { degree?: string; institution?: string; year?: number | string } }[];
   documents: { id: string; kind: CredentialKind; mime: string; size_bytes: number; bucket: string; path: string; uploaded_at: string; current?: boolean }[];
   decision_reason: string | null;
   expires_at: string | null;
@@ -87,6 +87,12 @@ export default async function PractitionerVerificationPage({
   const signed = detail.documents.length
     ? await supabase.storage.from("practitioner-credentials").createSignedUrls(detail.documents.map((d) => d.path), 300)
     : { data: [], error: null };
+  // A specialty certificate names its specialty, so two certificates can be told apart.
+  const certFor = new Map(detail.specialties.map((sp) => [sp.certificate_document_id, sp.display ?? sp.code]));
+  const docLabel = (d: (typeof detail.documents)[number]) =>
+    d.kind === "specialty_certificate" && certFor.get(d.id)
+      ? `${DOCUMENT_LABELS[d.kind]} (${certFor.get(d.id)})`
+      : DOCUMENT_LABELS[d.kind] ?? d.kind;
   const urls = new Map((signed.data ?? []).map((s) => [s.path, s.signedUrl]));
   const decisions = detail.is_own_request ? [] : allowedDecisions(detail.status);
 
@@ -128,12 +134,12 @@ export default async function PractitionerVerificationPage({
             <li key={d.id} className="flex items-center gap-2">
               <FileText className="h-4 w-4 text-ink-3" aria-hidden="true" />
               {urls.get(d.path) ? (
-                <a href={urls.get(d.path) ?? undefined} target="_blank" rel="noreferrer noopener" className="text-accent-ink hover:underline">{DOCUMENT_LABELS[d.kind] ?? d.kind}</a>
+                <a href={urls.get(d.path) ?? undefined} target="_blank" rel="noreferrer noopener" className="text-accent-ink hover:underline">{docLabel(d)}</a>
               ) : (
-                <span className="text-ink-2">{DOCUMENT_LABELS[d.kind] ?? d.kind}</span>
+                <span className="text-ink-2">{docLabel(d)}</span>
               )}
               <span className="text-xs text-ink-3">{Math.ceil(d.size_bytes / 1024)} KB · {formatTimestamp(d.uploaded_at)}</span>
-              {d.current === false && <span className="text-xs font-medium text-warn">Replaced by a newer upload</span>}
+              {d.current === false && <span className="text-xs font-medium text-warn">Not part of the current application</span>}
             </li>
           ))}
         </ul>

@@ -135,6 +135,11 @@ test("hours form: one window per day, closed days kept only when they exist", ()
   assert.equal(parsed.rows[2].id, CERT);
   assert.equal(parseHoursForm({ slot_minutes: "15", day_1_open: "on", day_1_starts: "21:00", day_1_ends: "17:00" }).error, "invalid_window");
   assert.equal(parseHoursForm({ slot_minutes: "15" }).error, "invalid_window");
+  // FB-D51: the clinic availability page may close every day; existing rows are deactivated.
+  const closed = parseHoursForm({ slot_minutes: "15", day_2_starts: "09:00", day_2_ends: "12:00", day_2_id: CERT }, { allowAllClosed: true });
+  assert.ok("rows" in closed);
+  assert.equal(closed.rows.every((r) => !r.open), true);
+  assert.equal(closed.rows[2].id, CERT);
   assert.equal(parseHoursForm({ slot_minutes: "2", day_1_open: "on", day_1_starts: "09:00", day_1_ends: "10:00" }).error, "invalid_slot_minutes");
 });
 

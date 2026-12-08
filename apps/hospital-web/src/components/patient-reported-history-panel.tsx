@@ -24,6 +24,7 @@ type Item = {
   new_since_last_visit?: boolean;
   confirmed_by?: string;
   confirmed_at?: string;
+  corrected_to?: string;
 };
 type Section = { key: string; answers?: Record<string, unknown>; items: Item[] };
 // wave13:integration — T5 symptom summaries the patient shared with a visit here (…0265, read via …0268).
@@ -114,18 +115,25 @@ async function reconcileReportedFact(formData: FormData) {
 function statusLine(item: Item): string {
   if (item.protected) return "Protected by the patient";
   if (item.verification_status === "confirmed") {
+    if (item.corrected_to) {
+      return `Corrected to "${item.corrected_to}"${item.confirmed_by ? ` by ${item.confirmed_by}` : ""}${item.confirmed_at ? ` on ${fmtDate(item.confirmed_at)}` : ""}`;
+    }
     return `Confirmed${item.confirmed_by ? ` by ${item.confirmed_by}` : ""}${item.confirmed_at ? ` on ${fmtDate(item.confirmed_at)}` : ""}`;
   }
   if (item.verification_status === "refuted") return "Marked not relevant";
   return "Reported by the patient · not confirmed";
 }
 
+// "family-medicine" -> "Family Medicine" (the summary carries codes, not display names).
+const specialtyLabel = (code: string) => code.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+
 function answerLines(answers: Record<string, unknown> = {}): string[] {
   return Object.entries(answers)
     .filter(([k, v]) => k !== "protect" && v !== "has_items" && v !== null && v !== undefined && !(Array.isArray(v) && v.length === 0))
     .map(([k, v]) => {
       const text = Array.isArray(v) ? v.map((x) => valueLabel(String(x))).join(", ") : typeof v === "boolean" ? (v ? "Yes" : "No") : valueLabel(String(v));
-      const label = fieldLabel(k);
+      // The intake speaks to the patient ("Your answer"); this panel is read by the clinician.
+      const label = k === "status" || k === "answer" ? "Patient's answer" : fieldLabel(k);
       return `${label}${label.endsWith("?") ? "" : ":"} ${text}`;
     });
 }
@@ -213,7 +221,7 @@ export async function PatientReportedHistoryPanel({ patientId }: { patientId: st
                 <p className="break-words">
                   {s.category_label ?? "Symptoms"}
                   {s.urgency && <> · Navigator urgency: {URGENCY_LABEL[s.urgency] ?? s.urgency}</>}
-                  {s.specialty_codes && s.specialty_codes.length > 0 && <> · Suggested: {s.specialty_codes.map(valueLabel).join(", ")}</>}
+                  {s.specialty_codes && s.specialty_codes.length > 0 && <> · Suggested: {s.specialty_codes.map(specialtyLabel).join(", ")}</>}
                 </p>
                 {symptomAnswerLines(s.answers).length > 0 && <p className="text-xs text-ink-2">{symptomAnswerLines(s.answers).join(" · ")}</p>}
                 <p className="text-xs text-ink-3">
@@ -233,7 +241,7 @@ export async function PatientReportedHistoryPanel({ patientId }: { patientId: st
             return (
               <section key={s.key} aria-labelledby={`prh-${s.key}`}>
                 <h3 id={`prh-${s.key}`} className="text-xs font-semibold uppercase tracking-wide text-ink-3">
-                  {SECTION_META[s.key as IntakeSection]?.title ?? s.key}
+                  {SECTION_META[s.key as IntakeSection]?.clinical ?? SECTION_META[s.key as IntakeSection]?.title ?? s.key}
                 </h3>
                 {lines.length > 0 && <p className="mt-1 text-xs text-ink-2">{lines.join(" · ")}</p>}
                 <ul className="mt-1.5 space-y-2">

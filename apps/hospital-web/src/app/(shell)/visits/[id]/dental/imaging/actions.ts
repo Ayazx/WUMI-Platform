@@ -12,7 +12,8 @@ export async function linkImagingReference(id: string, form: FormData) {
   const facility = await requireFacilityOrRedirect(supabase, path);
   const { data, error } = await supabase.rpc("api_link_dental_imaging_reference", {
     p_organization_id: facility.id, p_encounter_id: id,
-    p_source_system: form.get("source"), p_external_reference: form.get("reference"),
+    // FB-D41: system codes are stored lower-case; staff type them as they appear in their PACS.
+    p_source_system: String(form.get("source") ?? "").trim().toLowerCase(), p_external_reference: form.get("reference"),
     p_modality: form.get("modality"), p_study_date: form.get("date"),
   });
   redirect(`${path}?saved=${data?.ok && !error ? "yes" : "no"}`);

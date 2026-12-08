@@ -252,7 +252,11 @@ export const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday",
 export type HoursRow = { weekday: number; open: boolean; starts: string; ends: string; slotMinutes: number; id: string | null };
 
 /** The hours form names fields `day_<0-6>_open|starts|ends|id` plus one `slot_minutes`. */
-export function parseHoursForm(fields: Fields): { rows: HoursRow[] } | { error: string } {
+export function parseHoursForm(
+  fields: Fields,
+  // A clinic may close every day to stop new bookings for a clinician; onboarding must open one.
+  { allowAllClosed = false }: { allowAllClosed?: boolean } = {},
+): { rows: HoursRow[] } | { error: string } {
   const slot = Number(text(fields.slot_minutes));
   if (!Number.isInteger(slot) || slot < 5 || slot > 240) return { error: "invalid_slot_minutes" };
   const rows: HoursRow[] = [];
@@ -264,7 +268,7 @@ export function parseHoursForm(fields: Fields): { rows: HoursRow[] } | { error: 
     if (open && (!/^\d{2}:\d{2}$/.test(starts) || !/^\d{2}:\d{2}$/.test(ends) || ends <= starts)) return { error: "invalid_window" };
     rows.push({ weekday, open, starts: starts || "09:00", ends: ends || "17:00", slotMinutes: slot, id: isUuid(id) ? id : null });
   }
-  if (!rows.some((r) => r.open)) return { error: "invalid_window" };
+  if (!allowAllClosed && !rows.some((r) => r.open)) return { error: "invalid_window" };
   return { rows };
 }
 

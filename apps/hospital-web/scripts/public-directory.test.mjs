@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  clientIpFrom, facilityJsonLd, formatFee, isPublicDirectoryPath, jsonLdText, listingPath, practitionerJsonLd, searchArgs,
+  clientIpFrom, facilityJsonLd, formatFee, isPublicDirectoryPath, jsonLdText, listingPath, practitionerJsonLd, PROHIBITED_CLAIM, searchArgs,
 } from "../src/lib/public-directory.mjs";
 import { workstationRetryPath } from "../src/lib/workstation-retry.ts";
 
@@ -103,4 +103,9 @@ test("jsonLdText cannot break out of the script element", () => {
   assert.doesNotMatch(text, /[<>&]/);
   assert.equal(JSON.parse(text).name, "Test </script><b>Hospital");
   assert.equal(JSON.parse(text).description, "A & B");
+});
+
+test("browser claim check matches the database's prohibited words", () => {
+  for (const t of ["The best hospital", "No. 1 in Islamabad", "guaranteed results", "#1 lab", "100% cure", "world-class care", "Miracle cures"]) assert.match(t, PROHIBITED_CLAIM, t);
+  for (const t of ["Emergency care and inpatient wards", "Bestway Road clinic", "Cardiology, Medicine", "Open 24 hours"]) assert.doesNotMatch(t, PROHIBITED_CLAIM, t);
 });

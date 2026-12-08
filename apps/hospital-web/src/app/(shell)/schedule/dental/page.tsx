@@ -10,7 +10,7 @@ import { readSchedulePatient } from "@/lib/schedule-selection";
 import { createServerSupabase } from "@/lib/supabase/server";
 import {
   addDentalResource, addDentalWaitlist, bookDentalSlot, clearDentalPatient, closeDentalRecall,
-  dismissDentalWaitlist, selectDentalPatient, setDentalResourceHours,
+  dismissDentalWaitlist, selectDentalPatient, setDentalOnlineTeam, setDentalResourceHours,
 } from "./actions";
 import {
   DENTAL_SCHEDULE, dentalNotice, dentalSchedulePath, readDentalFilters, type DentalFilters, type DentalPractitioner,
@@ -30,6 +30,7 @@ const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const notices: Record<string, string> = {
   resource_added: "Dental resource added.",
   resource_hours_saved: "Resource availability saved.",
+  online_team_saved: "Online booking settings saved.",
   waitlist_added: "Patient added to the waitlist.",
   waitlist_dismissed: "Waitlist entry dismissed.",
   recall_closed: "Recall marked as followed up.",
@@ -64,6 +65,8 @@ export default async function DentalSchedulePage({ searchParams }: {
   const chairs = resources.filter((resource) => resource.kind === "chair" && resource.active !== false);
   const assistants = resources.filter((resource) => resource.kind === "assistant" && resource.active !== false);
   const providers: DentalPractitioner[] = enabled && Array.isArray(catalog.practitioners) ? catalog.practitioners : [];
+  const onlineTeam: { practitioner_id: string; chair_id: string; assistant_id: string; enabled: boolean } | null =
+    catalog?.ok === true ? catalog.online_team ?? null : null;
   const { data: followups, error: followupError } = enabled
     ? await supabase.rpc("api_list_dental_followups", { p_organization_id: facility.id })
     : { data: null, error: null };
@@ -153,7 +156,7 @@ export default async function DentalSchedulePage({ searchParams }: {
               <form action={selectDentalPatient} className="flex flex-wrap items-end gap-3">
                 {fields}
                 <label className={`${label} w-full sm:max-w-xs`}>
-                  <span>Patient CNIC or health card token</span>
+                  <span>Patient CNIC, App ID or card</span>
                   <input name="q" required autoComplete="off" className={input} />
                 </label>
                 <SubmitButton className={primary}><Search aria-hidden="true" className="h-4 w-4" /> Find patient</SubmitButton>
@@ -281,6 +284,36 @@ export default async function DentalSchedulePage({ searchParams }: {
                 </li>
               ))}
             </ul>
+          </SectionCard>}
+
+          {catalog?.can_manage === true && chairs.length > 0 && assistants.length > 0 && providers.length > 0 && <SectionCard
+            title="Online booking for patients"
+            description="Patients signed in to Wumi can book, move or cancel visits with this dentist, chair and assistant.">
+            <form action={setDentalOnlineTeam} className="grid gap-3 sm:grid-cols-3">
+              {fields}
+              <label className={label}>Dentist
+                <select name="onlinePractitioner" required defaultValue={onlineTeam?.practitioner_id ?? ""} className={input}>
+                  <option value="" disabled>Select dentist</option>
+                  {providers.map((p) => <option key={p.id} value={p.id}>{[p.given_name, p.family_name].filter(Boolean).join(" ")}</option>)}
+                </select>
+              </label>
+              <label className={label}>Chair
+                <select name="onlineChair" required defaultValue={onlineTeam?.chair_id ?? ""} className={input}>
+                  <option value="" disabled>Select chair</option>
+                  {chairs.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                </select>
+              </label>
+              <label className={label}>Assistant
+                <select name="onlineAssistant" required defaultValue={onlineTeam?.assistant_id ?? ""} className={input}>
+                  <option value="" disabled>Select assistant</option>
+                  {assistants.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2 text-sm font-medium text-ink-2 sm:col-span-3">
+                <input type="checkbox" name="onlineEnabled" defaultChecked={onlineTeam?.enabled === true} /> Take online bookings
+              </label>
+              <div className="sm:col-span-3"><SubmitButton className={secondary}>Save online booking</SubmitButton></div>
+            </form>
           </SectionCard>}
 
           {catalog?.can_manage === true && <SectionCard title="Dental resources">

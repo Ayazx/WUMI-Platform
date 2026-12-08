@@ -302,7 +302,7 @@ export default async function RegisterOrganizationPage({
                       </td>
                       <td
                         data-label="Registration no."
-                        className="px-5 py-3.5 font-mono text-xs text-ink-2"
+                        className="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-ink-2"
                       >
                         {app.legal_registration_no ?? "—"}
                       </td>

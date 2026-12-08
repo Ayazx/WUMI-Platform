@@ -8,6 +8,7 @@ import { Banner } from "@/components/ui/banner";
 export function ClinicalForm({ action, requestId, children }: {
   action: ClinicalAction; requestId: string; children: ReactNode;
 }) {
+  const router = useRouter();
   const [feedback, setFeedback] = useState<ClinicalFeedback>(null);
   const [pending, startTransition] = useTransition();
   const alert = useRef<HTMLDivElement>(null);
@@ -22,6 +23,12 @@ export function ClinicalForm({ action, requestId, children }: {
     startTransition(async () => {
       const result = await action(null, data);
       setFeedback(result);
+      // A refusal must not sit under the previous save's success banner, which lives in ?done=.
+      const url = new URL(window.location.href);
+      if (result && url.searchParams.has("done")) {
+        url.searchParams.delete("done");
+        router.replace(url.pathname + url.search, { scroll: false });
+      }
     });
   }
 

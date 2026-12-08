@@ -47,7 +47,7 @@ export default async function PatientFeedbackPage({
     <div className="space-y-6">
       <PageHeader
         title="Feedback and assisted support"
-        subtitle="Share how your visit went or request assisted follow-up. Small-cohort aggregates (< 5 responses) are suppressed so individual patients cannot be identified."
+        subtitle="Share how your visit went or request assisted follow-up. Ratings are shown to the clinic only once at least 5 different patients have responded, so individual patients cannot be identified."
       />
 
       {sp.err && (

@@ -104,7 +104,9 @@ export default async function DirectoryModerationPage({ searchParams }: PageProp
         <ul className="space-y-4">
           {items.map((item) => {
             const s = item.verification_summary;
-            const href = s.slug ? listingPath(item.kind === "facility" ? (s.facility_type === "hospital" ? "hospital" : "clinic") : "doctor", s.slug) : null;
+            // Labs are listed on /labs from their test menu (derived slug), not from this profile.
+            const isLab = item.kind === "facility" && s.facility_type === "lab";
+            const href = s.slug && !isLab ? listingPath(item.kind === "facility" ? (s.facility_type === "hospital" ? "hospital" : "clinic") : "doctor", s.slug) : null;
             return (
               <li key={item.kind + item.id}>
                 <SectionCard title={item.name} titleId={`listing-${item.id}`}
@@ -127,6 +129,7 @@ export default async function DirectoryModerationPage({ searchParams }: PageProp
                       <dd className="text-ink">{s.last_decision ? `${s.last_decision.decision} on ${day(s.last_decision.at)}${s.last_decision.reason ? `: ${s.last_decision.reason}` : ""}` : "—"}</dd></div>
                   </dl>
                   {href && status === "published" ? <Link href={href} className="mt-3 inline-flex min-h-11 items-center text-sm text-ink-2 underline hover:text-tide">Open the public page</Link> : null}
+                  {isLab && status === "published" ? <p className="mt-3 text-sm text-ink-2">Patients find this lab under <Link href="/find-care/labs" className="underline hover:text-tide">Find a lab</Link> once it lists tests on its menu.</p> : null}
 
                   <div className="mt-4 space-y-2">
                     {(DECIDE[status] ?? []).map((decision) => (

@@ -59,6 +59,7 @@ export function AppointmentBookingForm({
   const [bookingRequestId, setBookingRequestId] = useState("");
   const [description, setDescription] = useState("");
   const [isPending, startTransition] = useTransition();
+  const [, startBooking] = useTransition();
   const [booking, bookingAction, isBooking] = useActionState<PatientBookingState, FormData>(
     bookMyAppointment,
     { requestId: "", error: null, alternatives: [] },
@@ -128,7 +129,15 @@ export function AppointmentBookingForm({
   const subject = subjects.find((item) => item.patient_id === patientId);
 
   return (
-    <form action={bookingAction}>
+    // Dispatched by hand: a form `action` resets the form after a refusal, and the reset showed the first
+    // clinician in the list above the chosen clinician's alternative times (FB-D56).
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        startBooking(() => bookingAction(data));
+      }}
+    >
       <fieldset disabled={isBooking} className="min-w-0 space-y-4">
       <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-4">
         {subjects.length > 1 ? (
@@ -210,6 +219,10 @@ export function AppointmentBookingForm({
               </option>
             ))}
           </select>
+          {/* A long clinic name cannot fit a phone-width select; repeat it so the patient sees where they book. */}
+          {(orgOptions.find((org) => org.id === organizationId)?.name.length ?? 0) > 28 && (
+            <p className="mt-1 text-xs text-ink-2 sm:hidden">{orgOptions.find((org) => org.id === organizationId)?.name}</p>
+          )}
         </div>
 
         <div>

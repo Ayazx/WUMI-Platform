@@ -13,6 +13,8 @@ import { changeDentalStock } from "./actions";
 
 export const instant = false;
 
+// "box" -> "boxes", not "boxs".
+const unitLabel = (unit: string, n: number) => (n === 1 ? unit : /(x|s|ch|sh)$/.test(unit) ? `${unit}es` : `${unit}s`);
 type Item = { id: string; sku: string; label: string; unit: string; reorder_point: number; available: number };
 type Lot = { id: string; batch: string; expires_on: string | null; quantity: number; remaining: number; label: string; unit: string };
 type Purchase = {
@@ -99,7 +101,7 @@ export default async function DentalStockPage({
                 {stock.items.map(item => (
                   <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                     <span><strong>{item.label}</strong><span className="ml-2 text-sm text-ink-3">{item.sku}</span></span>
-                    <span className="text-sm">{item.available} {item.unit}{item.available === 1 ? "" : "s"} available
+                    <span className="text-sm">{item.available} {unitLabel(item.unit, item.available)} available
                       {item.available <= item.reorder_point && <strong className="ml-2 text-warn">Reorder</strong>}
                     </span>
                   </li>
@@ -131,7 +133,7 @@ export default async function DentalStockPage({
                     <li key={lot.id} className="space-y-3 py-4">
                       <div>
                         <p className="font-semibold">{lot.label} · Batch {lot.batch}</p>
-                        <p className="text-sm text-ink-3">{lot.remaining} of {lot.quantity} {lot.unit}{lot.quantity === 1 ? "" : "s"} remain · {lot.expires_on ? `Expiry ${lot.expires_on}` : "No recorded expiry"}</p>
+                        <p className="text-sm text-ink-3">{lot.remaining} of {lot.quantity} {unitLabel(lot.unit, lot.quantity)} remain · {lot.expires_on ? `Expiry ${lot.expires_on}` : "No recorded expiry"}</p>
                         {expired && <p className="text-sm font-semibold text-warn">Expired</p>}
                       </div>
                       <form action={changeDentalStock.bind(null, facility.id, "consume")} className="flex flex-wrap items-end gap-3">

@@ -29,6 +29,13 @@ type CriticalResult = {
   }> | null;
 };
 
+type OrderResult = {
+  report_id: string; status: string; issued_at: string | null; test: string | null; priority: string | null; lab: string | null;
+  patient: { app_id: string | null; name: string | null };
+  results: { name: string | null; value: string | null; unit: string | null; low: number | null; high: number | null; flag: string | null; status: string }[];
+};
+const REPORT_STATUS: Record<string, string> = { final: "Final", amended: "Amended", corrected: "Corrected", appended: "Appended" };
+
 const pageLimit = 50;
 
 function displayTime(value: string | null, timeZone: string | undefined) {
@@ -53,6 +60,9 @@ export default async function CriticalResultsPage({
     ? await client.rpc("api_list_critical_follow_up_queue", { p_organization_id: facility.organization_id, p_limit: pageLimit })
     : { data: null, error: null };
   const items = (Array.isArray(data?.items) ? data.items : []) as CriticalResult[];
+  // FB-D26: the ordering clinician's own released reports, readable after the visit is signed.
+  const mine = facility ? await client.rpc("api_list_my_order_results", { p_organization_id: facility.organization_id, p_limit: 20 }) : null;
+  const myResults = (Array.isArray(mine?.data?.items) ? mine.data.items : []) as OrderResult[];
   const timeZone = facility ? (await selectedFacilityDetail(client))?.timezone : undefined;
 
   return (
@@ -131,6 +141,33 @@ export default async function CriticalResultsPage({
                   <div><SubmitButton className={primaryButtonClass}>Record follow-up</SubmitButton></div>
                 </form>
               )}
+            </article>
+          ))}
+        </SectionCard>
+      )}
+      {facility && !mine?.error && (
+        <SectionCard title="Results for your orders" description="Released reports for tests you ordered here in the last 30 days, including after the visit is signed.">
+          {myResults.length === 0 && <p className="text-sm text-ink-3">No released results for your orders yet.</p>}
+          {myResults.map((r) => (
+            <article key={r.report_id} className="space-y-2 border-b border-line py-4 last:border-b-0">
+              <h3 className="flex flex-wrap items-center gap-2 font-semibold text-ink">
+                {r.test ?? "Lab report"}
+                <span className="rounded border border-line-strong px-2 py-0.5 text-xs font-semibold text-ink-2">{REPORT_STATUS[r.status] ?? r.status}</span>
+                {r.priority === "stat" && <span className="rounded border border-warn/40 px-2 py-0.5 text-xs font-semibold text-warn">STAT</span>}
+              </h3>
+              <p className="text-sm text-ink-3">{[r.patient.name, r.patient.app_id, r.lab, r.issued_at && `released ${displayTime(r.issued_at, timeZone)}`].filter(Boolean).join(" · ")}</p>
+              <dl className="grid gap-1 text-sm">
+                {r.results.map((o, i) => (
+                  <div key={i} className="flex flex-wrap items-center gap-2">
+                    <dt className="min-w-0 break-words font-medium text-ink-2">{o.name ?? "Analyte"}</dt>
+                    <dd className="flex flex-wrap items-center gap-2 tabular-nums text-ink">
+                      {[o.value, o.unit].filter(Boolean).join(" ") || "Value unavailable"}
+                      {(o.low != null || o.high != null) && <span className="text-xs text-ink-3">({o.low ?? "—"}–{o.high ?? "—"})</span>}
+                      {o.flag && <ResultFlag flag={o.flag} />}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </article>
           ))}
         </SectionCard>

@@ -77,6 +77,11 @@ export async function Shell({ children, hasPatientAccount = false }: { children:
   const { facilities, error: facilitiesError } = await readFacilitiesResult();
   const organizationId = await activeOrganization(facilities);
   const current = facilities.find((row) => row.organization_id === organizationId);
+  // One option per facility: a person can hold several roles at one facility (e.g. owner and pharmacist).
+  const facilityOptions = [...new Map(facilities.map((row) => [row.organization_id, {
+    ...row,
+    roles: facilities.filter((f) => f.organization_id === row.organization_id).map((f) => formatRoleLabel(f.role)).join(" + "),
+  }])).values()];
 
   const [capabilities, notificationFeed, result] = await Promise.all([
     organizationId ? readCachedDashboardCapabilities(organizationId) : null,
@@ -95,12 +100,12 @@ export async function Shell({ children, hasPatientAccount = false }: { children:
       <main id="staff-main" tabIndex={-1} className="min-w-0 min-h-screen bg-surface text-ink">
         <header className="wumi-shell-header sticky top-0 z-10 border-b border-line px-4 py-3 sm:px-8 print:hidden">
           <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-3">
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+            <div className="flex min-w-0 flex-1 basis-64 flex-wrap items-center gap-3">
               {branding?.has_logo && <Image src={`/api/facility-logo?facility=${organizationId}&v=${branding.revision}`} unoptimized alt="" width={40} height={40} className="size-10 rounded-[var(--radius-sm)] bg-raised object-contain" />}
-              {facilities.length > 1 ? (
+              {facilityOptions.length > 1 ? (
                 <form
                   action={switchFacility}
-                  className="flex flex-wrap items-center gap-2.5"
+                  className="flex min-w-0 max-w-full flex-wrap items-center gap-2.5"
                 >
                   <label
                     className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-ink-3"
@@ -112,12 +117,12 @@ export async function Shell({ children, hasPatientAccount = false }: { children:
                     id="active-facility"
                     name="organizationId"
                     defaultValue={organizationId ?? ""}
-                    className="max-w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-1.5 text-sm text-ink shadow-[var(--lift-sm)] transition-colors duration-150 hover:border-line-strong"
+                    className="w-full max-w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-1.5 text-xs sm:w-auto sm:text-sm text-ink shadow-[var(--lift-sm)] transition-colors duration-150 hover:border-line-strong"
                   >
                     <option value="">Select facility…</option>
-                    {facilities.map((row) => (
+                    {facilityOptions.map((row) => (
                       <option key={row.organization_id} value={row.organization_id}>
-                        {row.name} · {formatRoleLabel(row.role)}
+                        {row.name} · {row.roles}
                       </option>
                     ))}
                   </select>
@@ -136,7 +141,7 @@ export async function Shell({ children, hasPatientAccount = false }: { children:
                     ·
                   </span>
                   <span className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-2 py-0.5 text-[11px] font-medium text-ink-2 shadow-[var(--lift-sm)]">
-                    {formatRoleLabel(current.role)}
+                    {facilityOptions.find((f) => f.organization_id === current.organization_id)?.roles ?? formatRoleLabel(current.role)}
                   </span>
                 </div>
               ) : null}

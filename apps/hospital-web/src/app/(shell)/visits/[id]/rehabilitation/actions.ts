@@ -9,7 +9,7 @@ const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 const errors = new Set([
   "not_authorized", "rehabilitation_visit_not_editable", "invalid_argument", "request_conflict",
   "rehabilitation_plan_closed", "stale_rehabilitation_plan", "facility_frozen",
-  "rehab_entitlement_exhausted", "rehab_entitlement_expired",
+  "rehab_entitlement_exhausted", "rehab_entitlement_expired", "rehab_entitlement_exists",
 ]);
 const field = (form: FormData, name: string) => String(form.get(name) ?? "").trim();
 
@@ -81,6 +81,24 @@ export async function consumeRehabEntitlement(id: string, form: FormData) {
     p_entitlement_id: entitlementId,
   });
   finish(path, !error && data?.ok === true, error?.message, "session");
+}
+
+export async function recordRehabEntitlement(id: string, form: FormData) {
+  const { path, supabase, facilityId } = await context(id);
+  const plan = field(form, "plan");
+  const sessions = Number(field(form, "sessions"));
+  if (!uuid.test(plan) || !Number.isInteger(sessions) || sessions < 1 || sessions > 100) {
+    finish(path, false, "invalid_argument");
+  }
+  const { data, error } = await supabase.rpc("api_record_rehab_entitlement", {
+    p_facility_id: facilityId,
+    p_encounter_id: id,
+    p_plan_id: plan,
+    p_authorized_sessions: sessions,
+    p_valid_until: field(form, "validUntil"),
+    p_payer_ref: field(form, "payerRef"),
+  });
+  finish(path, !error && data?.ok === true, error?.message, "entitlement");
 }
 
 export async function recordRehabPlateauAndReferral(id: string, form: FormData) {

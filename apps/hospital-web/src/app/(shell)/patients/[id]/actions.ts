@@ -132,10 +132,13 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * check's prescribe-time mode. null means the check could not run.
  */
 async function formularyInteractions(
-  supabase: Awaited<ReturnType<typeof createServerSupabase>>, patientId: string, code: string,
+  supabase: Awaited<ReturnType<typeof createServerSupabase>>, patientId: string, code: string, productId?: string,
 ): Promise<InteractionFinding[] | null> {
-  const { data: rows, error } = await supabase
-    .from("formulary_ingredients").select("ingredient_rxcui").eq("formulary_code", code);
+  // A registered product is checked by the ingredients the prescribing RPC resolves for it (FB-D30).
+  const { data: rows, error } = productId
+    ? await supabase.rpc("api_catalog_product_ingredients", { p_product_id: productId })
+        .then(({ data, error }) => ({ data: ((data ?? []) as string[]).map((ingredient_rxcui) => ({ ingredient_rxcui })), error }))
+    : await supabase.from("formulary_ingredients").select("ingredient_rxcui").eq("formulary_code", code);
   if (error) return null;
   const rxcuis = (rows ?? []).map((row) => String(row.ingredient_rxcui));
   // shortcut: an unmapped formulary item has nothing to check here; the pharmacy check flags it.
@@ -150,10 +153,11 @@ async function formularyInteractions(
 }
 
 /** Live preview for the prescription form (D72). */
-export async function checkPrescriptionInteractions(patientId: string, code: string) {
-  if (!UUID.test(patientId) || !/^[A-Za-z0-9-]{1,40}$/.test(code)) return { findings: null };
+export async function checkPrescriptionInteractions(patientId: string, code: string, productId?: string) {
+  if (!UUID.test(patientId) || !/^[A-Za-z0-9-]{1,40}$/.test(code)
+      || (productId !== undefined && !UUID.test(productId))) return { findings: null };
   const supabase = await createServerSupabase();
-  return { findings: await formularyInteractions(supabase, patientId, code) };
+  return { findings: await formularyInteractions(supabase, patientId, code, productId) };
 }
 
 export async function prescribe(formData: FormData) {
@@ -206,7 +210,9 @@ export async function prescribe(formData: FormData) {
       p_request_key: String(formData.get("prescriptionRequestKey") ?? ""),
       p_dispense_unit: dispenseUnit,
     });
-    if (error) redirect(visitActionLocation(formData, patientId, "err", error.message));
+    // The shared copy speaks to the pharmacist; the prescriber needs to choose another medicine.
+    if (error) redirect(visitActionLocation(formData, patientId, "err",
+      publicErrorCode(error.message) === "contraindicated_blocked" ? "prescribe_contraindicated" : error.message));
   } else {
     const [code] = String(formData.get("medication") ?? "").split("|");
     const { data: generic, error: lookupError } = await supabase

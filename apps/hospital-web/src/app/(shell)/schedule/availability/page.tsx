@@ -85,6 +85,11 @@ export default async function ScheduleAvailabilityPage({
           Weekly booking hours saved for {clinicianName}. Open slots are now live for reception and patient self-booking.
         </Banner>
       )}
+      {sp.ok === "closed" && (
+        <Banner tone="success">
+          {clinicianName} now has no booking hours. New bookings are closed; visits already booked stay.
+        </Banner>
+      )}
       {(sp.err || practitionersError || editor.error) && (
         <Banner tone="warn">
           {refusal(sp.err ?? practitionersError?.message ?? editor.error?.message)}
@@ -130,7 +135,7 @@ export default async function ScheduleAvailabilityPage({
           <SectionCard
             title={`Weekly booking template · ${clinicianName}`}
             description={canEdit === true
-              ? "Enable at least one weekday and choose the appointment slot duration. Saved hours appear at once in the schedule and in patient booking."
+              ? "Choose the open days and the appointment slot duration. Close every day to stop new bookings for this clinician; booked visits stay. Saved hours appear at once in the schedule and in patient booking."
               : "Only a clinic or hospital administrator can change these hours. Ask one of them to update them."}
           >
             <form action={saveClinicAvailability} className="space-y-5">

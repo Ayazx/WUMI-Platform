@@ -171,7 +171,7 @@ export default async function WorklistPage({
 }) {
   const [sp, supabase] = await Promise.all([searchParams, createServerSupabase()]);
   const facility = await selectedFacility(supabase);
-  const [{ data, error }, badgeRes, referralsRes, inpatientAccess] = await Promise.all([
+  const [{ data, error }, badgeRes, referralsRes, inpatientAccess, refillRes] = await Promise.all([
     facility
       ? supabase.rpc("api_get_clinician_worklist", {
           p_organization_id: facility.organization_id,
@@ -194,7 +194,12 @@ export default async function WorklistPage({
           p_facility_id: facility.organization_id,
         })
       : Promise.resolve({ data: false, error: null }),
+    // FB-D34: patients' refill requests wait at the prescribing facility; a doctor had no way to find them.
+    facility?.role === "doctor"
+      ? supabase.rpc("api_list_prescription_refills", { p_facility_id: facility.organization_id, p_status: "requested" })
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  const refillsWaiting = Array.isArray(refillRes.data) ? refillRes.data.length : 0;
 
   const providerBadge = !badgeRes.error
     ? parseProviderBadge(badgeRes.data)
@@ -292,6 +297,12 @@ export default async function WorklistPage({
       )}
       {error && <Banner tone="danger">{refusal(error.message)}</Banner>}
 
+      {refillsWaiting > 0 && (
+        <Banner tone="warn">
+          {refillsWaiting === 1 ? "1 patient refill request is" : `${refillsWaiting} patient refill requests are`} waiting for your review.{" "}
+          <Link href="/pharmacy?view=refills" className="font-semibold underline underline-offset-2">Review refill requests</Link>
+        </Banner>
+      )}
       {referralsRes.unavailable && <Banner tone="warn">Referrals could not be loaded. Refresh to try again.</Banner>}
       {!error && !referralsRes.unavailable && !hasAnyRows ? (
         <SectionCard>

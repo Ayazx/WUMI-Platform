@@ -82,3 +82,13 @@ test("a sex-specific range is unavailable for a patient outside the matching pop
   assert.equal(rows[0].p_range_low, null);
   assert.equal(rows[0].p_range_high, null);
 });
+
+test("only plain decimals are result values (FB-D25)", () => {
+  for (const bad of ["6.5 mg/dL", "0x10", "1e3", ""]) {
+    const { rows, errors } = buildObservations([[key("2823-3", "mmol/L"), bad]], { orderId: "o", reportId: "r", sex: "female" });
+    assert.equal(rows.length, 0, bad);
+    if (bad) assert.equal(errors.length, 1, bad);
+  }
+  const { rows } = buildObservations([[key("2823-3", "mmol/L"), " 6.5 "]], { orderId: "o", reportId: "r", sex: "female" });
+  assert.equal(rows[0].p_value_quantity, 6.5);
+});

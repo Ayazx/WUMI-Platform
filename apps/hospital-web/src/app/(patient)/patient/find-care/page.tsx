@@ -170,7 +170,9 @@ function EmergencyScreen({ t, contacts }: { t: (typeof COPY)[Lang]; contacts: Co
               className="flex min-h-11 items-center gap-2 text-base font-semibold text-danger underline-offset-2 hover:underline"
             >
               <PhoneCall className="h-4 w-4" aria-hidden="true" />
-              {t.call} {c.label} · <span dir="ltr">{c.number}</span>
+              {t.call} {c.label}
+              {/* "Rescue 1122" already carries its number; do not read it twice. */}
+              {!c.label.includes(c.number) && <> · <span dir="ltr">{c.number}</span></>}
             </a>
             <p className="mt-1 text-xs text-ink-2">{c.jurisdiction}</p>
             <p className="mt-1 text-xs text-ink-3">
@@ -349,10 +351,8 @@ export default async function FindCarePage({
             )}
           </SectionCard>
 
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Disclaimer t={t} />
-            <SubmitButton className={BTN}>{t.seeResult}</SubmitButton>
-          </div>
+          {/* The page's own disclaimer follows the form; a second one here read twice. */}
+          <SubmitButton className={BTN}>{t.seeResult}</SubmitButton>
         </form>
       )}
 

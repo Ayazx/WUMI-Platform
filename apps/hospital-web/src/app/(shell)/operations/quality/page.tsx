@@ -32,6 +32,7 @@ type QualityIncident = {
   status: string;
   occurred_at: string;
   closed_at: string | null;
+  request_id?: string;
 };
 
 type ExperienceSummary = {
@@ -94,7 +95,7 @@ export default async function OperationsQualityPage({
         <>
           <SectionCard
             title="Patient experience summary"
-            description="Small-cohort rule: aggregates with fewer than 5 responses are suppressed at the SQL layer."
+            description="Small-cohort rule: ratings stay hidden until at least 5 different patients have responded."
           >
             {!exp ? (
               <p className="text-sm text-ink-3">Experience summary unavailable.</p>
@@ -102,7 +103,7 @@ export default async function OperationsQualityPage({
               <div className="flex flex-wrap items-center gap-2 rounded-[var(--radius-sm)] border border-line bg-sunken p-3 text-sm">
                 <StatusBadge status="Cohort < 5 suppressed" />
                 <span className="text-ink-2">
-                  Fewer than 5 patient responses recorded; ratings are hidden to protect patient privacy.
+                  Fewer than 5 different patients have responded; ratings are hidden to protect their privacy.
                 </span>
               </div>
             ) : (
@@ -218,7 +219,24 @@ export default async function OperationsQualityPage({
                         Severity: {inc.severity} · Occurred {formatDay(inc.occurred_at)}
                       </p>
                     </div>
-                    <StatusBadge status={inc.status} />
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusBadge status={inc.status} />
+                      {inc.status !== "closed" && inc.request_id && (
+                        <form action={upsertQualityIncident} className="flex flex-wrap items-center gap-2">
+                          <input type="hidden" name="requestId" value={inc.request_id} />
+                          <input type="hidden" name="title" value={inc.title} />
+                          <input type="hidden" name="severity" value={inc.severity} />
+                          <input type="hidden" name="occurredAt" value={inc.occurred_at} />
+                          <select name="status" aria-label={`New status for ${inc.title}`} defaultValue={inc.status === "open" ? "investigating" : "closed"} className={`${CONTROL} sm:w-auto`}>
+                            <option value="investigating">Investigating</option>
+                            <option value="closed">Closed</option>
+                          </select>
+                          <SubmitButton className="rounded-[var(--radius-sm)] border border-line-strong bg-raised px-3 py-2 text-xs font-semibold text-ink hover:bg-hover">
+                            Update status
+                          </SubmitButton>
+                        </form>
+                      )}
+                    </div>
                   </li>
                 ))}
               </ul>

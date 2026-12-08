@@ -19,7 +19,9 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { refusal } from "@/lib/errors";
 import { readFacilities } from "@/lib/facility-context";
 import { createServerSupabase } from "@/lib/supabase/server";
-import { reviewOrganizationApplication } from "./actions";
+import { addOrganizationFacility, grantSupportAccess, reviewOrganizationApplication } from "./actions";
+
+const HQ_FACILITY_ID = "00000000-0000-0000-0000-000000000001";
 
 export const instant = false;
 
@@ -47,7 +49,14 @@ type PlatformApplicationRow = {
   status?: string | null;
   rejection_reason?: string | null;
   created_at?: string | null;
+  facilities?: { id: string; name: string; type: string | null; status: string }[];
 };
+
+const FACILITY_TYPES = [
+  ["clinic", "Clinic"], ["dental", "Dental clinic"], ["hospital", "Hospital"], ["lab", "Laboratory"], ["pharmacy", "Pharmacy"],
+] as const;
+const fieldInput = "w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink";
+const fieldLabel = "grid min-w-0 gap-1.5 text-xs font-medium text-ink-2";
 
 const stamp = (value: string | null | undefined) =>
   formatTimestamp(value);
@@ -162,6 +171,16 @@ export default async function PlatformGovernancePage({
           <Banner>
             Organization approved. Primary facility is now active and the applicant has been granted
             facility administration access.
+          </Banner>
+        )}
+        {sp.ok === "facility_added" && (
+          <Banner>
+            Facility added and active. The organization&apos;s administrator can now switch to it and invite its staff.
+          </Banner>
+        )}
+        {sp.ok === "support_access" && (
+          <Banner>
+            Support access is open and audited. Switch to that facility to act on the request; access closes by itself when the time runs out.
           </Banner>
         )}
         {sp.ok === "rejected" && (
@@ -333,7 +352,7 @@ export default async function PlatformGovernancePage({
                     Legal reg. no.
                   </th>
                   <th scope="col" className="px-5 py-3 font-medium">
-                    Primary facility
+                    Facilities
                   </th>
                   <th scope="col" className="px-5 py-3 font-medium">
                     City
@@ -366,13 +385,16 @@ export default async function PlatformGovernancePage({
                       </td>
                       <td
                         data-label="Legal reg. no."
-                        className="px-5 py-3.5 font-mono text-xs text-ink-2"
+                        className="whitespace-nowrap px-5 py-3.5 font-mono text-xs text-ink-2"
                       >
                         {app.legal_registration_no ?? "—"}
                       </td>
-                      <td data-label="Primary facility" className="px-5 py-3.5 text-ink-2">
-                        {facilityName}{" "}
-                        <span className="text-xs capitalize text-ink-3">({facilityType})</span>
+                      <td data-label="Facilities" className="px-5 py-3.5 text-ink-2">
+                        {(app.facilities?.length ? app.facilities : [{ id: orgId, name: facilityName, type: facilityType, status: "" }]).map((f) => (
+                          <span key={f.id} className="block">
+                            {f.name} <span className="text-xs capitalize text-ink-3">({f.type ?? "—"})</span>
+                          </span>
+                        ))}
                       </td>
                       <td data-label="City" className="px-5 py-3.5 text-ink-2">
                         {app.city ?? "—"}
@@ -395,6 +417,81 @@ export default async function PlatformGovernancePage({
             </table>
           </div>
         )}
+      </SectionCard>
+      {!listError && reviewed.some((a) => (a.verification_status ?? a.status) === "verified") && (
+        <SectionCard
+          title="Add a facility to an approved organization"
+          titleId="add-facility-heading"
+          description="For a hospital's own lab or pharmacy, or a lab network's collection branch. Check the facility's own licence first. The organization's administrator runs the new facility."
+        >
+          <form action={addOrganizationFacility} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <label className={fieldLabel}>Organization
+              <select name="organizationId" required className={fieldInput}>
+                {reviewed.filter((a) => (a.verification_status ?? a.status) === "verified").map((a) => (
+                  <option key={a.organization_id ?? a.id} value={a.organization_id ?? a.id}>
+                    {a.organization_name ?? a.org_name ?? a.legal_name ?? a.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className={fieldLabel}>Facility name
+              <input name="facilityName" required maxLength={200} className={fieldInput} />
+            </label>
+            <label className={fieldLabel}>Facility type
+              <select name="facilityType" required defaultValue="lab" className={fieldInput}>
+                {FACILITY_TYPES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+              </select>
+            </label>
+            <label className={fieldLabel}>City
+              <input name="city" maxLength={80} className={fieldInput} />
+            </label>
+            <label className={fieldLabel}>Booking mode
+              <select name="bookingMode" defaultValue="appointments" className={fieldInput}>
+                <option value="appointments">Appointments</option>
+                <option value="token">Walk-in tokens</option>
+                <option value="both">Both appointments &amp; walk-ins</option>
+              </select>
+            </label>
+            <label className={fieldLabel}>Licence checked (reason)
+              <input name="reason" required minLength={5} maxLength={500} placeholder="PHC licence 12345 seen" className={fieldInput} />
+            </label>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] bg-accent px-4 py-2 text-sm font-semibold hover:bg-accent-hover">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+                <span>Add facility</span>
+              </SubmitButton>
+            </div>
+          </form>
+        </SectionCard>
+      )}
+      <SectionCard
+        title="Open support access to a facility"
+        titleId="support-access-heading"
+        description="Needed before Wumi support can act inside a facility, for example to remove a permission that comes with a staff member's role. Every opening is audited and closes by itself."
+      >
+        <form action={grantSupportAccess} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <label className={fieldLabel}>Facility
+            <select name="facilityId" required className={fieldInput}>
+              {facilities.filter((f) => f.role === "super_admin" && f.organization_id !== HQ_FACILITY_ID).map((f) => (
+                <option key={f.organization_id} value={f.organization_id}>{f.name}</option>
+              ))}
+            </select>
+          </label>
+          <label className={fieldLabel}>Support ticket
+            <input name="ticketRef" required minLength={3} maxLength={80} placeholder="SUP-1042" className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>Minutes
+            <input name="minutes" type="number" required min={1} max={240} defaultValue={60} className={fieldInput} />
+          </label>
+          <label className={fieldLabel}>Reason
+            <input name="reason" required minLength={10} maxLength={500} placeholder="Admin asked to remove billing from a nurse" className={fieldInput} />
+          </label>
+          <div className="sm:col-span-2 lg:col-span-4">
+            <SubmitButton className="inline-flex items-center gap-1.5 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-4 py-2 text-sm font-semibold text-ink hover:bg-hover">
+              <span>Open support access</span>
+            </SubmitButton>
+          </div>
+        </form>
       </SectionCard>
     </div>
   );

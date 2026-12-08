@@ -146,6 +146,28 @@ export async function setDentalResourceHours(values: FormData) {
   redirect(dentalSchedulePath(filters, { ok: "resource_hours_saved" }));
 }
 
+// FB-D40: the dentist, chair and assistant that patients can book online.
+export async function setDentalOnlineTeam(values: FormData) {
+  const { supabase, organizationId, filters } = await context(values);
+  const practitioner = readField(values, "onlinePractitioner");
+  const chair = readField(values, "onlineChair");
+  const assistant = readField(values, "onlineAssistant");
+  if (!isUuid(practitioner) || !isUuid(chair) || !isUuid(assistant)) {
+    redirect(dentalSchedulePath(filters, { err: "invalid_online_team" }));
+  }
+  const { data, error } = await supabase.rpc("api_set_dental_online_team", {
+    p_organization_id: organizationId,
+    p_practitioner_id: practitioner,
+    p_chair_id: chair,
+    p_assistant_id: assistant,
+    p_enabled: values.has("onlineEnabled"),
+  });
+  if (error || data?.ok !== true) {
+    redirect(dentalSchedulePath(filters, { err: dentalErrorCode(error?.message ?? data?.reason) }));
+  }
+  redirect(dentalSchedulePath(filters, { ok: "online_team_saved" }));
+}
+
 export async function addDentalWaitlist(values: FormData) {
   const { supabase, organizationId, filters } = await context(values);
   const patient = await readSchedulePatient(supabase, organizationId, findDentalPatient);

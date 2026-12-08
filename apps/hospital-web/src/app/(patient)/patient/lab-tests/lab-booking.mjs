@@ -39,7 +39,8 @@ export function parseBookingForm(fields, now = new Date()) {
   const slot = new Date(`${text("date")}T${text("time")}:00+05:00`);
   if (Number.isNaN(slot.getTime())) return { ok: false, code: "invalid_argument" };
   const ahead = slot.getTime() - now.getTime();
-  if (ahead < -5 * 60_000 || ahead > 30 * 24 * 3_600_000) return { ok: false, code: "invalid_argument" };
+  if (ahead < -5 * 60_000) return { ok: false, code: "slot_in_past" };
+  if (ahead > 30 * 24 * 3_600_000) return { ok: false, code: "slot_too_far" };
 
   if (mode === "walk_in") return { ok: true, mode, slotStart: slot.toISOString(), address: null };
   const address = {

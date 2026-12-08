@@ -76,6 +76,10 @@ export default async function PatientAppointmentsPage({
   const ctx = await readCachedPatientContext();
   const patient = ctx?.patient ?? null;
   const supabase = await createServerSupabase();
+  // FB-D40: studios that take online dental bookings; self-service was reachable only from WhatsApp links.
+  const studiosPromise = patient
+    ? supabase.rpc("api_list_online_dental_studios").then((r) => (Array.isArray(r.data) ? r.data as { id: string; name: string }[] : []), () => [])
+    : Promise.resolve([] as { id: string; name: string }[]);
 
   let appointments: AppointmentRow[] = [];
   let labels: Record<string, AppointmentLabel> = {};
@@ -180,6 +184,7 @@ export default async function PatientAppointmentsPage({
     ? null
     : subjects.find((subject) => subject.patient_id === visit.patient_id)?.label ?? "Dependent";
 
+  const onlineStudios = await studiosPromise;
   return (
     <div className="space-y-8">
       <PageHeader
@@ -199,6 +204,21 @@ export default async function PatientAppointmentsPage({
         {cancelledReceipt && <Banner>The appointment was cancelled.</Banner>}
       </div>
 
+      {patient && onlineStudios.length > 0 && (
+        <SectionCard title="Book a dental visit online" description="These studios let you book, move or cancel a visit yourself.">
+          <ul className="space-y-3">
+            {onlineStudios.map((studio) => (
+              <li key={studio.id} className="flex flex-wrap items-center gap-3">
+                <span className="min-w-0 font-semibold text-ink">{studio.name}</span>
+                <Link className={dentalStageButton} href={`/patient/appointments/self-service/${studio.id}/book`}>Book</Link>
+                <Link className={dentalStageButton} href={`/patient/appointments/self-service/${studio.id}/move`}>Move</Link>
+                <Link className={dentalStageButton} href={`/patient/appointments/self-service/${studio.id}/cancel`}>Cancel</Link>
+              </li>
+            ))}
+          </ul>
+        </SectionCard>
+      )}
+
       {!patient ? (
         <SectionCard>
           <EmptyState
@@ -210,7 +230,7 @@ export default async function PatientAppointmentsPage({
           />
         </SectionCard>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
           <div className="space-y-6">
             {/* Upcoming Appointments */}
             <MotionEnter>

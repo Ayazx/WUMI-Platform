@@ -9,6 +9,7 @@ import { createServerSupabase } from "@/lib/supabase/server";
 import {
   consumeRehabEntitlement,
   createRehabilitationPlan,
+  recordRehabEntitlement,
   recordRehabPlateauAndReferral,
   updateRehabilitationPlan,
 } from "./actions";
@@ -37,6 +38,7 @@ const messages: Record<string, string> = {
   facility_frozen: "This facility is paused. Contact your administrator before saving.",
   rehab_entitlement_exhausted: "Authorized rehabilitation sessions are exhausted. Renewal is required before billing another session.",
   rehab_entitlement_expired: "This rehabilitation entitlement has expired. Renewal is required.",
+  rehab_entitlement_exists: "That payer authorization reference is already recorded at this facility.",
 };
 
 type JournalEntry = {
@@ -109,6 +111,8 @@ export default async function RehabilitationVisit({ params, searchParams }: {
   const date = new Intl.DateTimeFormat("en-PK", {
     timeZone: facility?.timezone ?? "UTC", dateStyle: "medium", timeStyle: "short",
   });
+  // A calendar date (no time zone), shown like the timestamps beside it.
+  const day = new Intl.DateTimeFormat("en-PK", { timeZone: "UTC", dateStyle: "medium" });
 
   return (
     <div className="space-y-5">
@@ -117,6 +121,7 @@ export default async function RehabilitationVisit({ params, searchParams }: {
       {search.saved === "yes" && <Banner>Rehabilitation plan saved.</Banner>}
       {search.saved === "session" && <Banner>Covered session recorded against the payer authorization.</Banner>}
       {search.saved === "referral" && <Banner>Logged on the plan, and a return referral was sent. The patient sees it under Appointments.</Banner>}
+      {search.saved === "entitlement" && <Banner>Payer authorization saved. Record each covered session under Authorized session entitlements.</Banner>}
       {search.err && <Banner tone="warn">{Object.hasOwn(messages, search.err)
         ? messages[search.err] : "The update could not be saved. Review the plan and try again."}</Banner>}
       {result?.data?.ok !== true ? (
@@ -158,7 +163,7 @@ export default async function RehabilitationVisit({ params, searchParams }: {
                   <div key={ent.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-sm)] border border-line bg-sunken p-3 text-xs">
                     <div>
                       <p className="font-semibold text-ink">{ent.payer_ref} · <span className="font-mono tabular-nums">{ent.used_sessions}/{ent.authorized_sessions}</span> sessions used</p>
-                      <p className="text-ink-3">Valid until {ent.valid_until} · Remaining: <span className="font-mono tabular-nums">{ent.remaining_sessions}</span></p>
+                      <p className="text-ink-3">Valid until {day.format(new Date(`${ent.valid_until}T00:00:00Z`))} · Remaining: <span className="font-mono tabular-nums">{ent.remaining_sessions}</span></p>
                     </div>
                     {editable && ent.remaining_sessions === 0 && (
                       <span className="text-ink-2">All authorized sessions used. Renewal needed.</span>
@@ -177,7 +182,7 @@ export default async function RehabilitationVisit({ params, searchParams }: {
           {plans.length === 0 && <p className="text-sm text-ink-2">No rehabilitation plans at this facility.</p>}
           {plans.map(plan => (
             <SectionCard key={plan.id} title={plan.title} description={plan.status === "completed"
-              ? "Discharged" : `Next review ${plan.next_review_date}`}>
+              ? "Discharged" : `Next review ${day.format(new Date(`${plan.next_review_date}T00:00:00Z`))}`}>
               <dl className="mb-4 grid gap-2 text-sm sm:grid-cols-2">
                 <div><dt className="text-ink-3">Goal</dt><dd>{plan.target_metric} · {plan.target_value}</dd></div>
                 <div><dt className="text-ink-3">Latest result</dt><dd>{plan.current_value ?? "No progress result recorded"}</dd></div>
@@ -197,6 +202,22 @@ export default async function RehabilitationVisit({ params, searchParams }: {
                     <PlanUpdateForm encounter={id} plan={plan} type="progress" reviewDate={reviewDate} />
                     <PlanUpdateForm encounter={id} plan={plan} type="discharge" reviewDate={reviewDate} />
                   </div>
+                  <details className="rounded-[var(--radius-sm)] border border-line p-3 text-sm">
+                    <summary className="cursor-pointer font-semibold">Record payer authorization</summary>
+                    <form action={recordRehabEntitlement.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-3">
+                      <input type="hidden" name="plan" value={plan.id} />
+                      <label className={label}>Authorization reference
+                        <input className={field} name="payerRef" minLength={2} maxLength={80} required placeholder="e.g. SLIC-PT-2026-0412" />
+                      </label>
+                      <label className={label}>Authorized sessions
+                        <input className={field} name="sessions" type="number" inputMode="numeric" min={1} max={100} required />
+                      </label>
+                      <label className={label}>Valid until
+                        <input className={field} name="validUntil" type="date" min={reviewDate} required />
+                      </label>
+                      <div className="sm:col-span-3"><SubmitButton className={button}>Save authorization</SubmitButton></div>
+                    </form>
+                  </details>
                   <details className="rounded-[var(--radius-sm)] border border-line p-3 text-sm">
                     <summary className="cursor-pointer font-semibold">Report plateau / interrupted care &amp; return referral</summary>
                     <form action={recordRehabPlateauAndReferral.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2">

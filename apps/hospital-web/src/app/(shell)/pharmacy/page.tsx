@@ -196,6 +196,13 @@ export default async function PharmacyPage({
       }
     }));
   }
+  // FB-D32: a pharmacy that keeps lots cannot hand out a medicine it has no lot of; the untracked path
+  // (Matrix D92) stays for a pharmacy that has never recorded stock.
+  const needsStockCheck = [...lots.values()].some((l) => l.length === 0);
+  const inventory = needsStockCheck && activeFacility
+    ? (await supabase.rpc("api_get_pharmacy_inventory", { p_facility_id: activeFacility.organization_id })).data as { lots?: unknown[] } | null
+    : null;
+  const tracksStock = Array.isArray(inventory?.lots) && inventory.lots.length > 0;
   const work = rows.map((row) => {
     const name = row.accepted ? prescriptions.get(row.id)?.medication_code_display : null;
     const fill = fills.get(row.id);
@@ -216,7 +223,9 @@ export default async function PharmacyPage({
   return (
     <div>
       <InboxRefresh intervalSeconds={pollInterval} />
-      <PageHeader title="Pharmacy inbox" subtitle="Claim a prescription, review its safety checks, and confirm the handover." />
+      {activeFacility?.role === "doctor" && refillsView
+        ? <PageHeader title="Refill requests" subtitle="Approve or decline your patients' refill requests." backHref="/worklist" backLabel="Back to my clinical work" />
+        : <PageHeader title="Pharmacy inbox" subtitle="Claim a prescription, review its safety checks, and confirm the handover." />}
       {!stock?.error && stock?.data === true && <WaveTenLinks destinations={["inventory", "reconciliation"]} />}
       {activeFacility?.organization_id && <QueueViewLinks label="Pharmacy work queues" views={[
         { label: "Prescription queue", href: "/pharmacy", selected: !refillsView, count: error || page > 1 || nextPage ? undefined : rows.length },
@@ -292,7 +301,7 @@ export default async function PharmacyPage({
                             </div>}
                             <div className="min-w-0 [&_input]:min-w-0 [&_input]:max-w-full [&_select]:max-w-full">
                               <DispenseForm formId={formId} requestId={r.id} expectedResultDigest={check.digest} balance={fill.balance} dispenseUnit={fill.unit} lots={lots.get(r.id) ?? []}
-                                action={dispensePrescription} hasMajorFindings={state === "review"} />
+                                tracksStock={tracksStock} action={dispensePrescription} hasMajorFindings={state === "review"} />
                             </div>
                           </div>}
                         {r.accepted && (r.status === "active" || r.status === "on-hold") && (

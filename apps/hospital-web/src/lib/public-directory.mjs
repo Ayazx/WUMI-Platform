@@ -118,3 +118,7 @@ export function jsonLdText(value) {
 
 export const DAY_KEYS = Object.keys(DAY_SCHEMA);
 export const DAY_LABEL = DAY_SCHEMA;
+
+/** Browser mirror of authz.directory_has_prohibited_claim, so a refused claim never costs the admin the rest of the form. */
+export const PROHIBITED_CLAIM =
+  /(\bbest\b|\bno\.? ?1\b|\bnumber one\b|#1|\btop[- ]rated\b|\btop[- ]ranked\b|\bleading\b|\bguarantee[sd]?\b|\bguaranteed\b|100 ?%|\bsuccess rates?\b|\bcure rates?\b|\bcheapest\b|\bfinest\b|\bworld[- ]class\b|\baward[- ]winning\b|\bmost trusted\b|\bunmatched\b|\bunrivall?ed\b|\bpermanent cure\b|\bmiracle\b)/i;

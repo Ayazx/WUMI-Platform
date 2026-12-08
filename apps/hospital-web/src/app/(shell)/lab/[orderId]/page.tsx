@@ -478,6 +478,8 @@ export default async function LabResultPage({
                         <input id={fieldId} aria-label={`Value for ${code} (${name})`}
                           name={`v:|${c.component_system}|${code}|${encodeURIComponent(name)}|${unit}|${range?.low ?? ""}|${range?.high ?? ""}`}
                           defaultValue={prior?.value_quantity ?? ""} inputMode="decimal" aria-describedby={`lab-context-${code}`}
+                          // Mirrors buildObservations: the browser names the field instead of the server clearing every value.
+                          pattern="\s*-?\d+(\.\d+)?\s*" title={`Enter a number only; the unit is ${unit || "fixed"}.`}
                           className="min-w-0 max-w-full flex-1 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 font-mono text-sm tabular-nums text-ink" />
                       )}
                       {unit && <span className="min-w-14 shrink-0 text-sm text-ink-2">{unit}</span>}

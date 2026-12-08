@@ -94,6 +94,15 @@ export async function dispensePrescription(formData: FormData) {
     redirect("/pharmacy?ok=dispensed");
   }
 
+  // FB-D32: a pharmacy that keeps lots dispenses through a lot, so the balance falls and a recall can
+  // trace the patient. shortcut: checked here, not in api_dispense_medication (api_dispense_from_lot calls
+  // it); move it into SQL with a transaction flag if pharmacists ever call the RPC directly.
+  const stockFacility = await requireActiveFacility(supabase);
+  const { data: inventory } = await supabase.rpc("api_get_pharmacy_inventory", { p_facility_id: stockFacility.organization_id });
+  if (Array.isArray((inventory as { lots?: unknown[] } | null)?.lots) && (inventory as { lots: unknown[] }).lots.length > 0) {
+    redirect("/pharmacy?err=stock_not_on_record");
+  }
+
   const { data: result, error } = await supabase.rpc("api_dispense_medication", {
     p_medication_request_id: requestId,
     p_quantity_value: quantity,

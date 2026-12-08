@@ -13,6 +13,7 @@ export const hospitalErrors: Record<string, string> = {
   ed_identity_reconciliation_required: "Match this case to a verified patient before continuing.",
   ed_encounter_already_registered: "This emergency encounter is already linked to a triage case.",
   ed_invalid_disposition: "Review the current ED status before recording this disposition.",
+  ed_disposition_requires_doctor: "Only a doctor can discharge a patient from the emergency department. Ask the treating doctor to record it.",
   ed_transfer_departure_required: "Record the confirmed transfer departure first.",
   ed_inpatient_admission_required: "Admit the patient from this emergency encounter before marking them admitted.",
   transfer_acceptance_required: "Enter both the accepting facility or service and its clinician.",

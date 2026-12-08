@@ -631,7 +631,12 @@ export default async function PatientPage({
       </section>
     );
   }
-  if (recordError || !record) {
+  // Access earned at another facility this clinician works at stays there (FB-D52).
+  const fencedHere = Boolean(record && !recordError && activeFacility) && (await supabase.rpc("api_patient_access_at", {
+    p_patient_id: id,
+    p_organization_id: activeFacility!.organization_id,
+  })).data !== true;
+  if (recordError || !record || fencedHere) {
     return (
       <div className="max-w-xl rounded-[var(--radius-lg)] border border-line bg-raised p-6 shadow-[var(--lift-sm)]">
         <p className="font-mono text-[11px] font-medium uppercase tracking-[0.18em] text-ink-4">
@@ -662,8 +667,9 @@ export default async function PatientPage({
         {/* Deliberately not refusal(): the generic "your role cannot look patients up" copy is about
             the reception lookup, and it would be a lie here. The reason is stated below instead. */}
         <p className="mt-3 max-w-prose text-sm leading-relaxed text-ink-2">
-          Request permission from the patient to view this record. Emergency
-          access is available for a documented clinical emergency.
+          {fencedHere
+            ? `You can open this record at another facility you work at, but not at ${facilityName}. Switch facility to open it there, or request the patient's permission for ${facilityName}.`
+            : "Request permission from the patient to view this record. Emergency access is available for a documented clinical emergency."}
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
           {activeFacility && (
@@ -1039,7 +1045,7 @@ export default async function PatientPage({
     {
       label: "Open referrals",
       entries: Array.isArray(facilityReferralsRaw)
-        ? patientReferrals.filter((item) => ["active", "on-hold", "accepted"].includes(item.status))
+        ? patientReferrals.filter((item) => ["pending", "accepted"].includes(item.status))
           .slice(0, 3).map((item) => item.target_specialty || "Referral under review")
         : null,
     },

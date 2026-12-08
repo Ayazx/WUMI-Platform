@@ -90,6 +90,7 @@ export default async function SchedulePage({
     booked?: string;
     alts?: string;
     lookup?: string;
+    q?: string;
   }>;
 }) {
   const sp = await searchParams;
@@ -165,18 +166,19 @@ export default async function SchedulePage({
 
       <SectionCard
         title="Find patient & availability"
-        description="Look up a patient by CNIC or QR card, then pick a date and practitioner."
+        description="Look up a patient by CNIC, App ID or QR card, then pick a date and practitioner."
       >
         <form
           action={lookupSchedulePatient}
-          className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
+          className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)_auto]"
         >
           <label className={LABEL_CLASS}>
-            <span>Patient CNIC or card</span>
+            <span>Patient CNIC, App ID or card</span>
             <input
               name="q"
               autoComplete="off"
-              placeholder="CNIC 35201-1222333-4 or card token"
+              defaultValue={sp.q?.slice(0, 80)}
+              placeholder="CNIC, WMH- App ID or card"
               className={INPUT_CLASS}
             />
           </label>

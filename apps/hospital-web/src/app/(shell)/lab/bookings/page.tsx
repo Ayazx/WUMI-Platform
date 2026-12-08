@@ -19,7 +19,7 @@ export const instant = false;
 type Booking = {
   booking_id: string; status: string; mode: "walk_in" | "home_collection"; slot_start: string; self_ordered: boolean;
   accessioned: boolean; patient: { display_name: string | null; app_id: string; birth_year: number | null };
-  tests: { name: string; loinc_code: string; specimen: string }[];
+  tests: { name: string; loinc_code: string; specimen: string; service_request_id?: string }[];
   order: { service_request_id: string; ordered_by: string | null } | null;
   address: { line1: string; area: string | null; city: string; landmark: string | null; contact_phone: string } | null;
 };
@@ -106,6 +106,11 @@ export default async function LabBookingsPage({
                   {b.order && b.accessioned && (
                     <Link href={`/lab/${b.order.service_request_id}`} className="mt-1 inline-block font-semibold text-accent-ink underline">Open lab order</Link>
                   )}
+                  {!b.order && b.accessioned && b.tests.filter((t) => t.service_request_id).map((t) => (
+                    <Link key={t.service_request_id} href={`/lab/${t.service_request_id}`} className="mt-1 me-3 inline-block font-semibold text-accent-ink underline">
+                      Open lab order: {t.name}
+                    </Link>
+                  ))}
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
                   {b.status === "requested" && (

@@ -45,6 +45,7 @@ type Addendum = {
 type Visit = {
   id: string;
   patient_id: string;
+  organization_id?: string;
   status: string;
   class: string | null;
   period_start: string | null;
@@ -88,7 +89,7 @@ export default async function VisitPage({
     // narrower, so it is stated here instead — still with the code, never the code alone.
     const known =
       code === "not_authorized"
-        ? "This visit is not open to you. It is shown to the clinician who recorded it, or to anyone the chart is currently open to."
+        ? "This visit is not open to you. It is shown to the clinician who recorded it, or to anyone the chart is currently open to, unless the patient has locked it in their private vault."
         : code === "encounter_not_found"
           ? "There is no visit under this link. It may be an old link, or the visit was never saved."
           : null;
@@ -123,6 +124,27 @@ export default async function VisitPage({
   }
 
   const visit = data as Visit;
+  // A visit from another facility this clinician works at opens only where that chart is open (FB-D52).
+  const fenced = Boolean(facility && visit.organization_id && visit.organization_id !== facility.organization_id)
+    && (await supabase.rpc("api_patient_access_at", {
+      p_patient_id: visit.patient_id, p_organization_id: facility!.organization_id,
+    })).data !== true;
+  if (fenced) {
+    return (
+      <div>
+        <PageHeader backHref="/worklist" backLabel="Back to clinical work" kicker="Clinical Record · Single Visit"
+          title="This visit cannot be shown" />
+        <SectionCard className="max-w-2xl">
+          <div className="flex items-start gap-3">
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-warn" aria-hidden="true" />
+            <p className="text-sm leading-relaxed text-ink-2">
+              This visit was recorded at another facility you work at. Switch to that facility to open it.
+            </p>
+          </div>
+        </SectionCard>
+      </div>
+    );
+  }
   const observations = visit.observations ?? [];
   const addenda = visit.addenda ?? [];
   // An addendum moves a signed visit to "amended"; it is still signed and can take more addenda.

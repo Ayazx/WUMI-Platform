@@ -4,7 +4,7 @@ import test from "node:test";
 
 const mockModules = {
   "@/lib/supabase/server": "export const createServerSupabase = () => globalThis.ackFixture.supabase;",
-  "@/lib/facility-context": "export const selectedFacility = () => globalThis.ackFixture.facility;",
+  "@/lib/facility-context": "export const selectedFacility = () => globalThis.ackFixture.facility; export const readFacilities = async () => globalThis.ackFixture.facilities ?? [];",
   "next/cache": "export function revalidatePath() {}",
   react: "export const cache = (fn) => fn;",
 };

@@ -35,6 +35,7 @@ export function DispenseForm({
   action,
   hasMajorFindings = false,
   lots = [],
+  tracksStock = false,
 }: {
   formId: string;
   requestId: string;
@@ -44,6 +45,7 @@ export function DispenseForm({
   action: (formData: FormData) => void | Promise<void>;
   hasMajorFindings?: boolean;
   lots?: DispensableLot[];
+  tracksStock?: boolean;
 }) {
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   const [lotId, setLotId] = useState(lots[0]?.id ?? "");
@@ -52,6 +54,13 @@ export function DispenseForm({
   const lot = lots.find((l) => l.id === lotId);
 
   const fieldClass = "w-full min-w-0 rounded-[var(--radius-sm)] border border-line-strong bg-sunken px-3 py-2 text-sm text-ink";
+  if (tracksStock && lots.length === 0) {
+    return (
+      <p className="rounded-[var(--radius-sm)] border border-warn/40 bg-warn-surface px-4 py-3 text-sm text-warn">
+        No stock of this medicine is on record here. Receive it under Stock, lots and recalls, or hold the prescription for stock below.
+      </p>
+    );
+  }
   return (
     <form
       id={formId}
@@ -74,7 +83,7 @@ export function DispenseForm({
           <select name="lotId" required value={lotId} onChange={(e) => setLotId(e.target.value)} className={fieldClass}>
             {lots.map((l) => (
               <option key={l.id} value={l.id}>
-                {l.lot_number} · expires {l.expiry_date} · {l.quantity_on_hand} {l.unit} left
+                {l.lot_number} · exp {l.expiry_date} · {l.quantity_on_hand} {l.unit}
               </option>
             ))}
           </select>

@@ -8,6 +8,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { controlClass, fieldClass, primaryButtonClass } from "@/components/pharmacy/copy";
 import { refusal } from "@/lib/errors";
 import { createServerSupabase } from "@/lib/supabase/server";
+import { SlotFields } from "./slot-fields";
 import { bookLabVisit } from "../actions";
 import { formatPrice } from "../lab-booking.mjs";
 import type { MyBookings, PendingOrders } from "../types";
@@ -61,7 +62,9 @@ export default async function BookLabTestPage({
     ? order ? lab.offerings.filter((o) => o.loinc_code === order.loinc_code) : lab.offerings.filter((o) => o.self_order_available)
     : [];
   const homeOk = Boolean(lab && lab.home_collection_areas.length > 0 && offerings.some((o) => o.home_collection));
-  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date());
+  const now = new Date();
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(now);
+  const maxDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Karachi" }).format(new Date(now.getTime() + 30 * 24 * 3_600_000));
 
   return (
     <div className="space-y-5">
@@ -146,14 +149,7 @@ export default async function BookLabTestPage({
                 </label>
               )}
             </fieldset>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className={fieldClass}>Date
-                <input type="date" name="date" required min={today} className={controlClass} />
-              </label>
-              <label className={fieldClass}>Time (Pakistan time)
-                <input type="time" name="time" required step={900} className={controlClass} />
-              </label>
-            </div>
+            <SlotFields today={today} maxDate={maxDate} fieldClass={fieldClass} controlClass={controlClass} />
             {homeOk && (
               <fieldset className="mt-4 grid gap-3 sm:grid-cols-2">
                 <legend className="mb-1 text-sm font-semibold text-ink">Home address (only for home collection)</legend>

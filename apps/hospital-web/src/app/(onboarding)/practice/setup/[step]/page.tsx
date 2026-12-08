@@ -367,7 +367,7 @@ export default async function PracticeSetupStepPage({
           {status === "pending_review" ? (
             <p className="text-sm text-ink-2">Your profile is waiting for a Wumi moderator. You will see it as published here once it is live.</p>
           ) : status === "published" ? (
-            <p className="text-sm text-ink-2">Your profile is live. Changes you make go back to review before they appear.</p>
+            <p className="text-sm text-ink-2">Your profile is live. If you change your profile, practice details or fees, your listing leaves the public directory until a Wumi moderator approves the change.</p>
           ) : (
             <form action={submitForPublication}>
               <input type="hidden" name="requestId" value={crypto.randomUUID()} />
@@ -385,9 +385,18 @@ export default async function PracticeSetupStepPage({
       <PageHeader kicker={`Practice setup · step ${index + 1} of ${SETUP_STEPS.length}`} title={meta.label} backHref="/practice/setup" backLabel="Setup checklist" />
       {data.status !== "approved" && <Banner tone="warn">{refusal("practitioner_not_verified")}</Banner>}
       {sp.err && <Banner tone="warn">{refusal(sp.err)}</Banner>}
-      {sp.ok === "saved" && <Banner>Saved.</Banner>}
+      {sp.ok === "saved" && (
+        <Banner>
+          {profile?.publish_status === "pending_review"
+            ? "Saved. Your listing is off the public directory until a Wumi moderator approves this change."
+            : "Saved."}
+        </Banner>
+      )}
       {sp.ok === "submitted" && <Banner>Sent for publication. A Wumi moderator will review your profile.</Banner>}
       {profileRes.error && <Banner tone="warn">{refusal(profileRes.error.message)}</Banner>}
+      {profile?.publish_status === "published" && (["practice", "fee_and_modes", "services", "profile"] as string[]).includes(meta.key) && !sp.ok && (
+        <Banner tone="warn">Your listing is live. Saving a change here takes it off the public directory until a Wumi moderator approves the change.</Banner>
+      )}
       <SectionCard>{body}</SectionCard>
       {nextStep && (
         <Link href={`/practice/setup/${nextStep}`} className="text-sm font-medium text-accent-ink hover:underline">

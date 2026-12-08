@@ -1,3 +1,4 @@
+import { ClaimSafeTextarea } from "@/components/ui/claim-safe-textarea";
 import { formatDay } from "@/lib/clinic-time";
 import { randomUUID } from "node:crypto";
 import Link from "next/link";
@@ -91,12 +92,12 @@ export default async function PublicProfileSettingsPage({ searchParams }: PagePr
                 <div className="flex items-center gap-1 text-sm text-ink-3">/{kind}s/<input id="slug" name="slug" defaultValue={p?.slug ?? ""} pattern="[a-z0-9]+(-[a-z0-9]+)*" minLength={3} maxLength={80} placeholder="Leave empty to use the name and city" className={FIELD} /></div></div>
             ) : <p className="text-sm text-ink-2">Web address: /{kind}s/{p.slug}</p>}
             <div><label htmlFor="description" className={LABEL}>Description (no claims like &quot;best&quot; or &quot;guaranteed&quot;; PMDC rules do not allow them)</label>
-              <textarea id="description" name="description" rows={5} maxLength={1200} defaultValue={p?.description ?? ""} className={FIELD} /></div>
+              <ClaimSafeTextarea id="description" name="description" rows={5} maxLength={1200} defaultValue={p?.description ?? ""} className={FIELD} /></div>
             <div><label htmlFor="services" className={LABEL}>Services, one per line</label>
-              <textarea id="services" name="services" rows={4} defaultValue={p?.services.join("\n") ?? ""} className={FIELD} /></div>
+              <ClaimSafeTextarea id="services" name="services" rows={4} defaultValue={p?.services.join("\n") ?? ""} className={FIELD} /></div>
             {kind === "hospital" ? (
               <div><label htmlFor="departments" className={LABEL}>Departments, one per line</label>
-                <textarea id="departments" name="departments" rows={4} defaultValue={p?.departments.join("\n") ?? ""} className={FIELD} /></div>
+                <ClaimSafeTextarea id="departments" name="departments" rows={4} defaultValue={p?.departments.join("\n") ?? ""} className={FIELD} /></div>
             ) : null}
           </div>
         </SectionCard>

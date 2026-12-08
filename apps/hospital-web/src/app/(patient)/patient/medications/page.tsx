@@ -206,7 +206,7 @@ export default async function PatientMedicationsPage({
     doseSummary: formatDosage(rx),
     refillsAllowed: rx.refills_allowed,
     issued: formatTimestamp(rx.authored_on).slice(0, 10),
-    refillable: rx.status === "active",
+    refillable: rx.status === "active" || rx.status === "completed",
   }));
   const pastRx = prescriptions.filter((r) => !isCurrent(r));
   const rxNameById = new Map<string, string>();

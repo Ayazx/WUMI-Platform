@@ -17,7 +17,7 @@ export default async function HealthHistoryPage({ searchParams }: { searchParams
   return (
     <div className="space-y-6">
       <PageHeader
-        title={intake?.acting_as === "proxy" ? "Health history for someone you care for" : "Your health history"}
+        title={(intake ? intake.acting_as === "proxy" : Boolean(forId)) ? "Health history for someone you care for" : "Your health history"}
         subtitle="Tell your care team about allergies, medicines and past illness before your visit. Every section can be skipped, and “I don't know” is a fine answer."
       />
       {sp.done === "1" && <Banner tone="success">Thank you. Your health history was sent. A clinician will review it at your visit.</Banner>}

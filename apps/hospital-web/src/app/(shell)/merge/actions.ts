@@ -21,7 +21,8 @@ export async function mergeRecords(formData: FormData) {
 
   const find = async (appId: string) => {
     const { data, error } = await supabase.rpc("api_find_patient_for_merge", { p_app_id: appId });
-    if (error) redirect(`/merge?err=${encodeURIComponent(publicErrorCode(error.message))}`);
+    // A record this facility does not manage is refused as not_authorized; say what that means here.
+    if (error) redirect(`/merge?err=${encodeURIComponent(publicErrorCode(error.message) === "not_authorized" ? "merge_outside_facility" : publicErrorCode(error.message))}`);
     return (data ?? {}) as { id?: string; merged_into?: string | null };
   };
 

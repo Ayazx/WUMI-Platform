@@ -36,6 +36,7 @@ const errors: Record<string, string> = {
   inpatient_bed_occupied: "An occupied bed cannot be taken out of service.",
   inpatient_bed_unavailable: "The selected bed is no longer available. Reload and select an available bed.",
   inpatient_stay_exists: "The patient already has an active admission at this hospital.",
+  inpatient_source_closed: "This encounter has already been admitted or closed on the ED board. Admit from the patient's new encounter.",
   inpatient_transfer_unavailable: "This admission cannot be moved. Review its current bed and clinical encounter.",
   inpatient_discharge_note_required: "The linked inpatient encounter must contain a signed note and end time before the bed can be released.",
   inpatient_discharge_requirements_pending: "Open the discharge checks for this stay and resolve all outstanding items before releasing the bed.",

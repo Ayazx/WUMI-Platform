@@ -49,6 +49,10 @@ const human: Record<string, string> = {
   order_not_found: "No such lab order at this facility.",
   contraindicated_blocked:
     "Blocked by a contraindicated drug interaction. This prescription cannot be dispensed here — contact the prescriber.",
+  stock_not_on_record:
+    "No stock of this medicine is on record here. Receive it under Stock, lots and recalls, or hold the prescription for stock.",
+  prescribe_contraindicated:
+    "Not sent: this medicine has a contraindicated interaction with a medicine already on the patient's record, which may come from another facility. Choose a different medicine.",
   already_claimed: "Someone else has already taken this item. Refresh the list.",
   already_accepted: "This item has already been accepted.",
   already_paid: "This invoice is already paid.",
@@ -63,6 +67,7 @@ const human: Record<string, string> = {
   appointment_not_found: "The appointment could not be found.",
   appointment_encounter_requires_review: "An existing visit is linked to this appointment. Ask the responsible clinician to review it before opening another.",
   arrival_identity_confirmation_required: "Verify two approved patient identifiers before checking in.",
+  arrival_not_today: "Patients can be checked in only on the day of their appointment.",
   invalid_rooming_measurements: "Enter at least one measured value in the displayed units. A blood pressure requires both readings.",
   invalid_rooming_time: "Confirm that these measurements were taken for the selected patient at the recorded time.",
   not_arrivable: "This appointment is no longer in the required state. Refresh the waiting room.",
@@ -91,7 +96,7 @@ const human: Record<string, string> = {
   invalid_cnic: "Enter a valid 13-digit CNIC (for example 35202-1234567-1).",
   invalid_phone: "Enter a valid phone number.",
   cnic_matches_existing_record:
-    "A patient record with this CNIC already exists at this facility.",
+    "This CNIC is already on Wumi, perhaps from another clinic. Find the patient by this CNIC or their App ID on Find a patient instead of registering again.",
   // Pharmacy stock lots (Matrix D92)
   insufficient_stock: "That lot does not hold enough stock for this quantity. Choose another lot or dispense less.",
   lot_not_available: "That lot is quarantined or used up. Choose another lot.",
@@ -177,6 +182,13 @@ const human: Record<string, string> = {
   invalid_facility_type:
     "Select a valid facility type (clinic, dental, hospital, lab, or pharmacy).",
   invalid_role: "Select a valid staff role for this facility.",
+  organization_not_verified: "Facilities can be added only to an approved organization.",
+  mfa_required: "Confirm your sign-in with your authenticator app first, then try again.",
+  ticket_ref_required: "Enter the support ticket this access is for.",
+  invalid_ttl: "Support access can last from 1 to 240 minutes.",
+  merge_outside_facility: "One of these App IDs is not managed by this facility. Only records this facility manages can be merged; a record at another organization stays with that organization.",
+  permission_removed_by_support: "Wumi support removed this permission for this person. Ask Wumi support to restore it.",
+  facility_name_taken: "This organization already has a facility with that name.",
   user_not_pending: "This staff account is no longer pending approval.",
   invalid_state_transition:
     "This referral has already been finalized and cannot be changed.",
@@ -249,6 +261,9 @@ Object.assign(human, {
   home_collection_unavailable:
     "The lab does not collect samples at that address for these tests. Choose a lab visit or another lab.",
   address_required: "Enter the full address, city and a contact phone number for home collection.",
+  slot_in_past: "That time has already passed. Choose a later time.",
+  specimen_not_accessioned: "No sample has been accessioned for this order yet. Accession it under Specimens, then release the report.",
+  slot_too_far: "Choose a time within the next 30 days.",
   order_not_bookable: "This order can no longer be booked at this lab. Check your lab tests or ask your doctor.",
   order_already_booked: "This order already has a booking. Open it from your lab tests.",
   test_not_offered: "This lab does not offer that test online. Choose another lab.",
@@ -338,6 +353,8 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   facility_frozen: 409,
   facility_writes_frozen: 409,
   contraindicated_blocked: 422,
+  prescribe_contraindicated: 422,
+  stock_not_on_record: 409,
   unacknowledged_interaction: 422,
   dispense_unit_required: 422,
   dispense_unconfirmed: 502,
@@ -360,6 +377,13 @@ const HTTP_STATUS_BY_CODE: Record<string, number> = {
   invalid_decision: 400,
   rejection_reason_required: 400,
   invalid_facility_type: 400,
+  organization_not_verified: 409,
+  mfa_required: 401,
+  ticket_ref_required: 422,
+  invalid_ttl: 422,
+  permission_removed_by_support: 409,
+  merge_outside_facility: 403,
+  facility_name_taken: 409,
   invalid_role: 400,
   invalid_service_code: 400,
   invalid_service_name: 400,
@@ -396,6 +420,7 @@ Object.assign(human, {
   invalid_slot_minutes: "Choose an appointment length between 5 and 240 minutes.",
 });
 Object.assign(HTTP_STATUS_BY_CODE, { invalid_window: 422, invalid_slot_minutes: 422 });
+Object.assign(HTTP_STATUS_BY_CODE, { slot_in_past: 422, slot_too_far: 422, specimen_not_accessioned: 409 });
 
 // wave13:T2 — health-history intake and reconciliation (migration 20261207000262).
 Object.assign(human, {

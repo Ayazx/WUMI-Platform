@@ -82,7 +82,8 @@ export function buildObservations(formEntries, { orderId, reportId, sex, catalog
       continue;
     }
 
-    const number = Number(f.value);
+    // Plain decimals only: Number() would also take "0x10" or "1e3" as a result value.
+    const number = /^\s*-?\d+(\.\d+)?\s*$/.test(String(f.value)) ? Number(f.value) : NaN;
     if (!Number.isFinite(number)) {
       errors.push(`Non-numeric value for ${f.code}`);
       continue;

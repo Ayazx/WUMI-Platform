@@ -20,7 +20,8 @@ const INPUT =
   "w-full rounded-[var(--radius-sm)] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-ink-4 focus:border-accent-ink";
 const LABEL = "grid gap-1.5 text-sm font-medium text-ink-2";
 const COUNTRY_NAMES: Record<string, string> = { PK: "Pakistan", US: "United States" };
-const initial: ImportState = {};
+type Sequenced = ImportState & { seq?: number };
+const initial: Sequenced = {};
 
 function ErrorTable({ errors, total, caption }: { errors: RowError[]; total: number; caption: string }) {
   return (
@@ -63,8 +64,17 @@ export function CatalogImportForm() {
   // Keyed by the text it was computed from, so a stale digest is never shown as current.
   const [hashed, setHashed] = useState({ text: "", digest: "" });
   const [fileNote, setFileNote] = useState("");
-  const [dry, dryAction] = useActionState(dryRunCatalogSnapshot, initial);
-  const [pub, pubAction] = useActionState(publishCatalogSnapshot, initial);
+  // Each result carries a sequence number; the select and radios remount with it, so after React's
+  // post-action form reset they still show the kept choice.
+  const [dry, dryAction] = useActionState(
+    async (prev: Sequenced, fd: FormData) => ({ ...(await dryRunCatalogSnapshot(prev, fd)), seq: (prev.seq ?? 0) + 1 }),
+    initial,
+  );
+  const [pub, pubAction] = useActionState(
+    async (prev: Sequenced, fd: FormData) => ({ ...(await publishCatalogSnapshot(prev, fd)), seq: (prev.seq ?? 0) + 1 }),
+    initial,
+  );
+  const resets = `${dry.seq ?? 0}-${pub.seq ?? 0}`;
 
   useEffect(() => {
     let live = true;
@@ -98,6 +108,10 @@ export function CatalogImportForm() {
 
   return (
     <form className="space-y-6" aria-describedby={`${ids}-intro`}>
+      {/* React resets the form after each action; a select or radio would fall back to its first
+          option and publish a CSV as JSON. The hidden inputs carry the chosen values instead. */}
+      <input type="hidden" name="country" value={country} />
+      <input type="hidden" name="format" value={format} />
       <p id={`${ids}-intro`} className="text-sm text-ink-2">
         Install only a snapshot exported from the national authority. The console never adds, guesses or edits a
         product. Prescribing in a country stays closed until a verified snapshot is published.
@@ -107,7 +121,7 @@ export function CatalogImportForm() {
         <legend className="mb-2 text-sm font-semibold text-ink">Source</legend>
         <label className={LABEL}>
           Country and authority
-          <select name="country" value={country} onChange={(e) => setCountry(e.currentTarget.value)} className={INPUT}>
+          <select key={`${resets}`} name={`${ids}-country`} value={country} onChange={(e) => setCountry(e.currentTarget.value)} className={INPUT}>
             {Object.entries(COUNTRY_AUTHORITIES).map(([code, name]) => (
               <option key={code} value={code}>
                 {COUNTRY_NAMES[code] ?? code} ({code}): {name}
@@ -121,8 +135,9 @@ export function CatalogImportForm() {
             {(["json", "csv"] as const).map((value) => (
               <label key={value} className="inline-flex items-center gap-2 text-ink">
                 <input
+                  key={`${value}-${resets}`}
                   type="radio"
-                  name="format"
+                  name={`${ids}-format`}
                   value={value}
                   checked={format === value}
                   onChange={() => setFormat(value)}
@@ -310,7 +325,7 @@ export function CatalogImportForm() {
               <FileCheck2 className="h-4 w-4" aria-hidden="true" />
               {pub.replayed
                 ? "This snapshot is already the live release. Nothing changed."
-                : `Published ${pub.rowCount ?? 0} products. ${pub.withdrawnPriorReleaseId ? "The previous release was withdrawn in the same step." : "This is the first release for the country."}`}
+                : `Published ${pub.rowCount ?? 0} products. ${pub.withdrawnPriorReleaseId ? "The previous release was withdrawn in the same step." : "No other release was live for the country."}`}
             </span>
           </Banner>
         )}

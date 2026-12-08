@@ -52,10 +52,13 @@ export default async function DentalImaging({ params, searchParams }: {
               <form action={linkImagingReference.bind(null, id)} className="space-y-3">
                 <div className="grid gap-3 sm:grid-cols-2">
                   <label className="grid gap-1 text-sm">Imaging system code
-                    <input required name="source" className={field} maxLength={32} pattern="[a-z][a-z0-9\-]{0,31}" />
+                    <input required name="source" className={field} maxLength={32} pattern="[A-Za-z][A-Za-z0-9\-]{0,31}"
+                      title="Start with a letter; letters, numbers and hyphens only" aria-describedby="imaging-source-hint" />
+                    <span id="imaging-source-hint" className="text-xs text-ink-2">Letters, numbers and hyphens, for example PEARL-PACS.</span>
                   </label>
                   <label className="grid gap-1 text-sm">External study reference
-                    <input required name="reference" className={field} maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,79}" />
+                    <input required name="reference" className={field} maxLength={80} pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,79}"
+                      title="Letters, numbers, dots, underscores and hyphens; no spaces" />
                   </label>
                   <label className="grid gap-1 text-sm">Study type
                     <select required name="modality" className={field}>

@@ -32,7 +32,7 @@ export default async function DentalFollowupsPage({ searchParams }: {
   const { data, error } = await supabase.rpc("api_list_dental_whatsapp_followups", { p_organization_id: facility.id });
   const rows: Followup[] = Array.isArray(data) ? data : [];
   const { result } = await searchParams;
-  const format = new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: facility.timezone });
+  const format = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: facility.timezone });
   return (
     <div className="space-y-5">
       <PageHeader title="Dental follow-ups" subtitle={facility.name} backHref="/schedule/dental" backLabel="Dental schedule" />

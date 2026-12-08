@@ -106,7 +106,7 @@ export default async function LabMenuPage({ searchParams }: { searchParams: Prom
           )}
           <p className="text-sm text-ink-2">
             Patient booking is {menu.patient_booking_switch_on ? "on" : "off"} across Wumi. Booking without an order is{" "}
-            {menu.self_order_switch_on ? "allowed" : "switched off"} across Wumi [PENDING LEGAL: which tests a patient may order without a doctor in Pakistan is not yet confirmed].
+            {menu.self_order_switch_on ? "allowed" : "switched off"} across Wumi.{menu.self_order_switch_on ? " Offer a test without a doctor's order only if your lab director has approved that for the test." : ""}
           </p>
 
           <SectionCard title="Published and draft tests" titleId="offerings"
@@ -142,7 +142,7 @@ export default async function LabMenuPage({ searchParams }: { searchParams: Prom
           {menu.can_manage && (
             <SectionCard title="Add a test" titleId="add-test">
               {unlisted.length === 0 ? (
-                <p className="text-sm text-ink-3">Every approved analyte is already on the menu. A lab director approves new analytes on the analyzer policy page.</p>
+                <p className="text-sm text-ink-3">{menu.offerings.length === 0 ? "No analyte is approved at this lab yet." : "Every approved analyte is already on the menu."} A lab director approves new analytes on the analyzer policy page.</p>
               ) : (
                 <form action={saveLabOffering.bind(null, facility.id)} className="space-y-3">
                   <input type="hidden" name="request" value={randomUUID()} />

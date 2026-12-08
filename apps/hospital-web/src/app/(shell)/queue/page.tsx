@@ -315,7 +315,7 @@ export default async function QueuePage({
                         <div className="flex flex-wrap items-center gap-1.5">
                           {open && (
                             <>
-                              <ReceptionCheckIn context={context} />
+                              {isToday && <ReceptionCheckIn context={context} />}
                               {started && <details className="max-w-full text-sm">
                                 <summary className="cursor-pointer rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium text-ink-2">Mark as no-show</summary>
                                 <p className="my-2 max-w-56 whitespace-normal text-xs text-ink-2">Mark {labelFor(a.id)} as absent for this appointment?</p>

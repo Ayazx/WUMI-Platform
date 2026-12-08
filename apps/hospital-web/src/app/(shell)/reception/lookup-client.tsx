@@ -240,7 +240,7 @@ export function ReceptionLookup({
                             <p className="mb-2 text-xs text-warn">Verify the match with another approved identifier before check-in.</p>
                           )}
                           <Link
-                            href="/schedule"
+                            href={r.app_id ? `/schedule?q=${encodeURIComponent(r.app_id)}` : "/schedule"}
                             className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] border border-line-strong bg-surface px-2.5 py-1 text-xs font-medium text-ink-2 transition-colors hover:bg-hover hover:text-ink"
                           >
                             <CalendarPlus className="h-3.5 w-3.5 text-ink-3" aria-hidden="true" />

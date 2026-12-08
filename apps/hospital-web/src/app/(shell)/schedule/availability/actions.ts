@@ -25,7 +25,7 @@ export async function saveClinicAvailability(formData: FormData) {
     redirect("/schedule/availability?err=invalid_argument");
   }
 
-  const parsed = parseHoursForm(fields);
+  const parsed = parseHoursForm(fields, { allowAllClosed: true });
   if ("error" in parsed) {
     redirect(
       `/schedule/availability?practitioner=${encodeURIComponent(practitionerId)}&err=${encodeURIComponent(parsed.error)}`,
@@ -61,6 +61,6 @@ export async function saveClinicAvailability(formData: FormData) {
   revalidatePath("/schedule/availability");
   revalidatePath("/patient/appointments");
   redirect(
-    `/schedule/availability?practitioner=${encodeURIComponent(practitionerId)}&ok=saved`,
+    `/schedule/availability?practitioner=${encodeURIComponent(practitionerId)}&ok=${parsed.rows.some((r) => r.open) ? "saved" : "closed"}`,
   );
 }

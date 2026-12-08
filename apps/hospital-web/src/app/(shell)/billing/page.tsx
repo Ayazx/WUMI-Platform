@@ -4,6 +4,7 @@ import { WumiLogo } from "@/components/brand/wumi-logo";
 import Link from "next/link";
 import { ArrowUpRight, Filter, Receipt } from "lucide-react";
 import { selectedFacility } from "@/lib/facility-context";
+import { readDashboardCapabilities } from "@/lib/dashboard-nav";
 import { createServerSupabase } from "@/lib/supabase/server";
 import { refusal } from "@/lib/errors";
 import { formatMoney } from "@/lib/money.mjs";
@@ -53,6 +54,8 @@ export default async function BillingPage({
 
   const facility = await selectedFacility(supabase);
   const facilityName = facility?.name ?? "No facility";
+  const dental = dentalStageWorkspaceEnabled() && facility
+    ? (await readDashboardCapabilities(supabase, facility.organization_id))?.dental === true : false;
   const activeStatus =
     STATUS_FILTERS.find((f) => f.value !== null && f.value === sp.status)?.value ?? null;
 
@@ -171,7 +174,7 @@ export default async function BillingPage({
         actions={
           <>
             {facility && !error && <BillingExportControls invoices={exportRows} />}
-            {dentalStageWorkspaceEnabled() && facility && <Link className={dentalStageButton} href="/billing/dental">Dental charges</Link>}
+            {dental && <Link className={dentalStageButton} href="/billing/dental">Dental charges</Link>}
             {facility && (
               <Link
                 href="/billing/prices"
