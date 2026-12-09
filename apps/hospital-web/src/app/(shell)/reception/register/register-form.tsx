@@ -60,6 +60,8 @@ function RegistrationSession({ onNew }: { onNew: () => void }) {
   function field(name: keyof typeof blankFields) {
     return {
       name,
+      // The patient's details, not the receptionist's: keep the browser from offering their saved profile.
+      autoComplete: "off",
       value: fields[name],
       onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
         const value = event.currentTarget.value;

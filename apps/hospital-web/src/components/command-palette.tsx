@@ -152,7 +152,7 @@ export function CommandPalette({ routes }: { routes: readonly CommandRoute[] }) 
         <input ref={input} type="text" role="combobox" aria-label="Search pages and actions" aria-autocomplete="list"
           aria-expanded="true" aria-controls={listId} aria-activedescendant={activeId}
           className="min-w-0 flex-1 rounded-[var(--radius-sm)] bg-raised px-2 py-2 text-sm text-ink placeholder:text-ink-3"
-          placeholder="Find a page or action" value={query}
+          placeholder="Find a page or action" value={query} autoComplete="off"
           onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing || !matches.length) return;

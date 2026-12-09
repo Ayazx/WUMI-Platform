@@ -181,21 +181,22 @@ function CodedName({
   const listId = useId();
   useEffect(() => {
     if (!system || query.trim().length < 2) return;
+    let live = true; // a slower earlier search must not replace the newest matches
     const t = setTimeout(() => {
-      searchIntakeCodes(system, query).then(setHits, () => setHits([]));
+      searchIntakeCodes(system, query).then((h) => live && setHits(h), () => live && setHits([]));
     }, 250);
-    return () => clearTimeout(t);
+    return () => { live = false; clearTimeout(t); };
   }, [system, query]);
   const coded = !blank(row.code_code);
   return (
     <div>
       <label className="block">
         <span className="text-sm font-medium text-ink">{fieldLabel("display")}</span>
-        <input id={id} aria-invalid={invalid || undefined} aria-describedby={`${listId}-hint`} className={inputClass} maxLength={200}
+        <input id={id} aria-invalid={invalid || undefined} aria-describedby={`${listId}-hint`} className={inputClass} maxLength={200} autoComplete="off"
           value={String(row.display ?? "")}
           onChange={(e) => {
             setQuery(e.target.value);
-            if (!e.target.value.trim()) setHits([]);
+            if (e.target.value.trim().length < 2) setHits([]);
             onChange({ display: e.target.value || undefined, code_system: undefined, code_code: undefined });
           }} />
       </label>

@@ -259,6 +259,7 @@ export default async function StaffPage({
                     </span>
                     <input
                       name="invitedEmail"
+                      autoComplete="off"
                       type="email"
                       placeholder="doctor@clinic.org"
                       className={INPUT_CLASS}
@@ -289,6 +290,7 @@ export default async function StaffPage({
               <span className="mb-1.5 block text-xs font-medium text-ink-2">Invite code</span>
               <input
                 name="inviteCode"
+                autoComplete="off"
                 required
                 placeholder="e.g. WUMI-ABCD-1234"
                 className={`${INPUT_CLASS} font-mono`}

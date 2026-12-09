@@ -13,6 +13,7 @@ export function ConsultationDiagnosis({ entries, inputClass }: { entries: Diagno
   const selected = entries.find((entry) => entry.code === selection);
   const options = matching.slice(0, 25);
   if (selected && !options.some((entry) => entry.code === selected.code)) options.unshift(selected);
+  const listed = Boolean(normalized && matching.length);
   return (
     <div className="grid gap-2">
       <label htmlFor="diagnosis-search" className="text-sm font-medium text-ink-2">Find an ICD-10 diagnosis</label>
@@ -34,6 +35,8 @@ export function ConsultationDiagnosis({ entries, inputClass }: { entries: Diagno
         name="diagnosis"
         required
         value={selected ? `${selected.code}|${selected.display}` : ""}
+        // While searching, show the matches as an open list: a closed dropdown hid them, so typing looked like it did nothing.
+        size={listed ? Math.min(options.length + 1, 8) : undefined}
         className={inputClass}
         onChange={(event) => setSelection(event.target.value.split("|")[0] ?? "")}
       >

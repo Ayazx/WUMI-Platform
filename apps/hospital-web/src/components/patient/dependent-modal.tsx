@@ -271,6 +271,7 @@ export function DependentModal({ createDependentAction }: DependentModalProps) {
                   id="dependent-birth-date"
                   name="birthDate"
                   type="date"
+                  autoComplete="off"
                   min={MIN_BIRTH_DATE}
                   max={maxDate || undefined}
                   value={birthDate}

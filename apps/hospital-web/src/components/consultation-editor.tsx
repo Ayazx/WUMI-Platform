@@ -205,7 +205,7 @@ export function ConsultationEditor({
   const specialtyId = useId();
   const assessmentId = "encounter-assessment";
   return (
-    <form id="consultation-editor" action={submit} className="grid gap-4 p-5">
+    <form id="consultation-editor" action={submit} autoComplete="off" className="grid gap-4 p-5">
       <input type="hidden" name="patientId" value={patientId} />
       <input type="hidden" name="encounterId" value={encounterId ?? ""} />
       <input type="hidden" name="requestId" value={requestId ?? ""} />

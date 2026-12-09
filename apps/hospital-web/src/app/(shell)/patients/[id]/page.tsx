@@ -1197,7 +1197,7 @@ export default async function PatientPage({
                 {/* Record Vitals Card */}
                 {canWrite.has("observation.write") && (
                   <VisitTask title="Vitals">
-                    <form action={recordVitals}>
+                    <form action={recordVitals} autoComplete="off">
                       <input type="hidden" name="patientId" value={id} />
                       {returnToVisit}
                       <input
@@ -1332,7 +1332,7 @@ export default async function PatientPage({
                         ))}
                       </ul>
                     )}
-                    <form action={addDiagnosis}>
+                    <form action={addDiagnosis} autoComplete="off">
                       <input type="hidden" name="patientId" value={id} />
                       {returnToVisit}
                       <input
@@ -1364,7 +1364,7 @@ export default async function PatientPage({
                 {/* Order a Test Card */}
                 {canWrite.has("service_request.write") && (
                   <VisitTask title="Lab order">
-                    <form action={createOrder}>
+                    <form action={createOrder} autoComplete="off">
                       <input type="hidden" name="patientId" value={id} />
                       {returnToVisit}
                       <input
@@ -1427,7 +1427,7 @@ export default async function PatientPage({
                 {/* Prescribe Medication Card */}
                 {canWrite.has("medication_request.write") && (
                   <VisitTask title="Prescription">
-                    <form action={prescribe}>
+                    <form action={prescribe} autoComplete="off">
                       <input type="hidden" name="patientId" value={id} />
                       {returnToVisit}
                       <input

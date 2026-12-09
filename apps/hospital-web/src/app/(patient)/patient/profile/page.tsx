@@ -123,6 +123,7 @@ export default async function PatientProfilePage({
                         <input
                           id="givenName"
                           name="givenName"
+                          autoComplete="given-name"
                           type="text"
                           required
                           defaultValue={patient?.given_name ?? ""}
@@ -140,6 +141,7 @@ export default async function PatientProfilePage({
                         <input
                           id="familyName"
                           name="familyName"
+                          autoComplete="family-name"
                           type="text"
                           required
                           defaultValue={patient?.family_name ?? ""}
@@ -160,6 +162,7 @@ export default async function PatientProfilePage({
                         <input
                           id="birthDate"
                           name="birthDate"
+                          autoComplete="bday"
                           type="date"
                           defaultValue={patient?.birth_date ?? ""}
                           className={`${INPUT_CLASS} font-mono tabular-nums`}
@@ -272,6 +275,7 @@ export default async function PatientProfilePage({
                       <input
                         id="emergencyName"
                         name="emergencyName"
+                        autoComplete="off"
                         type="text"
                         defaultValue={patient?.emergency_contact?.name ?? ""}
                         placeholder="e.g. Tariq Siddiqui (Brother)"
@@ -288,6 +292,7 @@ export default async function PatientProfilePage({
                       <input
                         id="emergencyPhone"
                         name="emergencyPhone"
+                        autoComplete="off"
                         type="tel"
                         defaultValue={patient?.emergency_contact?.phone ?? ""}
                         placeholder="+92 300 1234567"
