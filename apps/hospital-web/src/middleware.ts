@@ -1,10 +1,13 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authCookieOptions, RETURN_COOKIE, sessionGate } from "@/lib/auth/session";
+import { authCookieOptions, RETURN_COOKIE, sessionCheck } from "@/lib/auth/session";
 import { workstationRetryPath } from "@/lib/workstation-retry";
 import { isPublicDirectoryPath } from "@/lib/public-directory.mjs";
 
 const publicPages = new Set(["/login", "/login/mfa", "/login/forgot-password", "/login/reset-password", "/register", "/auth/signout", "/unavailable", "/api/demo/totp", "/api/integrations/whatsapp", "/api/integrations/whatsapp/dispatch", "/sitemap.xml", "/robots.txt"]);
+
+const ENROLL_PAGE = "/staff/profile";
+const OWN_PATIENT_PATH = /^\/patient(?:\/|$)|^\/api\/patients\/me(?:\/|$)/;
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/\/$/, "") || "/";
@@ -28,8 +31,19 @@ export async function middleware(request: NextRequest) {
       },
     },
   }) : null;
-  const gate = client ? await sessionGate(client) : "unavailable";
+  const checked = client ? await sessionCheck(client) : "unavailable";
   response.headers.set("Cache-Control", "private, no-store");
+  // Staff without an authenticator may only reach the page that sets one up. Their own patient portal
+  // stays open: the role claim outlives an ended membership, and a leaver must still reach /patient.
+  if (checked === "enroll" && path !== ENROLL_PAGE && !OWN_PATIENT_PATH.test(path)) {
+    const result = isApi
+      ? NextResponse.json({ data: null, error: { code: "mfa_enrollment_required", message: "Set up an authenticator to continue." } },
+        { status: 403, headers: { "Cache-Control": "private, no-store" } })
+      : NextResponse.redirect(new URL(ENROLL_PAGE, request.url), { status: 303 });
+    for (const change of response.cookies.getAll()) result.cookies.set(change);
+    return result;
+  }
+  const gate = checked === "enroll" ? "allowed" : checked;
   if (gate === "allowed" && path !== "/login") return response;
   if (path === "/login" && (gate === "signed_out" || gate === "unavailable")) return response;
   const next = request.nextUrl.clone();

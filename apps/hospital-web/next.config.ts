@@ -12,7 +12,7 @@ const nextConfig: NextConfig = {
         // Next refuses every server action submitted before the page's scripts load (a 500).
         { key: "Referrer-Policy", value: "same-origin" },
         { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=()" },
-        ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
+        ...(process.env.NODE_ENV === "production" ? [{ key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" }] : []),
       ] },
       // Wave 13 (T4 request via T5, which owns this file): everything stays noindex except the public
       // care directory, which emits its own robots meta while the public_directory flag is off.

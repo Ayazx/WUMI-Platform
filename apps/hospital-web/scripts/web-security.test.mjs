@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { sessionGate, authCookieOptions } from "../src/lib/auth/session.ts";
+import { sessionGate, sessionCheck, authCookieOptions } from "../src/lib/auth/session.ts";
 import { belongsToAuthProject } from "../src/lib/auth/signout.ts";
 import { publicErrorCode, refusal, refusalHttpStatus } from "../src/lib/errors.ts";
 import { openSelection, sealSelection } from "../src/lib/selection-cookie.ts";
@@ -9,7 +9,7 @@ import { staffExportFormat, isFhirBundle } from "../src/lib/record-export.ts";
 import { isDemoTotpEnabled } from "../src/lib/demo-totp.ts";
 import { workstationRetryPath } from "../src/lib/workstation-retry.ts";
 
-function sessionFixture({ user = "user", sub = "user", factors = [], aal = "aal1", error = null, token = "fixture" } = {}) {
+function sessionFixture({ user = "user", sub = "user", factors = [], aal = "aal1", error = null, token = "fixture", meta } = {}) {
   return { auth: {
     getSession: async () => ({ data: { session: token ? { access_token: token } : null }, error: null }),
     getUser: async input => {
@@ -18,7 +18,7 @@ function sessionFixture({ user = "user", sub = "user", factors = [], aal = "aal1
     },
     getClaims: async input => {
       assert.equal(input, token);
-      return { data: { claims: { sub, aal } }, error: null };
+      return { data: { claims: { sub, aal, app_metadata: meta } }, error: null };
     },
   }};
 }
@@ -33,6 +33,16 @@ test("protected reads and writes require matching verified identity and live enr
   assert.equal(await sessionGate(sessionFixture({factors, aal: "aal2"})), "allowed");
   assert.equal(await sessionGate(sessionFixture({factors: [{status: "unverified"}]})), "allowed");
   assert.equal(await sessionGate({ auth: { getSession: () => Promise.reject(new Error("offline")) } }), "unavailable");
+  // D22: active staff without a verified authenticator must enrol; patients, pending staff and
+  // tokens without a role claim keep today's behaviour, and sessionGate itself never says "enroll".
+  const doctor = { role: "doctor", status: "active" };
+  assert.equal(await sessionCheck(sessionFixture({ meta: doctor })), "enroll");
+  assert.equal(await sessionGate(sessionFixture({ meta: doctor })), "allowed");
+  assert.equal(await sessionCheck(sessionFixture({ meta: doctor, factors, aal: "aal2" })), "allowed");
+  assert.equal(await sessionCheck(sessionFixture({ meta: doctor, factors })), "mfa");
+  assert.equal(await sessionCheck(sessionFixture({ meta: { role: "patient", status: "active" } })), "allowed");
+  assert.equal(await sessionCheck(sessionFixture({ meta: { role: "doctor", status: "pending" } })), "allowed");
+  assert.equal(await sessionCheck(sessionFixture()), "allowed");
 });
 
 test("browser cookies and retry destinations preserve only supported navigation", () => {
