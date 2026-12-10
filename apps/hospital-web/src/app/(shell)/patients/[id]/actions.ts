@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { consultationFromForm, readConsultationDocument } from "@/lib/consultation";
+import { parseDiagnosisOptionValue } from "@/lib/diagnosis-codes.mjs";
+import type { DiagnosisEntry } from "@/components/consultation-diagnosis";
 import type { RefillReviewResult } from "@/components/refill-requests-panel";
 import { refusal, publicErrorCode } from "@/lib/errors";
 import { requestEmergencyGrant } from "@/lib/emergency-grant";
@@ -322,23 +324,37 @@ export async function recordVitals(formData: FormData) {
   redirect(visitActionLocation(formData, patientId, "ok", "vitals"));
 }
 
-/** Records an ICD-10 diagnosis against an open encounter. */
+/** Plain-words diagnosis search across ICD-10, ICD-10-CM and ICD-11 for the visit's diagnosis picker. */
+export async function searchDiagnosisCodes(query: string): Promise<DiagnosisEntry[]> {
+  const { supabase } = await client();
+  const { data, error } = await supabase.rpc("api_search_diagnosis_codes", { p_query: query.slice(0, 120) });
+  if (error || !Array.isArray(data)) return [];
+  return data.flatMap((row: { system?: unknown; code?: unknown; display?: unknown }) =>
+    typeof row.system === "string" && typeof row.code === "string" && typeof row.display === "string"
+      ? [{ system: row.system, code: row.code, display: row.display }]
+      : []);
+}
+
+/**
+ * Records a diagnosis against an open encounter: ICD-10 (as before), ICD-10-CM or ICD-11. The database
+ * stores the crosswalk alternatives with it.
+ */
 export async function addDiagnosis(formData: FormData) {
   const { supabase } = await client();
   const patientId = String(formData.get("patientId") ?? "");
   const encounterId = String(formData.get("encounterId") ?? "");
-  const [code, display] = String(formData.get("diagnosis") ?? "").split("|");
+  const parsed = parseDiagnosisOptionValue(formData.get("diagnosis"));
   const note = String(formData.get("note") ?? "").trim() || null;
 
-  if (!code || !display) {
+  if (!parsed) {
     redirect(visitActionLocation(formData, patientId, "err", "invalid_argument"));
   }
 
-  const { error } = await supabase.rpc("api_add_encounter_diagnosis", {
+  const { error } = await supabase.rpc("api_add_encounter_diagnosis_coded", {
     p_encounter_id: encounterId,
-    p_system: "http://hl7.org/fhir/sid/icd-10",
-    p_code: code,
-    p_display: display,
+    p_system: parsed.system,
+    p_code: parsed.code,
+    p_display: parsed.display,
     p_rank: 1,
     p_note: note,
   });

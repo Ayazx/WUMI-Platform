@@ -53,6 +53,7 @@ import { PrintButton } from "@/components/print-button";
 import { RefillRequestsPanel } from "@/components/refill-requests-panel";
 import { ConsultationEditor } from "@/components/consultation-editor";
 import { ConsultationDiagnosis, type DiagnosisEntry } from "@/components/consultation-diagnosis";
+import { diagnosisSystemLabel, ICD10_SYSTEM } from "@/lib/diagnosis-codes.mjs";
 import { readConsultationDocument } from "@/lib/consultation";
 import {
   VitalsTrendStrip,
@@ -60,6 +61,7 @@ import {
 } from "@/components/vitals-trend-strip";
 import {
   addDiagnosis,
+  searchDiagnosisCodes,
   withdrawDiagnosis,
   createCarePlan,
   createClinicalReferral,
@@ -992,7 +994,8 @@ export default async function PatientPage({
       ])
     : [null, null, null, null];
   const visitDiagnoses = (Array.isArray(visitDiagnosesRead?.data) ? visitDiagnosesRead.data : []) as {
-    id: string; code: string | null; display: string | null;
+    id: string; code: string | null; display: string | null; system?: string | null;
+    alt_codes?: { system: string; code: string }[];
   }[];
   const rooming = roomingRead?.data as RoomingRecord | null;
   // The doctor's Vitals form starts from the latest rooming set; saving it is the review.
@@ -1318,6 +1321,8 @@ export default async function PatientPage({
                             <span className="min-w-0 break-words text-ink">
                               {dx.code && <span className="mr-2 font-mono text-xs text-ink-3">{dx.code}</span>}
                               {dx.display ?? "Free-text diagnosis"}
+                              {dx.system && dx.system !== ICD10_SYSTEM && <span className="ml-2 text-xs text-ink-3">({diagnosisSystemLabel(dx.system)})</span>}
+                              {dx.alt_codes?.length ? <span className="block text-xs text-ink-3">Also {dx.alt_codes.map((alt) => `${diagnosisSystemLabel(alt.system)} ${alt.code}`).join(", ")}</span> : null}
                             </span>
                             <form action={withdrawDiagnosis}>
                               <input type="hidden" name="patientId" value={id} />
@@ -1341,7 +1346,7 @@ export default async function PatientPage({
                         value={draft.id}
                       />
                       <div className="grid gap-3.5 p-5">
-                        <ConsultationDiagnosis entries={diagnosisEntries} inputClass={INPUT_CLASS} />
+                        <ConsultationDiagnosis entries={diagnosisEntries} inputClass={INPUT_CLASS} search={searchDiagnosisCodes} />
                         <label className="grid gap-1 text-sm font-medium text-ink-2">
                           Diagnosis note (optional)
                           <input

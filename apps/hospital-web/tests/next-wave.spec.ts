@@ -183,11 +183,11 @@ test("doctor records vitals and coded ICD-10 diagnosis on patient chart", async 
     // Record coded ICD-10 diagnosis
     await page.locator("summary").filter({ hasText: /^Diagnosis$/ }).click();
     // Typing shows the matches as an open list instead of hiding them in a closed dropdown.
-    await page.getByRole("searchbox", { name: "Find an ICD-10 diagnosis" }).fill("J06");
-    await expect(page.getByLabel("ICD-10 diagnosis", { exact: true })).toHaveAttribute("size", "2");
-    await expect(page.getByLabel("ICD-10 diagnosis", { exact: true })).toHaveValue("");
+    await page.getByRole("searchbox", { name: "Find a diagnosis by name or code" }).fill("J06");
+    await expect(page.getByLabel("Diagnosis code")).toHaveAttribute("size", /[2-8]/);
+    await expect(page.getByLabel("Diagnosis code")).toHaveValue("");
     await page
-      .getByLabel("ICD-10 diagnosis", { exact: true })
+      .getByLabel("Diagnosis code")
       .selectOption("J06.9|Acute upper respiratory infection, unspecified");
     await page
       .getByLabel("Diagnosis note")
